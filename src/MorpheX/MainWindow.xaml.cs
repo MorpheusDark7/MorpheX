@@ -275,15 +275,6 @@ public partial class MainWindow : FluentWindow
         Focus();
     }
 
-    protected override void OnStateChanged(EventArgs e)
-    {
-        base.OnStateChanged(e);
-        if (WindowState == WindowState.Minimized)
-        {
-            MorpheX.Core.Utilities.MemoryOptimizer.TrimWorkingSet(force: true);
-        }
-    }
-
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
         if (!_allowClose)

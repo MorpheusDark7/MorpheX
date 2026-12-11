@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6?style=flat-square" alt="Platform" />
   <img src="https://img.shields.io/badge/.NET-8.0-512BD4?style=flat-square" alt=".NET 8" />
   <img src="https://img.shields.io/badge/DirectX-Direct3D%2011-green?style=flat-square" alt="DirectX 11" />
-  <img src="https://img.shields.io/badge/version-0.1.72-orange?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/version-0.1.73-orange?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="License" />
 </p>
 
@@ -120,6 +120,11 @@ MorpheX/
 ---
 
 ## Changelog
+
+### v0.1.73
+
+- Recreate the clock window when switching profiles and improve redraw handling when switching apps.
+- Update the clock once per displayed minute when seconds are hidden and avoid duplicate memory cleanup on minimize.
 
 ### v0.1.72
 - **Profile snapshots and migration** — Profiles now keep widget positions and settings together with wallpaper placement, per-monitor assignments, scaling, effects, audio, playback, performance, ambient dimming, and playlist options. Existing profiles are migrated automatically and retired taskbar widget fields are removed from saved settings without deleting user profiles.

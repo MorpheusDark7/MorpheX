@@ -32,10 +32,10 @@ public partial class ClockWidget : Window
         ApplyAppearance();
         UpdateLockState();
 
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _timer = new DispatcherTimer();
         _timer.Tick += (_, _) => Tick();
-        _timer.Start();
         Tick();
+        _timer.Start();
 
         Closing += OnClosing;
     }
@@ -49,6 +49,10 @@ public partial class ClockWidget : Window
     private void Tick()
     {
         var now = DateTime.Now;
+        // Wake at the next visible change, including when seconds are toggled.
+        long period = _settings.ClockShowSeconds ? TimeSpan.TicksPerSecond : TimeSpan.TicksPerMinute;
+        _timer.Interval = TimeSpan.FromMilliseconds(Math.Ceiling(
+            (period - now.Ticks % period) / (double)TimeSpan.TicksPerMillisecond));
         string format = _settings.ClockIs24Hour
             ? (_settings.ClockShowSeconds ? "HH:mm:ss" : "HH:mm")
             : (_settings.ClockShowSeconds ? "h:mm:ss tt" : "h:mm tt");
@@ -286,8 +290,10 @@ public partial class ClockWidget : Window
 
     public void Reposition()
     {
-        Left = _settings.ClockX;
-        Top = _settings.ClockY;
+        // Setting Left can synchronously update both saved coordinates.
+        var (x, y) = (_settings.ClockX, _settings.ClockY);
+        Left = x;
+        Top = y;
         ApplyAppearance();
         Tick();
         UpdateLockState();
@@ -365,7 +371,7 @@ public partial class ClockWidget : Window
 
     private void Save()
     {
-        var app = (App)Application.Current;
-        _ = app.SettingsService.SaveAsync();
+        if (Application.Current is App app)
+            _ = app.SettingsService.SaveAsync();
     }
 }

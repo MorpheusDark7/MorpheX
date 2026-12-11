@@ -13,7 +13,9 @@ namespace MorpheX.Services;
 /// </summary>
 internal sealed class ClockSurfaceRecovery : IDisposable
 {
+    private const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
     private const uint EVENT_SYSTEM_MOVESIZEEND = 0x000B;
+    private const uint EVENT_SYSTEM_MINIMIZESTART = 0x0016;
     private const uint EVENT_SYSTEM_MINIMIZEEND = 0x0017;
     private const uint EVENT_OBJECT_SHOW = 0x8002;
     private const uint EVENT_OBJECT_HIDE = 0x8003;
@@ -24,8 +26,7 @@ internal sealed class ClockSurfaceRecovery : IDisposable
     private readonly IntPtr _clockHwnd;
     private readonly WinEventDelegate _callback;
     private readonly DispatcherTimer _refreshTimer;
-    private readonly IntPtr _systemHook;
-    private readonly IntPtr _visibilityHook;
+    private readonly IntPtr[] _hooks;
     private bool _disposed;
 
     public ClockSurfaceRecovery(Window window, IntPtr clockHwnd)
@@ -39,25 +40,20 @@ internal sealed class ClockSurfaceRecovery : IDisposable
         };
         _refreshTimer.Tick += OnRefreshTimerTick;
 
-        _systemHook = SetWinEventHook(
-            EVENT_SYSTEM_MOVESIZEEND,
-            EVENT_SYSTEM_MINIMIZEEND,
-            IntPtr.Zero,
-            _callback,
-            0,
-            0,
-            WINEVENT_OUTOFCONTEXT);
-        _visibilityHook = SetWinEventHook(
-            EVENT_OBJECT_SHOW,
-            EVENT_OBJECT_HIDE,
-            IntPtr.Zero,
-            _callback,
-            0,
-            0,
-            WINEVENT_OUTOFCONTEXT);
+        _hooks = [
+            Register(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND),
+            Register(EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZEEND),
+            Register(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND),
+            Register(EVENT_OBJECT_SHOW, EVENT_OBJECT_HIDE)
+        ];
+    }
 
-        if (_systemHook == IntPtr.Zero || _visibilityHook == IntPtr.Zero)
-            Log.Warning("Clock surface recovery could not install all Windows event hooks");
+    private IntPtr Register(uint first, uint last)
+    {
+        var hook = SetWinEventHook(first, last, IntPtr.Zero, _callback, 0, 0, WINEVENT_OUTOFCONTEXT);
+        if (hook == IntPtr.Zero)
+            Log.Warning("Clock WinEvent hook {First}-{Last} failed with {Error}", first, last, Marshal.GetLastWin32Error());
+        return hook;
     }
 
     private void OnWinEvent(
@@ -76,21 +72,10 @@ internal sealed class ClockSurfaceRecovery : IDisposable
             && (idObject != OBJID_WINDOW || idChild != 0))
             return;
 
-        try
-        {
-            _window.Dispatcher.BeginInvoke(() =>
-            {
-                if (!_disposed && _window.IsVisible)
-                {
-                    _refreshTimer.Stop();
-                    _refreshTimer.Start();
-                }
-            }, DispatcherPriority.Background);
-        }
-        catch (InvalidOperationException)
-        {
-            // The Clock may be closing while the out-of-context event is delivered.
-        }
+        // Out-of-context callbacks run on the UI thread that installed the hooks.
+        // A burst shares one pending redraw, without moving its deadline.
+        if (_window.IsVisible && !_refreshTimer.IsEnabled)
+            _refreshTimer.Start();
     }
 
     private void OnRefreshTimerTick(object? sender, EventArgs e)
@@ -108,8 +93,8 @@ internal sealed class ClockSurfaceRecovery : IDisposable
         _disposed = true;
         _refreshTimer.Stop();
 
-        if (_systemHook != IntPtr.Zero) UnhookWinEvent(_systemHook);
-        if (_visibilityHook != IntPtr.Zero) UnhookWinEvent(_visibilityHook);
+        foreach (var hook in _hooks)
+            if (hook != IntPtr.Zero) UnhookWinEvent(hook);
 
         GC.KeepAlive(_callback);
     }

@@ -274,6 +274,9 @@ public sealed class ProfileService
                 }
 
                 var targetWidgets = DesktopProfile.CloneWidgetSettings(profile.Widgets);
+                // Closing saves the outgoing clock position. Do this before installing
+                // the incoming settings, then let ApplySettings create its fresh window.
+                widgetService.CloseClockForProfileChange();
                 Settings.Widgets.CopyFrom(targetWidgets);
 
                 // Closing an outgoing window fires its Closing handler, which writes its final
@@ -285,7 +288,6 @@ public sealed class ProfileService
                 widgetService.RefreshLockState();
                 widgetService.RefreshTheme();
                 widgetService.RefreshMedia();
-                widgetService.RefreshClock();
                 widgetService.RefreshDay();
                 widgetService.RefreshSysMon();
                 widgetService.RefreshWeather();
@@ -315,7 +317,6 @@ public sealed class ProfileService
                         onNotice?.Invoke($"Switched to '{profile.Name}'. Some saved wallpaper files were deleted or moved, so current wallpapers were preserved.");
                 }
 
-                widgetService.RefreshClockSurface();
                 Settings.ActiveProfileId = profile.Id;
                 profile.UpdatedAt = DateTimeOffset.UtcNow;
             }
