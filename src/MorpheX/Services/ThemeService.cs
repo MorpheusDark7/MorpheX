@@ -66,16 +66,15 @@ public static class ThemeService
                     : ApplicationTheme.Dark;
             }
 
-            // Apply theme to WPF-UI application resources without injecting Mica into transparent desktop widgets
             try
             {
-                ApplicationThemeManager.Apply(effectiveTheme, WindowBackdropType.None, updateAccent: false);
+                // WPF selects the first window (often a tray widget). WPF UI also
+                // paints that window's composition target when applying a theme.
+                if (app.MainWindow is not MainWindow)
+                    app.MainWindow = null;
 
-                // Apply Mica backdrop exclusively to the main application window
-                if (app.MainWindow is FluentWindow fluentMain)
-                {
-                    WindowBackdrop.ApplyBackdrop(fluentMain, WindowBackdropType.Mica);
-                }
+                var backdrop = app.MainWindow is MainWindow ? WindowBackdropType.Mica : WindowBackdropType.None;
+                ApplicationThemeManager.Apply(effectiveTheme, backdrop, updateAccent: false);
             }
             catch (Exception ex)
             {

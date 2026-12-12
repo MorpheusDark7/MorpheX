@@ -16,6 +16,7 @@ public partial class MainWindow : FluentWindow
     public MainWindow()
     {
         InitializeComponent();
+        System.Windows.Application.Current.MainWindow = this;
 
         NavigationView.SelectionChanged += NavigationView_SelectionChanged;
 

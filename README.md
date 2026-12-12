@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6?style=flat-square" alt="Platform" />
   <img src="https://img.shields.io/badge/.NET-8.0-512BD4?style=flat-square" alt=".NET 8" />
   <img src="https://img.shields.io/badge/DirectX-Direct3D%2011-green?style=flat-square" alt="DirectX 11" />
-  <img src="https://img.shields.io/badge/version-0.1.73-orange?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/version-0.1.74-orange?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="License" />
 </p>
 
@@ -120,6 +120,10 @@ MorpheX/
 ---
 
 ## Changelog
+
+### v0.1.74
+
+- Keep desktop widgets transparent when the app starts in the tray and Windows refreshes the theme.
 
 ### v0.1.73
 
