@@ -67,7 +67,7 @@ public partial class ModernDialogWindow : Window
 
     private void ApplyIconStyle(ModernDialogIcon icon)
     {
-        // Colour the heading and primary button to match the severity — no AI badge/icon needed
+        // Colour the heading and primary button to match the severity
         switch (icon)
         {
             case ModernDialogIcon.Info:

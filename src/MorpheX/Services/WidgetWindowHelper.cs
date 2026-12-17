@@ -9,7 +9,7 @@ using Serilog;
 namespace MorpheX.Services;
 
 /// <summary>
-/// Configures WPF windows to behave like true Rainmeter desktop widgets:
+/// Keeps desktop widgets transparent, non-activating and out of the task switcher.
 /// 1. Sets WS_EX_TOOLWINDOW so the widget NEVER appears in Alt+Tab or the taskbar.
 /// 2. Sets WS_EX_NOACTIVATE so interacting with the widget never steals focus from active apps.
 /// 3. Retains clean WPF per-pixel alpha transparency without DWM glass interference or opaque fallback boxes.

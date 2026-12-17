@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
-using System.Windows.Media;
 using System.Windows.Controls;
 using Application = System.Windows.Application;
 using MorpheX.Core.Models;
@@ -39,7 +38,10 @@ public partial class FavoritesPage : Page
 
     private void OnLibraryChanged(object? sender, EventArgs e)
     {
-        Dispatcher.InvokeAsync(() => RefreshFavorites());
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (IsLoaded) RefreshFavorites();
+        });
     }
 
     public void RefreshFavorites()
@@ -51,7 +53,6 @@ public partial class FavoritesPage : Page
             w.IsActive = app.WallpaperService != null && app.WallpaperService.IsWallpaperActive(w.Id);
         }
 
-        FavoritesGrid.ItemsSource = null;
         FavoritesGrid.ItemsSource = favorites;
         FavoriteCountText.Text = $"{favorites.Count} favorite{(favorites.Count != 1 ? "s" : "")}";
         EmptyState.Visibility = favorites.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -79,49 +80,6 @@ public partial class FavoritesPage : Page
         return mi.DataContext as WallpaperInfo;
     }
 
-    private void FavoriteButton_PreviewMouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
-    {
-        e.Handled = true;
-        RemoveFromFavorites(sender);
-    }
-
-    private void FavoriteButton_Click(object sender, RoutedEventArgs e)
-    {
-        e.Handled = true;
-        RemoveFromFavorites(sender);
-    }
-
-    private void CardMenuButton_Click(object sender, RoutedEventArgs e)
-    {
-        e.Handled = true;
-        if (sender is FrameworkElement btn)
-        {
-            DependencyObject? parent = btn;
-            while (parent != null && parent is not Wpf.Ui.Controls.CardAction)
-            {
-                parent = VisualTreeHelper.GetParent(parent);
-            }
-
-            if (parent is FrameworkElement card && card.ContextMenu != null)
-            {
-                card.ContextMenu.PlacementTarget = btn;
-                card.ContextMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
-                card.ContextMenu.IsOpen = true;
-            }
-        }
-    }
-
-    private void RemoveFromFavorites(object sender)
-    {
-        if (sender is FrameworkElement el && el.DataContext is WallpaperInfo wp)
-        {
-            var app = (App)Application.Current;
-            app.LibraryService.SetFavorite(wp.Id, false);
-            Log.Information("Removed '{Name}' from favorites", wp.Name);
-            RefreshFavorites();
-        }
-    }
-
     private async void ContextMenu_Apply_Click(object sender, RoutedEventArgs e)
     {
         var wp = GetWallpaperFromMenuItem(sender);
@@ -136,7 +94,7 @@ public partial class FavoritesPage : Page
             ModernDialogWindow.Warning(
                 title:   "Not Supported",
                 heading: "GIF files are not supported",
-                message: "GIF playback is low quality and is no longer supported in MorpheX. Please use MP4 or WebM videos instead.");
+                message: "Choose an MP4 or WebM video for an animated wallpaper.");
             return;
         }
 
@@ -146,6 +104,13 @@ public partial class FavoritesPage : Page
                 title:   "Not Supported",
                 heading: "Wallpaper Engine files not supported",
                 message: "Wallpaper Engine Scene files are not supported. Please use MP4 or WebM videos instead.");
+            return;
+        }
+
+        if (wallpaper.Type is not (WallpaperType.Image or WallpaperType.Video))
+        {
+            ModernDialogWindow.Information("Unsupported format", "Choose an image or video",
+                "This older library entry has no playback provider.");
             return;
         }
 

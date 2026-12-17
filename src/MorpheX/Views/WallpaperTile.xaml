@@ -1,0 +1,84 @@
+<UserControl x:Class="MorpheX.WallpaperTile"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:MorpheX"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Focusable="False">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="VisibleIfTrue" />
+        <local:ThumbnailImageConverter x:Key="Thumbnail" />
+        <Style TargetType="Button">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ButtonSurface" Background="{TemplateBinding Background}" CornerRadius="7">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ButtonSurface" Property="BorderBrush" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}" />
+                                <Setter TargetName="ButtonSurface" Property="BorderThickness" Value="1" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="54" />
+        </Grid.RowDefinitions>
+        <Border Background="#17181E" CornerRadius="8">
+            <ui:SymbolIcon Symbol="Image24" Foreground="#80FFFFFF" FontSize="24" />
+        </Border>
+        <Border CornerRadius="8">
+            <Border.Background>
+                <ImageBrush ImageSource="{Binding PreviewImagePath, Converter={StaticResource Thumbnail}}" Stretch="UniformToFill" />
+            </Border.Background>
+        </Border>
+        <Border Background="{StaticResource MxActiveBadgeBrush}" HorizontalAlignment="Left"
+                VerticalAlignment="Top" CornerRadius="5" Padding="9,4" Margin="10"
+                Visibility="{Binding IsActive, Converter={StaticResource VisibleIfTrue}}">
+            <TextBlock Text="Active" FontSize="12" FontWeight="SemiBold" Foreground="White" />
+        </Border>
+        <Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="9" Background="#AC090C12"
+                Click="Favorite_Click" ToolTip="Toggle favorite" AutomationProperties.Name="Toggle favorite" Foreground="White">
+            <ui:SymbolIcon Symbol="Heart24" Filled="{Binding IsFavorite}" Foreground="White" FontSize="18" />
+        </Button>
+        <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="10"
+                CornerRadius="5" Padding="7,5" Background="#B0090C12" IsHitTestVisible="False">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Type}" Value="Video">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <StackPanel Orientation="Horizontal">
+                <ui:SymbolIcon Symbol="Play16" Filled="True" Foreground="White" FontSize="12" />
+                <TextBlock Text="Live" Margin="5,0,0,0" Foreground="White" FontSize="11" FontWeight="SemiBold" />
+            </StackPanel>
+        </Border>
+        <DockPanel Grid.Row="1" Margin="3,4,2,0">
+            <Button DockPanel.Dock="Right" Click="Menu_Click" Tag="{Binding}" Background="Transparent"
+                    ToolTip="More options" AutomationProperties.Name="More options" Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+                <ui:SymbolIcon Symbol="MoreHorizontal24" FontSize="18" />
+            </Button>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" TextTrimming="CharacterEllipsis"
+                           FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                <TextBlock FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                    <Run Text="{Binding Type, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding ResolutionText, Mode=OneWay, TargetNullValue='Auto'}" />
+                </TextBlock>
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</UserControl>

@@ -1,0 +1,41 @@
+MorpheX Live
+The application code is distributed under the MIT license in LICENSE.
+The following components retain their own terms. See the licenses directory.
+
+Desktop and runtime
+  .NET, Windows Desktop and Microsoft system packages — MIT
+  dotnet.txt, dotnet-notices.txt
+  Windows SDK projections and C#/WinRT — Microsoft, MIT (WinRT.txt)
+  CommunityToolkit.Mvvm — MIT (CommunityToolkit.txt, CommunityToolkit-notices.txt)
+  WPF UI — MIT (WPF-UI.txt, WPF-UI-notices.txt)
+  Fluent UI System Icons — Microsoft, MIT (Fluent-Icons.txt)
+  Serilog and Serilog.Sinks.File — Copyright Serilog Contributors
+  Apache License 2.0 (Apache-2.0.txt)
+
+Media playback
+  LibVLCSharp 3.10.2 and VideoLAN.LibVLC.Windows 3.0.24 — VideoLAN contributors
+  NuGet packages licensed under LGPL v2.1 or later (LGPL-2.1.txt).
+  Individual plugins and dependencies may have separate terms (see GPL-2.0.txt).
+  These libraries are supplied without warranty. You may replace compatible
+  libraries and reverse engineer for debugging modifications to them.
+  Source downloads for this build are listed alongside the installer at
+  https://github.com/MorpheusDark7/MorpheX/releases
+  Managed binding source:
+  https://github.com/videolan/libvlcsharp/tree/3082c09ca955131c705fc4767fde03e9c4a14999
+  VLC upstream source:
+  https://download.videolan.org/videolan/vlc/3.0.24/vlc-3.0.24.tar.xz
+
+Fonts and images
+  SIL Open Font License 1.1
+  Audiowide, Bebas Neue, Dancing Script, Inter, Michroma, Montserrat, Nunito,
+  Orbitron, Oswald, Playfair Display, Poppins, Quicksand, Roboto, Roboto Mono
+  and Space Grotesk.
+  See each family's OFL text in licenses. Sources at https://github.com/google/fonts/tree/main/ofl
+  Bundled wallpaper details are in Assets/DefaultWallpapers/credits.json.
+
+Weather
+  Weather data by Open-Meteo (https://open-meteo.com/).
+  Location search data by GeoNames (https://www.geonames.org/) via Open-Meteo.
+  https://creativecommons.org/licenses/by/4.0/
+  MorpheX rounds values, converts units and adjusts condition labels using
+  precipitation and cloud cover.

@@ -229,23 +229,28 @@ public sealed class UpdateService : IUpdateService
     {
         if (string.IsNullOrWhiteSpace(url)) return false;
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return false;
-        if (uri.Scheme != Uri.UriSchemeHttps) return false;
-
-        // Ensure host is either github.com or official GitHub release asset CDN
-        return uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase) ||
-               uri.Host.EndsWith(".github.com", StringComparison.OrdinalIgnoreCase) ||
-               uri.Host.EndsWith(".githubusercontent.com", StringComparison.OrdinalIgnoreCase);
+        return uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort && uri.UserInfo.Length == 0 &&
+               uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase) &&
+               uri.AbsolutePath.StartsWith($"/{GitHubRepo}/releases/download/", StringComparison.OrdinalIgnoreCase);
     }
 
     public async Task<string> DownloadInstallerAsync(UpdateInfo update, IProgress<double>? progress = null, CancellationToken ct = default)
     {
+        if (string.IsNullOrWhiteSpace(update.FileName) ||
+            update.FileName != Path.GetFileName(update.FileName) ||
+            update.FileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+            !update.FileName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Invalid installer filename.");
+
         if (!IsValidDownloadUrl(update.DownloadUrl))
             throw new InvalidOperationException($"Untrusted download URL: {update.DownloadUrl}");
 
         string expectedHash;
         if (!string.IsNullOrEmpty(update.Sha256SidecarUrl))
         {
-            // ── Step 1: Fetch the .sha256 sidecar first ───────────────────────────
+            if (!IsValidDownloadUrl(update.Sha256SidecarUrl) ||
+                !string.Equals(update.Sha256SidecarUrl, update.DownloadUrl + ".sha256", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Checksum URL does not match the installer.");
             Log.Information("Fetching SHA-256 sidecar from {Url}", update.Sha256SidecarUrl);
             using var sidecarResp = await _httpClient.GetAsync(update.Sha256SidecarUrl, ct);
             sidecarResp.EnsureSuccessStatusCode();
@@ -329,7 +334,7 @@ public sealed class UpdateService : IUpdateService
                 $"SHA-256 integrity check FAILED.\nExpected : {expectedHash}\nActual   : {actualHash}\nInstaller deleted.");
         }
 
-        Log.Information("SHA-256 integrity verified. Installer is authentic.");
+        Log.Information("Installer matches the release SHA-256 checksum.");
         progress?.Report(100.0);
         return targetFile;
     }

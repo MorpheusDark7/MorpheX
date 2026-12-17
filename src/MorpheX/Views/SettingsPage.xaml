@@ -5,20 +5,20 @@
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="28,20,28,32">
-        <StackPanel MaxWidth="720">
+        <StackPanel MaxWidth="860">
 
             <TextBlock
                 Text="Settings"
                 Style="{StaticResource PageTitleStyle}"
                 Margin="0,0,0,2" />
             <TextBlock
-                Text="Customize how MorpheX Live behaves on your system."
+                Text="Manage startup, playback rules and updates."
                 Style="{StaticResource PageSubtitleStyle}"
                 Margin="0,0,0,24" />
 
-            <TextBlock Text="GENERAL" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,8" />
+            <TextBlock Text="General" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,8" />
 
-            <ui:CardControl Margin="0,0,0,3">
+            <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
                     <StackPanel>
                         <TextBlock Text="Start with Windows" Style="{StaticResource SettingLabelStyle}" />
@@ -29,7 +29,7 @@
                               Checked="StartWithWindowsToggle_Toggled" Unchecked="StartWithWindowsToggle_Toggled" />
             </ui:CardControl>
 
-            <ui:CardControl Margin="0,0,0,3">
+            <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
                     <StackPanel>
                         <TextBlock Text="Start minimized" Style="{StaticResource SettingLabelStyle}" />
@@ -41,36 +41,36 @@
             </ui:CardControl>
 
 
-            <ui:CardControl Margin="0,0,0,3">
+            <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
                     <StackPanel>
                         <TextBlock Text="Check for updates automatically" Style="{StaticResource SettingLabelStyle}" />
-                        <TextBlock Text="Automatically check for new versions when MorpheX starts" Style="{StaticResource SettingDescriptionStyle}" />
+                        <TextBlock Text="Contact GitHub when MorpheX starts to check for new releases." Style="{StaticResource SettingDescriptionStyle}" />
                     </StackPanel>
                 </ui:CardControl.Header>
                 <ui:ToggleSwitch x:Name="CheckForUpdatesToggle"
                               Checked="CheckForUpdatesToggle_Toggled" Unchecked="CheckForUpdatesToggle_Toggled" />
             </ui:CardControl>
 
-            <TextBlock Text="APPEARANCE" Style="{StaticResource SectionHeaderStyle}" />
+            <TextBlock Text="Appearance" Style="{StaticResource SectionHeaderStyle}" />
 
-            <ui:CardControl Margin="0,0,0,3">
+            <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
                     <StackPanel>
                         <TextBlock Text="App Theme" Style="{StaticResource SettingLabelStyle}" />
-                        <TextBlock Text="Choose between Light, Dark, or automatically match your Windows system theme" Style="{StaticResource SettingDescriptionStyle}" />
+                        <TextBlock Text="Match Windows or choose a fixed theme." Style="{StaticResource SettingDescriptionStyle}" />
                     </StackPanel>
                 </ui:CardControl.Header>
                 <ComboBox x:Name="ThemeModeCombo"
                           Width="230"
                           SelectionChanged="ThemeModeCombo_SelectionChanged">
-                    <ComboBoxItem Content="System Default (Match Windows)" Tag="System" />
+                    <ComboBoxItem Content="Match Windows" Tag="System" />
                     <ComboBoxItem Content="Dark Mode" Tag="Dark" />
                     <ComboBoxItem Content="Light Mode" Tag="Light" />
                 </ComboBox>
             </ui:CardControl>
 
-            <ui:CardControl Margin="0,0,0,3">
+            <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
                     <StackPanel>
                         <TextBlock Text="Video Scaling Mode" Style="{StaticResource SettingLabelStyle}" />
@@ -86,9 +86,9 @@
                 </ComboBox>
             </ui:CardControl>
 
-            <TextBlock Text="PERFORMANCE" Style="{StaticResource SectionHeaderStyle}" />
+            <TextBlock Text="Performance" Style="{StaticResource SectionHeaderStyle}" />
 
-            <ui:CardControl Margin="0,0,0,3">
+            <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
                     <StackPanel>
                         <TextBlock Text="Direct3D 11 hardware acceleration" Style="{StaticResource SettingLabelStyle}" />
@@ -99,7 +99,7 @@
                               Checked="HardwareAccelerationToggle_Toggled" Unchecked="HardwareAccelerationToggle_Toggled" />
             </ui:CardControl>
 
-            <ui:CardControl Margin="0,0,0,3">
+            <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
                     <StackPanel>
                         <TextBlock Text="Pause wallpaper" Style="{StaticResource SettingLabelStyle}" />
@@ -117,7 +117,7 @@
                 </ComboBox>
             </ui:CardControl>
 
-            <ui:CardControl Margin="0,0,0,3">
+            <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
                     <StackPanel>
                         <TextBlock Text="Pause on battery" Style="{StaticResource SettingLabelStyle}" />
@@ -128,7 +128,7 @@
                               Checked="PauseBatteryToggle_Toggled" Unchecked="PauseBatteryToggle_Toggled" />
             </ui:CardControl>
 
-            <ui:CardControl Margin="0,0,0,3">
+            <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
                     <StackPanel>
                         <TextBlock Text="Resume video from previous position" Style="{StaticResource SettingLabelStyle}" />
@@ -138,9 +138,9 @@
                 <ui:ToggleSwitch x:Name="ResumePositionToggle"
                               Checked="ResumePositionToggle_Toggled" Unchecked="ResumePositionToggle_Toggled" />
             </ui:CardControl>
-            <TextBlock Text="PLAYLIST &amp; AUTO-ROTATION" Style="{StaticResource SectionHeaderStyle}" />
+            <TextBlock Text="Playlist" Style="{StaticResource SectionHeaderStyle}" />
 
-            <ui:CardControl Margin="0,0,0,3">
+            <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
                     <StackPanel>
                         <TextBlock Text="Enable auto-rotation" Style="{StaticResource SettingLabelStyle}" />
@@ -151,7 +151,7 @@
                               Checked="PlaylistEnabledToggle_Toggled" Unchecked="PlaylistEnabledToggle_Toggled" />
             </ui:CardControl>
 
-            <ui:CardControl Margin="0,0,0,3">
+            <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
                     <StackPanel>
                         <TextBlock Text="Rotation interval" Style="{StaticResource SettingLabelStyle}" />
@@ -173,7 +173,7 @@
                 </ComboBox>
             </ui:CardControl>
 
-            <ui:CardControl Margin="0,0,0,3">
+            <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
                     <StackPanel>
                         <TextBlock Text="Wallpaper source" Style="{StaticResource SettingLabelStyle}" />
@@ -188,7 +188,7 @@
                 </ComboBox>
             </ui:CardControl>
 
-            <ui:CardControl Margin="0,0,0,3">
+            <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
                     <StackPanel>
                         <TextBlock Text="Playback order" Style="{StaticResource SettingLabelStyle}" />
@@ -203,7 +203,7 @@
                 </ComboBox>
             </ui:CardControl>
 
-            <ui:CardControl Margin="0,0,0,3">
+            <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
                     <StackPanel>
                         <TextBlock Text="Change wallpaper on startup" Style="{StaticResource SettingLabelStyle}" />
@@ -214,7 +214,7 @@
                               Checked="PlaylistStartupToggle_Toggled" Unchecked="PlaylistStartupToggle_Toggled" />
             </ui:CardControl>
 
-            <ui:CardControl Margin="0,0,0,3">
+            <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
                     <StackPanel>
                         <TextBlock Text="Pause rotation during games" Style="{StaticResource SettingLabelStyle}" />
@@ -225,7 +225,7 @@
                               Checked="PlaylistSkipPausedToggle_Toggled" Unchecked="PlaylistSkipPausedToggle_Toggled" />
             </ui:CardControl>
 
-            <ui:CardControl Margin="0,0,0,3">
+            <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
                     <StackPanel>
                         <TextBlock Text="Rotate now" Style="{StaticResource SettingLabelStyle}" />
@@ -235,13 +235,9 @@
                 <ui:Button x:Name="RotateNowBtn" Content="Rotate Now" Icon="{ui:SymbolIcon Next24}" Click="RotateNowBtn_Click" Width="140" />
             </ui:CardControl>
 
-            <TextBlock Text="GLOBAL HOTKEYS" Style="{StaticResource SectionHeaderStyle}" />
-            <TextBlock
-                Text="System-wide shortcuts that work even when MorpheX is minimized. Click any box to record a new shortcut."
-                Style="{StaticResource SettingDescriptionStyle}"
-                Margin="0,0,0,10" />
+            <TextBlock Text="Shortcuts" Style="{StaticResource SectionHeaderStyle}" />
 
-            <ui:CardControl Margin="0,0,0,3">
+            <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
                     <StackPanel>
                         <TextBlock Text="Configure Global Keybinds" Style="{StaticResource SettingLabelStyle}" />
@@ -251,7 +247,7 @@
                 <ui:Button Content="Open Keybinds" Icon="{ui:SymbolIcon Keyboard24}" Appearance="Secondary" Click="OpenKeybinds_Click" />
             </ui:CardControl>
 
-            <TextBlock Text="ABOUT" Style="{StaticResource SectionHeaderStyle}" />
+            <TextBlock Text="About" Style="{StaticResource SectionHeaderStyle}" />
 
             <ui:CardControl Margin="0,0,0,12">
                 <ui:CardControl.Header>
@@ -296,7 +292,7 @@
                                        FontSize="12" Opacity="0.6" Margin="0,2,0,0"
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                             <TextBlock x:Name="VersionText"
-                                       Text="Version 0.1.74"
+                                       Text="Version 0.1.75"
                                        FontSize="11" Opacity="0.4" Margin="0,3,0,0"
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
@@ -354,14 +350,12 @@
                 </Grid>
             </Border>
 
-            <TextBlock
-                Text="Built lightweight, on purpose."
-                FontSize="11"
-                FontStyle="Italic"
-                Opacity="0.3"
-                HorizontalAlignment="Center"
-                Margin="0,14,0,0"
-                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            <WrapPanel Margin="0,18,0,0">
+                <ui:Button Icon="{ui:SymbolIcon Document24}" Content="Privacy policy"
+                           Click="Privacy_Click" Margin="0,0,8,6" />
+                <ui:Button Icon="{ui:SymbolIcon Info24}" Content="Licenses and credits"
+                           Click="Licenses_Click" Margin="0,0,0,6" />
+            </WrapPanel>
 
         </StackPanel>
     </ScrollViewer>

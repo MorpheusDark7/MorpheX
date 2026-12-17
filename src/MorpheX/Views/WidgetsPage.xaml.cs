@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using ComboBox = System.Windows.Controls.ComboBox;
@@ -6,11 +5,19 @@ using ComboBoxItem = System.Windows.Controls.ComboBoxItem;
 using Application = System.Windows.Application;
 using MorpheX.Core.Configuration;
 using MorpheX.Services;
-using Serilog;
+using MorpheX.Widgets;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 using Key = System.Windows.Input.Key;
 
 namespace MorpheX;
+
+// Data templates let the dropdown and its collapsed selection render independently.
+public sealed class WidgetSwatch
+{
+    public string Label { get; set; } = "";
+    public System.Windows.Media.Brush Color { get; set; } = System.Windows.Media.Brushes.Transparent;
+    public override string ToString() => Label;
+}
 
 public partial class WidgetsPage : Page
 {
@@ -19,6 +26,9 @@ public partial class WidgetsPage : Page
     public WidgetsPage()
     {
         InitializeComponent();
+        ClockFontCombo.ItemsSource = WidgetFonts.Clock;
+        DayFontCombo.ItemsSource = WidgetFonts.Day;
+        QuoteFontCombo.ItemsSource = WidgetFonts.Quote;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
     }
@@ -56,7 +66,7 @@ public partial class WidgetsPage : Page
             ClockCardCheck.IsChecked    = w.ClockShowBackground;
             SelectComboItem(ClockSizeCombo,      w.ClockFontSize);
             SelectComboItem(ClockColorCombo,     w.ClockColorMode);
-            SelectComboItem(ClockFontCombo,      w.ClockFontMode);
+            ClockFontCombo.SelectedValue = w.ClockFontMode;
             SelectComboItem(ClockAlignmentCombo, w.ClockTextAlignment);
             SelectOpacityCombo(ClockOpacityCombo, w.ClockOpacity);
 
@@ -66,7 +76,7 @@ public partial class WidgetsPage : Page
             DayGlowCheck.IsChecked  = w.DayGlow;
             SelectComboItem(DaySizeCombo,    w.DayFontSize);
             SelectComboItem(DayColorCombo,   w.DayColorMode);
-            SelectComboItem(DayFontCombo,    w.DayFontMode);
+            DayFontCombo.SelectedValue = w.DayFontMode;
             SelectComboItem(DayCaseCombo,    w.DayCaseMode);
             SelectComboItem(DaySpacingCombo, w.DaySpacingMode);
             SelectOpacityCombo(DayOpacityCombo, w.DayOpacity);
@@ -118,7 +128,7 @@ public partial class WidgetsPage : Page
             // Quote
             QuoteToggle.IsChecked    = w.QuoteEnabled;
             QuoteCardCheck.IsChecked = w.QuoteShowBackground;
-            SelectComboItem(QuoteFontCombo,    w.QuoteFontMode);
+            QuoteFontCombo.SelectedValue = w.QuoteFontMode;
             SelectComboItem(QuoteSizeCombo,    w.QuoteFontSize);
             SelectComboItem(QuoteColorCombo,   w.QuoteColorMode);
             SelectOpacityCombo(QuoteOpacityCombo, w.QuoteOpacity);
@@ -222,9 +232,9 @@ public partial class WidgetsPage : Page
             w.ClockFontSize = sz;
         if (ClockColorCombo.SelectedItem is ComboBoxItem ci && int.TryParse(ci.Tag?.ToString(), out int col))
             w.ClockColorMode = col;
-        if (ClockFontCombo.SelectedItem is ComboBoxItem fi && int.TryParse(fi.Tag?.ToString(), out int font))
+        if (ClockFontCombo.SelectedValue is int font)
             w.ClockFontMode = font;
-        if (ClockAlignmentCombo?.SelectedItem is ComboBoxItem ai && int.TryParse(ai.Tag?.ToString(), out int al))
+        if (ClockAlignmentCombo?.SelectedItem is ComboBoxItem alignment && int.TryParse(alignment.Tag?.ToString(), out int al))
             w.ClockTextAlignment = al;
         if (ClockOpacityCombo?.SelectedItem is ComboBoxItem oi && double.TryParse(oi.Tag?.ToString(), out double op))
             w.ClockOpacity = op / 100.0;
@@ -270,7 +280,7 @@ public partial class WidgetsPage : Page
             w.DayFontSize = sz;
         if (DayColorCombo.SelectedItem is ComboBoxItem ci && int.TryParse(ci.Tag?.ToString(), out int col))
             w.DayColorMode = col;
-        if (DayFontCombo.SelectedItem is ComboBoxItem fi && int.TryParse(fi.Tag?.ToString(), out int font))
+        if (DayFontCombo.SelectedValue is int font)
             w.DayFontMode = font;
         if (DayCaseCombo.SelectedItem is ComboBoxItem cse && int.TryParse(cse.Tag?.ToString(), out int cs))
             w.DayCaseMode = cs;
@@ -530,7 +540,7 @@ public partial class WidgetsPage : Page
         var app = (App)Application.Current;
         var w = app.SettingsService.Settings.Widgets;
 
-        if (QuoteFontCombo?.SelectedItem is ComboBoxItem fi && int.TryParse(fi.Tag?.ToString(), out int font))
+        if (QuoteFontCombo.SelectedValue is int font)
             w.QuoteFontMode = font;
         if (QuoteSizeCombo?.SelectedItem is ComboBoxItem si && int.TryParse(si.Tag?.ToString(), out int sz))
             w.QuoteFontSize = sz;
@@ -602,7 +612,7 @@ public partial class WidgetsPage : Page
         }
         else
         {
-            WeatherLocationStatusText.Text = "Current: Not set (click Auto-Detect or enter a city above)";
+            WeatherLocationStatusText.Text = "Choose a city or use Windows location.";
         }
     }
 
@@ -642,98 +652,54 @@ public partial class WidgetsPage : Page
 
     private async void WeatherSearchBtn_Click(object sender, RoutedEventArgs e)
     {
-        string city = WeatherLocationInput?.Text?.Trim() ?? "";
-        if (string.IsNullOrEmpty(city)) return;
-
-        WeatherSearchBtn.IsEnabled = false;
-        WeatherLocationStatusText.Text = $"Searching for '{city}'...";
-
-        try
-        {
-            using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-            string url = $"https://geocoding-api.open-meteo.com/v1/search?name={Uri.EscapeDataString(city)}&count=1&language=en&format=json";
-            var json = await http.GetStringAsync(url);
-            using var doc = System.Text.Json.JsonDocument.Parse(json);
-            if (doc.RootElement.TryGetProperty("results", out var results) && results.GetArrayLength() > 0)
-            {
-                var first = results[0];
-                double lat = first.GetProperty("latitude").GetDouble();
-                double lon = first.GetProperty("longitude").GetDouble();
-                string name = first.GetProperty("name").GetString() ?? city;
-                string? country = first.TryGetProperty("country", out var c) ? c.GetString() : null;
-                string locName = !string.IsNullOrEmpty(country) ? $"{name}, {country}" : name;
-
-                var app = (App)Application.Current;
-                var w = app.SettingsService.Settings.Widgets;
-                w.WeatherLat = lat;
-                w.WeatherLon = lon;
-                w.WeatherLocationName = locName;
-
-                UpdateWeatherLocationStatusText(w);
-                app.WidgetService.RefreshWeather();
-                await app.SettingsService.SaveAsync();
-                if (WeatherLocationInput != null)
-                    WeatherLocationInput.Text = "";
-            }
-            else
-            {
-                WeatherLocationStatusText.Text = $"Location '{city}' not found. Please try another city name.";
-            }
-        }
-        catch (Exception ex)
-        {
-            Log.Warning(ex, "Failed to geocode weather city {City}", city);
-            WeatherLocationStatusText.Text = "Geocoding failed. Check your internet connection.";
-        }
-        finally
-        {
-            WeatherSearchBtn.IsEnabled = true;
-        }
+        string city = WeatherLocationInput.Text.Trim();
+        if (city.Length > 0 && WeatherSearchBtn.IsEnabled)
+            await SetWeatherLocationAsync(city);
     }
 
     private void WeatherLocationInput_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter)
         {
+            e.Handled = true;
             WeatherSearchBtn_Click(sender, e);
         }
     }
 
     private async void WeatherAutoDetectBtn_Click(object sender, RoutedEventArgs e)
     {
-        WeatherAutoDetectBtn.IsEnabled = false;
-        WeatherLocationStatusText.Text = "Auto-detecting location via IP...";
+        await SetWeatherLocationAsync(null);
+    }
 
+    private async Task SetWeatherLocationAsync(string? city)
+    {
+        var app = (App)Application.Current;
+        if (app.WidgetService.Weather is not { } weather) return;
+        WeatherSearchBtn.IsEnabled = WeatherAutoDetectBtn.IsEnabled = false;
+        WeatherLocationStatusText.Text = "Finding location…";
         try
         {
-            using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-            var json = await http.GetStringAsync("https://ipapi.co/json/");
-            using var doc = System.Text.Json.JsonDocument.Parse(json);
-            var root = doc.RootElement;
-            double lat = root.GetProperty("latitude").GetDouble();
-            double lon = root.GetProperty("longitude").GetDouble();
-            string city = root.GetProperty("city").GetString() ?? "";
-            string country = root.TryGetProperty("country_name", out var cn) ? (cn.GetString() ?? "") : "";
-            string locName = !string.IsNullOrEmpty(country) ? $"{city}, {country}" : (city.Length > 0 ? city : "Your Location");
-
-            var app = (App)Application.Current;
-            var w = app.SettingsService.Settings.Widgets;
-            w.WeatherLat = lat;
-            w.WeatherLon = lon;
-            w.WeatherLocationName = locName;
-
-            UpdateWeatherLocationStatusText(w);
-            app.WidgetService.RefreshWeather();
-            await app.SettingsService.SaveAsync();
-        }
-        catch (Exception ex)
-        {
-            Log.Warning(ex, "Failed to auto-detect location");
-            WeatherLocationStatusText.Text = "Could not auto-detect location. Please enter your city manually.";
+            if (await weather.SetLocationAsync(city, Window.GetWindow(this)))
+            {
+                WeatherLocationInput.Clear();
+                UpdateWeatherLocationStatusText(app.SettingsService.Settings.Widgets);
+            }
+            else
+            {
+                WeatherLocationStatusText.Text = "Location unchanged. Try another city or check Windows location access.";
+            }
         }
         finally
         {
-            WeatherAutoDetectBtn.IsEnabled = true;
+            WeatherSearchBtn.IsEnabled = WeatherAutoDetectBtn.IsEnabled = true;
         }
+    }
+
+    private void ClearLocation_Click(object sender, RoutedEventArgs e)
+    {
+        var app = (App)Application.Current;
+        app.WidgetService.Weather?.ClearLocation();
+        WeatherLocationInput.Clear();
+        UpdateWeatherLocationStatusText(app.SettingsService.Settings.Widgets);
     }
 }

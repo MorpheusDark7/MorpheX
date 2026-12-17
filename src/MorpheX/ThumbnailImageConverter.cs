@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Globalization;
-using System.IO;
 using System.Windows.Data;
 using System.Windows.Media.Imaging;
 
@@ -8,7 +7,7 @@ namespace MorpheX;
 
 public sealed class ThumbnailImageConverter : IValueConverter
 {
-    private static readonly ConcurrentDictionary<string, BitmapImage> _cache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, WeakReference<BitmapImage>> _cache = new(StringComparer.OrdinalIgnoreCase);
 
     public static void Invalidate(string? path = null)
     {
@@ -24,10 +23,10 @@ public sealed class ThumbnailImageConverter : IValueConverter
 
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        if (value is not string path || string.IsNullOrEmpty(path) || !File.Exists(path))
+        if (value is not string path || string.IsNullOrEmpty(path))
             return null;
 
-        if (_cache.TryGetValue(path, out var cached))
+        if (_cache.TryGetValue(path, out var entry) && entry.TryGetTarget(out var cached))
             return cached;
 
         try
@@ -41,7 +40,9 @@ public sealed class ThumbnailImageConverter : IValueConverter
             bitmap.EndInit();
             bitmap.Freeze();
 
-            _cache[path] = bitmap;
+            // Keep only visible cards responsible for the decoded pixels.
+            if (_cache.Count >= 256) _cache.Clear();
+            _cache[path] = new WeakReference<BitmapImage>(bitmap);
             return bitmap;
         }
         catch

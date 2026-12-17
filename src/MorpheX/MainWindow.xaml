@@ -15,7 +15,7 @@
     SizeChanged="MainWindow_SizeChanged"
     WindowBackdropType="Mica">
 
-    <Grid>
+    <Grid Background="{DynamicResource MxStatusBarBrush}" UseLayoutRounding="True">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -34,7 +34,7 @@
                         Width="32" Height="32"
                         Margin="0,0,6,0"
                         VerticalAlignment="Center"
-                        ToolTip="Toggle sidebar"
+                        ToolTip="Toggle sidebar" AutomationProperties.Name="Toggle sidebar"
                         Click="PaneToggleButton_Click"
                         Visibility="Collapsed">
                         <Button.Template>
@@ -54,14 +54,14 @@
                     </Button>
                     <Image
                         Source="pack://application:,,,/MorpheX;component/Assets/Branding/morphex-icon.png"
-                        Width="18" Height="18"
+                        Width="22" Height="22"
                         RenderOptions.BitmapScalingMode="HighQuality"
                         VerticalAlignment="Center"
                         Margin="0,0,8,0" />
                     <TextBlock
                         x:Name="TitleBarText"
                         Text="MorpheX Live"
-                        FontSize="12"
+                        FontSize="14"
                         FontWeight="SemiBold"
                         Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                         VerticalAlignment="Center" />
@@ -71,97 +71,124 @@
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="SidebarColumn" Width="240" />
+                <ColumnDefinition x:Name="SidebarColumn" Width="210" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <ui:NavigationView
-                x:Name="NavigationView"
-                Grid.Column="0"
-                PaneDisplayMode="Left"
-                IsBackButtonVisible="Collapsed"
-                OpenPaneLength="240"
-                CompactPaneLength="60"
-                IsPaneToggleVisible="False"
-                IsPaneOpen="True">
-
-                <ui:NavigationView.Header>
-                    <Border Padding="16,12,16,14" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+            <StackPanel Margin="10,16,10,0">
+                <StackPanel.Resources>
+                    <Style x:Key="NavigationLabel" TargetType="TextBlock">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Width, ElementName=SidebarColumn}" Value="60">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                    <Style TargetType="RadioButton">
+                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <Setter Property="FontSize" Value="14" />
+                        <Setter Property="Height" Value="40" />
+                        <Setter Property="Margin" Value="0,0,0,3" />
+                        <Setter Property="Cursor" Value="Hand" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="RadioButton">
+                                    <Border x:Name="Surface" Background="Transparent" CornerRadius="7">
+                                        <ContentPresenter VerticalAlignment="Center" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Surface" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                        </Trigger>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="Surface" Property="Background" Value="{DynamicResource MxAccentSubtleBrush}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </Trigger>
+                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                            <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                            <Setter TargetName="Surface" Property="BorderThickness" Value="1" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </StackPanel.Resources>
+                    <RadioButton x:Name="NavLibrary" Tag="{x:Type local:LibraryPage}" ToolTip="Library"
+                                 AutomationProperties.Name="Library" Click="Navigation_Click">
                         <StackPanel Orientation="Horizontal">
-                            <Image
-                                Source="pack://application:,,,/MorpheX;component/Assets/Branding/morphex-icon.png"
-                                Width="26" Height="26"
-                                RenderOptions.BitmapScalingMode="HighQuality"
-                                VerticalAlignment="Center"
-                                Margin="0,0,10,0" />
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock
-                                    Text="MorpheX Live"
-                                    FontSize="15"
-                                    FontWeight="SemiBold"
-                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                                <TextBlock
-                                    Text="Wallpaper Engine"
-                                    FontSize="11"
-                                    Opacity="0.5"
-                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                            </StackPanel>
+                            <ui:SymbolIcon Symbol="ImageMultiple24" FontSize="19" Width="40" />
+                            <TextBlock Text="Library" VerticalAlignment="Center" Margin="8,0,0,0"
+                                       Style="{StaticResource NavigationLabel}" />
                         </StackPanel>
-                    </Border>
-                </ui:NavigationView.Header>
+                    </RadioButton>
+                    <RadioButton x:Name="NavFavorites" Tag="{x:Type local:FavoritesPage}" ToolTip="Favorites"
+                                 AutomationProperties.Name="Favorites" Click="Navigation_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="Heart24" FontSize="19" Width="40" />
+                            <TextBlock Text="Favorites" VerticalAlignment="Center" Margin="8,0,0,0"
+                                       Style="{StaticResource NavigationLabel}" />
+                        </StackPanel>
+                    </RadioButton>
+                    <Border Height="1" Margin="6,10,6,13" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
+                    <RadioButton x:Name="NavDisplays" Tag="{x:Type local:DisplaysPage}" ToolTip="Displays"
+                                 AutomationProperties.Name="Displays" Click="Navigation_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="Desktop24" FontSize="19" Width="40" />
+                            <TextBlock Text="Displays" VerticalAlignment="Center" Margin="8,0,0,0"
+                                       Style="{StaticResource NavigationLabel}" />
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="NavWidgets" Tag="{x:Type local:WidgetsPage}" ToolTip="Widgets"
+                                 AutomationProperties.Name="Widgets" Click="Navigation_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="Grid24" FontSize="19" Width="40" />
+                            <TextBlock Text="Widgets" VerticalAlignment="Center" Margin="8,0,0,0"
+                                       Style="{StaticResource NavigationLabel}" />
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="NavProfiles" Tag="{x:Type local:ProfilesPage}" ToolTip="Profiles"
+                                 AutomationProperties.Name="Profiles" Click="Navigation_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="Layer24" FontSize="19" Width="40" />
+                            <TextBlock Text="Profiles" VerticalAlignment="Center" Margin="8,0,0,0"
+                                       Style="{StaticResource NavigationLabel}" />
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="NavEffects" Tag="{x:Type local:EffectsPage}" ToolTip="Effects"
+                                 AutomationProperties.Name="Effects" Click="Navigation_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="Color24" FontSize="19" Width="40" />
+                            <TextBlock Text="Effects" VerticalAlignment="Center" Margin="8,0,0,0"
+                                       Style="{StaticResource NavigationLabel}" />
+                        </StackPanel>
+                    </RadioButton>
+                    <Border Height="1" Margin="6,10,6,13" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
+                    <RadioButton x:Name="NavKeybinds" Tag="{x:Type local:KeybindsPage}" ToolTip="Keybinds"
+                                 AutomationProperties.Name="Keybinds" Click="Navigation_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="Keyboard24" FontSize="19" Width="40" />
+                            <TextBlock Text="Keybinds" VerticalAlignment="Center" Margin="8,0,0,0"
+                                       Style="{StaticResource NavigationLabel}" />
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="NavSettings" Tag="{x:Type local:SettingsPage}" ToolTip="Settings"
+                                 AutomationProperties.Name="Settings" Click="Navigation_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="Settings24" FontSize="19" Width="40" />
+                            <TextBlock Text="Settings" VerticalAlignment="Center" Margin="8,0,0,0"
+                                       Style="{StaticResource NavigationLabel}" />
+                        </StackPanel>
+                    </RadioButton>
+            </StackPanel>
 
-                <ui:NavigationView.MenuItems>
-                    <ui:NavigationViewItem
-                        x:Name="NavLibrary"
-                        Content="Library"
-                        Icon="{ui:SymbolIcon Image24}"
-                        TargetPageType="{x:Type local:LibraryPage}"
-                        IsActive="True" />
-                    <ui:NavigationViewItem
-                        x:Name="NavFavorites"
-                        Content="Favorites"
-                        Icon="{ui:SymbolIcon Heart24}"
-                        TargetPageType="{x:Type local:FavoritesPage}" />
-                    <ui:NavigationViewItem
-                        x:Name="NavDisplays"
-                        Content="Displays"
-                        Icon="{ui:SymbolIcon Desktop24}"
-                        TargetPageType="{x:Type local:DisplaysPage}" />
-                    <ui:NavigationViewItem
-                        x:Name="NavWidgets"
-                        Content="Widgets"
-                        Icon="{ui:SymbolIcon AppsList24}"
-                        TargetPageType="{x:Type local:WidgetsPage}" />
-                    <ui:NavigationViewItem
-                        x:Name="NavProfiles"
-                        Content="Profiles"
-                        Icon="{ui:SymbolIcon Layer24}"
-                        TargetPageType="{x:Type local:ProfilesPage}" />
-                    <ui:NavigationViewItem
-                        x:Name="NavEffects"
-                        Content="Effects"
-                        Icon="{ui:SymbolIcon Color24}"
-                        TargetPageType="{x:Type local:EffectsPage}" />
-                    <ui:NavigationViewItem
-                        x:Name="NavKeybinds"
-                        Content="Keybinds"
-                        Icon="{ui:SymbolIcon Keyboard24}"
-                        TargetPageType="{x:Type local:KeybindsPage}" />
-                    <ui:NavigationViewItem
-                        x:Name="NavSettings"
-                        Content="Settings"
-                        Icon="{ui:SymbolIcon Settings24}"
-                        TargetPageType="{x:Type local:SettingsPage}" />
-                </ui:NavigationView.MenuItems>
-
-            </ui:NavigationView>
-
-            <!-- ── CONTENT ── -->
-            <Frame
-                x:Name="ContentFrame"
-                Grid.Column="1"
-                NavigationUIVisibility="Hidden"
-                Margin="0" />
+            <Border Grid.Column="1" CornerRadius="12,0,0,0" BorderThickness="1,1,0,0"
+                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                <Frame x:Name="ContentFrame" NavigationUIVisibility="Hidden" JournalOwnership="OwnsJournal" />
+            </Border>
         </Grid>
     </Grid>
 </ui:FluentWindow>

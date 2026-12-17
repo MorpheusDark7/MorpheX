@@ -43,19 +43,14 @@
                 <MenuItem Header="Rose Pink" Click="ColorPreset_Click" Tag="7"/>
                 <MenuItem Header="Crimson Red" Click="ColorPreset_Click" Tag="8"/>
             </MenuItem>
-            <MenuItem Header="Font Style">
-                <MenuItem Header="Anurati (Mond Sci-Fi)" Click="FontPreset_Click" Tag="0"/>
-                <MenuItem Header="Bahnschrift Light" Click="FontPreset_Click" Tag="1"/>
-                <MenuItem Header="Segoe UI Light" Click="FontPreset_Click" Tag="2"/>
-                <MenuItem Header="Consolas Monospace" Click="FontPreset_Click" Tag="3"/>
-            </MenuItem>
+            <MenuItem x:Name="FontMenu" Header="Font style" />
             <MenuItem Header="Letter Spacing">
                 <MenuItem Header="Compact" Click="SpacingPreset_Click" Tag="0"/>
-                <MenuItem Header="Wide (Mond Tracking)" Click="SpacingPreset_Click" Tag="1"/>
+                <MenuItem Header="Wide" Click="SpacingPreset_Click" Tag="1"/>
                 <MenuItem Header="Ultra Wide (Cinematic)" Click="SpacingPreset_Click" Tag="2"/>
             </MenuItem>
             <MenuItem Header="Letter Casing">
-                <MenuItem Header="UPPERCASE (Mond Default)" Click="CasePreset_Click" Tag="0"/>
+                <MenuItem Header="Uppercase" Click="CasePreset_Click" Tag="0"/>
                 <MenuItem Header="Title Case" Click="CasePreset_Click" Tag="1"/>
                 <MenuItem Header="lowercase" Click="CasePreset_Click" Tag="2"/>
             </MenuItem>

@@ -3,4 +3,7 @@
     <Project Path="src/MorpheX.Core/MorpheX.Core.csproj" />
     <Project Path="src/MorpheX/MorpheX.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MorpheX.Smoke/MorpheX.Smoke.csproj" />
+  </Folder>
 </Solution>

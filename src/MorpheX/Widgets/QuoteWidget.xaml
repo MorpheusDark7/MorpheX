@@ -31,11 +31,7 @@
                 <MenuItem Header="Normal (13px)" Click="SizePreset_Click" Tag="1"/>
                 <MenuItem Header="Large (16px)" Click="SizePreset_Click" Tag="2"/>
             </MenuItem>
-            <MenuItem Header="Font Style" Foreground="#FFFFFF">
-                <MenuItem Header="Georgia Serif" Click="FontPreset_Click" Tag="0"/>
-                <MenuItem Header="Segoe UI" Click="FontPreset_Click" Tag="1"/>
-                <MenuItem Header="Bahnschrift Light" Click="FontPreset_Click" Tag="2"/>
-            </MenuItem>
+            <MenuItem x:Name="FontMenu" Header="Font style" Foreground="#FFFFFF" />
             <MenuItem Header="Opacity" Foreground="#FFFFFF">
                 <MenuItem Header="100%" Click="Opacity_Click" Tag="1.0"/>
                 <MenuItem Header="85%" Click="Opacity_Click" Tag="0.85"/>

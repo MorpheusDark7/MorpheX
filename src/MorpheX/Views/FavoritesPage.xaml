@@ -6,11 +6,6 @@
     xmlns:local="clr-namespace:MorpheX"
     Title="Favorites">
 
-    <Page.Resources>
-        <BooleanToVisibilityConverter x:Key="BoolToVis" />
-        <local:ThumbnailImageConverter x:Key="ThumbnailConverter" />
-    </Page.Resources>
-
     <Grid Margin="28,20,28,24">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -29,21 +24,21 @@
         <Border Grid.Row="1" Height="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}" Margin="0,0,0,20" />
 
         <ScrollViewer
-            x:Name="WallpapersScroll"
+            x:Name="WallpapersScroll" Margin="0,0,-16,0"
             Grid.Row="2"
             VerticalScrollBarVisibility="Auto"
             HorizontalScrollBarVisibility="Disabled">
             <ItemsControl x:Name="FavoritesGrid">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <WrapPanel Orientation="Horizontal" />
+                        <local:WallpaperPanel />
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <ui:CardAction
                             Style="{StaticResource WallpaperCardStyle}"
-                            Tag="{Binding}"
+                            Tag="{Binding}" AutomationProperties.Name="{Binding Name}"
                             Click="WallpaperCard_Click">
                             <ui:CardAction.ContextMenu>
                                 <ContextMenu>
@@ -62,129 +57,7 @@
                                     </MenuItem>
                                 </ContextMenu>
                             </ui:CardAction.ContextMenu>
-
-                            <Grid>
-                                <!-- Background Image Thumbnail filling entire 16:9 card -->
-                                <Border
-                                    CornerRadius="10"
-                                    ClipToBounds="True"
-                                    Background="#111118">
-                                    <Grid>
-                                        <ui:SymbolIcon
-                                            Symbol="Image24"
-                                            FontSize="28"
-                                            Foreground="#30FFFFFF"
-                                            HorizontalAlignment="Center"
-                                            VerticalAlignment="Center" />
-                                        <Image
-                                            Source="{Binding PreviewImagePath, Converter={StaticResource ThumbnailConverter}}"
-                                            Stretch="UniformToFill"
-                                            RenderOptions.BitmapScalingMode="HighQuality" />
-                                    </Grid>
-                                </Border>
-
-                                <!-- Top Badges & Controls -->
-                                <Grid VerticalAlignment="Top" Margin="8,8,8,0" Height="24">
-                                    <Border
-                                        HorizontalAlignment="Left"
-                                        VerticalAlignment="Center"
-                                        Height="24"
-                                        Padding="7,0"
-                                        CornerRadius="4"
-                                        Background="{StaticResource MxActiveBadgeBrush}"
-                                        Visibility="{Binding IsActive, Converter={StaticResource BoolToVis}}">
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <ui:SymbolIcon Symbol="Checkmark12" Foreground="White" FontSize="10" Margin="0,0,4,0" VerticalAlignment="Center" />
-                                            <TextBlock Text="ACTIVE" FontSize="9" FontWeight="Bold" Foreground="White" VerticalAlignment="Center" />
-                                        </StackPanel>
-                                    </Border>
-
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                        <Button
-                                            Width="24" Height="24"
-                                            Margin="0,0,6,0"
-                                            Cursor="Hand"
-                                            VerticalAlignment="Center"
-                                            PreviewMouseLeftButtonDown="FavoriteButton_PreviewMouseLeftButtonDown"
-                                            Click="FavoriteButton_Click"
-                                            ToolTip="Remove from Favorites">
-                                            <Button.Template>
-                                                <ControlTemplate TargetType="Button">
-                                                    <Border Background="#99000000" CornerRadius="12" Width="24" Height="24">
-                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                    </Border>
-                                                </ControlTemplate>
-                                            </Button.Template>
-                                            <ui:SymbolIcon Symbol="Heart24" FontSize="11" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center" />
-                                        </Button>
-
-                                        <Border
-                                            Height="24"
-                                            Padding="7,0"
-                                            CornerRadius="4"
-                                            VerticalAlignment="Center"
-                                            Background="#99000000">
-                                            <TextBlock Text="{Binding Type}" FontSize="9" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center" />
-                                        </Border>
-                                    </StackPanel>
-                                </Grid>
-
-                                <!-- Bottom Smoked-Glass Gradient Overlay with Title, Resolution, and ••• Menu Button -->
-                                <Border
-                                    VerticalAlignment="Bottom"
-                                    Padding="10,14,8,8"
-                                    CornerRadius="0,0,10,10">
-                                    <Border.Background>
-                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                            <GradientStop Color="#00000000" Offset="0" />
-                                            <GradientStop Color="#CC09090D" Offset="0.38" />
-                                            <GradientStop Color="#F009090D" Offset="1" />
-                                        </LinearGradientBrush>
-                                    </Border.Background>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-
-                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,6,0">
-                                            <TextBlock
-                                                Text="{Binding Name}"
-                                                FontSize="12"
-                                                FontWeight="SemiBold"
-                                                TextTrimming="CharacterEllipsis"
-                                                Foreground="#FFFFFF" />
-                                            <TextBlock FontSize="10" Margin="0,2,0,0" Opacity="0.75" Foreground="#CBD5E1">
-                                                <Run Text="{Binding Type, Mode=OneWay}" />
-                                                <Run Text=" · " />
-                                                <Run Text="{Binding ResolutionText, Mode=OneWay, TargetNullValue='Auto'}" />
-                                            </TextBlock>
-                                        </StackPanel>
-
-                                        <!-- ••• Card Context Menu Button -->
-                                        <Button
-                                            Grid.Column="1"
-                                            Width="26" Height="26"
-                                            Cursor="Hand"
-                                            ToolTip="More Options"
-                                            Click="CardMenuButton_Click">
-                                            <Button.Template>
-                                                <ControlTemplate TargetType="Button">
-                                                    <Border x:Name="btnBorder" Background="#55000000" CornerRadius="6" Width="26" Height="26">
-                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                    </Border>
-                                                    <ControlTemplate.Triggers>
-                                                        <Trigger Property="IsMouseOver" Value="True">
-                                                            <Setter TargetName="btnBorder" Property="Background" Value="{DynamicResource MxAccentBrush}" />
-                                                        </Trigger>
-                                                    </ControlTemplate.Triggers>
-                                                </ControlTemplate>
-                                            </Button.Template>
-                                            <ui:SymbolIcon Symbol="MoreHorizontal24" FontSize="14" Foreground="#FFFFFF" />
-                                        </Button>
-                                    </Grid>
-                                </Border>
-                            </Grid>
+                            <local:WallpaperTile />
                         </ui:CardAction>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
@@ -229,8 +102,7 @@
                 TextAlignment="Center"
                 TextWrapping="Wrap"
                 MaxWidth="280"
-                Opacity="0.55"
-                Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
         </StackPanel>
     </Grid>
 </Page>

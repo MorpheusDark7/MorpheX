@@ -26,6 +26,24 @@ public partial class SettingsPage : Page
         Loaded += OnLoaded;
     }
 
+    private void Privacy_Click(object sender, RoutedEventArgs e) => OpenDocument("privacy-policy.html");
+
+    private void Licenses_Click(object sender, RoutedEventArgs e) => OpenDocument("THIRD-PARTY-NOTICES.txt");
+
+    private static void OpenDocument(string name)
+    {
+        string path = Path.Combine(AppContext.BaseDirectory, name);
+        try
+        {
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Could not open {Document}", name);
+            ModernDialogWindow.Error("Document unavailable", "Could not open the file", path);
+        }
+    }
+
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         _isInitializing = true;
@@ -123,7 +141,7 @@ public partial class SettingsPage : Page
         PlaylistSkipPausedToggle.IsChecked = settings.Playlist.SkipWhenPaused;
 
         var version = Assembly.GetExecutingAssembly().GetName().Version;
-        VersionText.Text = $"Version {version?.ToString(3) ?? "0.1.74"}";
+        VersionText.Text = $"Version {version?.ToString(3) ?? "0.1.75"}";
 
         if (app.AvailableUpdate != null)
         {

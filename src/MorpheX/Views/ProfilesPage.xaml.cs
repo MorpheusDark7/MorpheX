@@ -78,7 +78,7 @@ public partial class ProfilesPage : Page
             else
             {
                 int monitorCount = activeProfile.MonitorWallpapers.Keys.Count(k => k != MorpheX.Core.Services.WallpaperService.SpanDeviceId);
-                wpSummary = $"{monitorCount} monitor wallpaper(s)";
+                wpSummary = monitorCount == 1 ? "1 display" : $"{monitorCount} displays";
             }
             ActiveProfileSummaryText.Text = $"{wpSummary}  •  Updated {activeProfile.UpdatedAt:MMM d, yyyy h:mm tt}";
         }
@@ -102,7 +102,7 @@ public partial class ProfilesPage : Page
         {
             Background = (Brush)Application.Current.FindResource("CardBackgroundFillColorDefaultBrush"),
             BorderBrush = isActive
-                ? new SolidColorBrush(Color.FromRgb(0x10, 0xB9, 0x81))
+                ? (Brush)Application.Current.FindResource("MxActiveBadgeBrush")
                 : (Brush)Application.Current.FindResource("CardStrokeColorDefaultBrush"),
             BorderThickness = new Thickness(isActive ? 1.5 : 1),
             CornerRadius = new CornerRadius(10),
@@ -115,24 +115,25 @@ public partial class ProfilesPage : Page
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         // Left info
-        var leftPanel = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        var leftPanel = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
 
-        var nameRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var nameRow = new DockPanel { VerticalAlignment = VerticalAlignment.Center };
         var nameBlock = new System.Windows.Controls.TextBlock
         {
             Text = profile.Name,
+            TextTrimming = TextTrimming.CharacterEllipsis,
             FontSize = 15,
             FontWeight = FontWeights.SemiBold,
             Foreground = (Brush)Application.Current.FindResource("TextFillColorPrimaryBrush"),
             VerticalAlignment = VerticalAlignment.Center
         };
-        nameRow.Children.Add(nameBlock);
+
 
         if (isActive)
         {
             var badge = new Border
             {
-                Background = new SolidColorBrush(Color.FromRgb(0x10, 0xB9, 0x81)),
+                Background = (Brush)Application.Current.FindResource("MxActiveBadgeBrush"),
                 CornerRadius = new CornerRadius(4),
                 Padding = new Thickness(6, 2.5, 6, 2),
                 Margin = new Thickness(10, 0, 0, 0),
@@ -140,20 +141,22 @@ public partial class ProfilesPage : Page
             };
             badge.Child = new System.Windows.Controls.TextBlock
             {
-                Text = "ACTIVE",
-                FontSize = 9,
+                Text = "Active",
+                FontSize = 11,
                 FontWeight = FontWeights.Bold,
                 Foreground = Brushes.White,
                 VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = System.Windows.HorizontalAlignment.Center
             };
+            DockPanel.SetDock(badge, Dock.Right);
             nameRow.Children.Add(badge);
         }
 
+        nameRow.Children.Add(nameBlock);
         leftPanel.Children.Add(nameRow);
 
         // Tags / pills row
-        var tagsRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
+        var tagsRow = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
 
         string wpTag;
         if (!profile.IncludeWallpaper)
@@ -172,7 +175,7 @@ public partial class ProfilesPage : Page
         else
         {
             int monitorCount = profile.MonitorWallpapers.Keys.Count(k => k != MorpheX.Core.Services.WallpaperService.SpanDeviceId);
-            wpTag = $"{monitorCount} monitor(s)";
+            wpTag = monitorCount == 1 ? "1 display" : $"{monitorCount} displays";
         }
         tagsRow.Children.Add(CreateTag(wpTag));
 
@@ -180,7 +183,7 @@ public partial class ProfilesPage : Page
         {
             Text = $"Updated {profile.UpdatedAt:MMM d, yyyy}",
             FontSize = 11,
-            Opacity = 0.5,
+            Opacity = 0.9,
             Foreground = (Brush)Application.Current.FindResource("TextFillColorSecondaryBrush"),
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(10, 0, 0, 0)
@@ -210,7 +213,8 @@ public partial class ProfilesPage : Page
 
         var saveBtn = new Wpf.Ui.Controls.Button
         {
-            Content = "Save Live Setup",
+            Content = "Save",
+            ToolTip = "Replace this profile with the current desktop",
             Icon = new SymbolIcon(SymbolRegular.Save24),
             Appearance = ControlAppearance.Secondary,
             Height = 32,
@@ -232,12 +236,13 @@ public partial class ProfilesPage : Page
 
         var deleteBtn = new Wpf.Ui.Controls.Button
         {
-            Content = "Delete",
+            ToolTip = "Delete profile",
             Icon = new SymbolIcon(SymbolRegular.Delete24),
             Appearance = ControlAppearance.Danger,
             Height = 32,
             IsEnabled = totalCount > 1
         };
+        System.Windows.Automation.AutomationProperties.SetName(deleteBtn, "Delete profile");
         deleteBtn.Click += async (_, _) => await DeleteProfile(profile.Id, profile.Name);
         btnPanel.Children.Add(deleteBtn);
 

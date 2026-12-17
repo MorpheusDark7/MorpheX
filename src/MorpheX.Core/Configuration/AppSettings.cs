@@ -52,7 +52,7 @@ public sealed class WidgetSettings
     public int ClockFontSize { get; set; } = 1;
     /// <summary>0=White 1=Dim Slate 2=Electric Cyan 3=Neon Mint 4=Cyber Violet 5=Sunset Orange 6=Amber Gold 7=Soft Lavender 8=Rose Pink 9=Frost Sky 10=Crimson</summary>
     public int ClockColorMode { get; set; } = 0;
-    /// <summary>0=Bahnschrift Light 1=Segoe UI Light 2=Anurati 3=Consolas 4=Quicksand</summary>
+    /// <summary>0=Bahnschrift Light 1=Segoe UI Light 2=Geometric 3=Consolas 4=Quicksand</summary>
     public int ClockFontMode { get; set; } = 0;
     public bool ClockShowSeconds { get; set; } = false;
     /// <summary>0=Left 1=Center 2=Right</summary>
@@ -96,11 +96,11 @@ public sealed class WidgetSettings
     public int DayFontSize { get; set; } = 1;
     /// <summary>0=Pure White 1=Dim Slate 2=Electric Cyan 3=Neon Mint 4=Cyber Violet 5=Sunset Orange 6=Amber Gold 7=Rose Pink 8=Crimson Red</summary>
     public int DayColorMode { get; set; } = 0;
-    /// <summary>0=Anurati (Mond) 1=Bahnschrift Light 2=Segoe UI Light 3=Consolas 4=Quicksand</summary>
+    /// <summary>0=Geometric 1=Bahnschrift Light 2=Segoe UI Light 3=Consolas 4=Wide geometric</summary>
     public int DayFontMode { get; set; } = 0;
     /// <summary>0=UPPERCASE 1=Title Case 2=lowercase</summary>
     public int DayCaseMode { get; set; } = 0;
-    /// <summary>0=Compact 1=Wide (Mond style) 2=Ultra Wide</summary>
+    /// <summary>0=Compact 1=Wide 2=Ultra Wide</summary>
     public int DaySpacingMode { get; set; } = 1;
     public bool DayShowBackground { get; set; } = false;
     /// <summary>When true, displays DayCustomText instead of the auto weekday name.</summary>

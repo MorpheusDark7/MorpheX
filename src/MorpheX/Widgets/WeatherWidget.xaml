@@ -18,7 +18,7 @@
             <MenuItem Header="Refresh Now" Click="RefreshNow_Click" Foreground="#FFFFFF"/>
             <Separator Background="#25FFFFFF" Margin="0,4"/>
             <MenuItem Header="Set Location..." Click="SetLocation_Click" Foreground="#38BDF8"/>
-            <MenuItem Header="Auto-Detect Location" Click="AutoDetectLocation_Click" Foreground="#FFFFFF"/>
+            <MenuItem Header="Use Windows location…" Click="AutoDetectLocation_Click" Foreground="#FFFFFF"/>
             <Separator Background="#25FFFFFF" Margin="0,4"/>
             <MenuItem x:Name="UnitsMenuItem" Header="Switch to °F" Click="ToggleUnits_Click" Foreground="#FFFFFF"/>
             <MenuItem x:Name="CardBgMenuItem" Header="Disable Frosted Card" Click="ToggleCardBg_Click" Foreground="#FFFFFF"/>
@@ -153,6 +153,10 @@
                 FontSize="11"
                 FontFamily="Segoe UI"
                 Foreground="#66FFFFFF" />
+
+            <TextBlock FontSize="11" Margin="0,6,0,0" Foreground="{Binding Foreground, ElementName=LocationText}">
+                <Hyperlink Foreground="{Binding Foreground, ElementName=LocationText}" Click="WeatherCredit_Click">Weather by Open-Meteo</Hyperlink>
+            </TextBlock>
 
             <!-- Error text (hidden by default) -->
             <TextBlock

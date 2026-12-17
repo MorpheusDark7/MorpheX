@@ -59,12 +59,7 @@
                 <MenuItem Header="Frost Sky" Click="ColorPreset_Click" Tag="9"/>
                 <MenuItem Header="Crimson" Click="ColorPreset_Click" Tag="10"/>
             </MenuItem>
-            <MenuItem Header="Font Style">
-                <MenuItem Header="Bahnschrift Light" Click="FontPreset_Click" Tag="0"/>
-                <MenuItem Header="Segoe UI Light" Click="FontPreset_Click" Tag="1"/>
-                <MenuItem Header="Anurati" Click="FontPreset_Click" Tag="2"/>
-                <MenuItem Header="Consolas Monospace" Click="FontPreset_Click" Tag="3"/>
-            </MenuItem>
+            <MenuItem x:Name="FontMenu" Header="Font style" />
             <Separator Background="#25FFFFFF" Margin="0,4"/>
             <MenuItem x:Name="LockMenuItem" Header="Lock Position" Click="LockPosition_Click" Foreground="#FFD700"/>
             <Separator Background="#25FFFFFF" Margin="0,4"/>

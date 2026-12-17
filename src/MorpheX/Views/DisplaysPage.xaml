@@ -52,7 +52,7 @@
             VerticalScrollBarVisibility="Auto"
             HorizontalScrollBarVisibility="Disabled">
             <StackPanel Margin="0,0,0,16">
-                <!-- Wallpaper Placement Mode Selector -->
+                <!-- Wallpaper placement Selector -->
                 <ui:Card Margin="0,0,0,20" Padding="18,16">
                     <StackPanel>
                         <Grid Margin="0,0,0,14">
@@ -61,9 +61,9 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
-                                <TextBlock Text="Wallpaper Placement Mode" FontSize="14" FontWeight="SemiBold"
+                                <TextBlock Text="Wallpaper placement" FontSize="14" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                                <TextBlock Text="Configure how wallpapers are distributed across your connected monitors"
+                                <TextBlock Text="Choose what each screen shows."
                                            FontSize="12" Opacity="0.65" Margin="0,2,0,0"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                             </StackPanel>
@@ -95,7 +95,7 @@
                                         <ui:SymbolIcon Symbol="Desktop24" FontSize="18" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,8,0" />
                                         <TextBlock Text="Per-Display" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                                     </StackPanel>
-                                    <TextBlock Text="Individual wallpaper on each connected display." FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Opacity="0.7" TextWrapping="Wrap" LineHeight="16" />
+                                    <TextBlock Text="Individual wallpaper on each connected display." FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" LineHeight="16" />
                                 </StackPanel>
                             </Border>
 
@@ -110,7 +110,7 @@
                                         <ui:SymbolIcon Symbol="Copy24" FontSize="18" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,8,0" />
                                         <TextBlock Text="Duplicate / Mirror" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                                     </StackPanel>
-                                    <TextBlock Text="Mirror active wallpaper across all connected displays." FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Opacity="0.7" TextWrapping="Wrap" LineHeight="16" />
+                                    <TextBlock Text="Mirror active wallpaper across all connected displays." FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" LineHeight="16" />
                                 </StackPanel>
                             </Border>
 
@@ -125,7 +125,7 @@
                                         <ui:SymbolIcon Symbol="SlideGrid24" FontSize="18" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,8,0" />
                                         <TextBlock Text="Span Screen" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                                     </StackPanel>
-                                    <TextBlock Text="Span a single widescreen wallpaper across all monitors." FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Opacity="0.7" TextWrapping="Wrap" LineHeight="16" />
+                                    <TextBlock Text="Span a single widescreen wallpaper across all monitors." FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" LineHeight="16" />
                                 </StackPanel>
                             </Border>
                         </Grid>
@@ -141,9 +141,9 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
-                                <TextBlock Text="Video Scaling Modes for Live Wallpaper" FontSize="14" FontWeight="SemiBold"
+                                <TextBlock Text="Video scaling" FontSize="14" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                                <TextBlock Text="Distinct scaling options to ensure custom video wallpapers render correctly across various screen aspect ratios without visual distortion."
+                                <TextBlock Text="Choose how videos fit the screen."
                                            FontSize="12" Opacity="0.65" Margin="0,2,0,0" TextWrapping="Wrap"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                             </StackPanel>
@@ -175,7 +175,7 @@
                                         <ui:SymbolIcon Symbol="Crop24" FontSize="18" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,8,0" />
                                         <TextBlock Text="Crop to Center" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                                     </StackPanel>
-                                    <TextBlock Text="Zooms in uniformly to fill the entire screen while maintaining original aspect ratio, clipping excess outer edges without distortion." FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Opacity="0.7" TextWrapping="Wrap" LineHeight="16" />
+                                    <TextBlock Text="Fill the screen and crop the edges." FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" LineHeight="16" />
                                 </StackPanel>
                             </Border>
 
@@ -190,7 +190,7 @@
                                         <ui:SymbolIcon Symbol="ScaleFill24" FontSize="18" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,8,0" />
                                         <TextBlock Text="Fit to Screen" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                                     </StackPanel>
-                                    <TextBlock Text="Preserves the entire uncropped video frame by scaling down to fit, leaving neutral black bars in the empty display areas." FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Opacity="0.7" TextWrapping="Wrap" LineHeight="16" />
+                                    <TextBlock Text="Keep the full image with bars where needed." FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" LineHeight="16" />
                                 </StackPanel>
                             </Border>
 
@@ -203,16 +203,16 @@
                                 <StackPanel>
                                     <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                         <ui:SymbolIcon Symbol="ArrowMaximize24" FontSize="18" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,8,0" />
-                                        <TextBlock Text="Stretch (Fill Grid)" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="Stretch" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                                     </StackPanel>
-                                    <TextBlock Text="Forces the video to expand or contract to fill the display grid, which may cause horizontal or vertical aspect warping." FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Opacity="0.7" TextWrapping="Wrap" LineHeight="16" />
+                                    <TextBlock Text="Fill the screen by changing the aspect ratio." FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" LineHeight="16" />
                                 </StackPanel>
                             </Border>
                         </Grid>
                     </StackPanel>
                 </ui:Card>
 
-                <TextBlock Text="CONNECTED MONITORS" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,10" />
+                <TextBlock Text="Connected displays" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,10" />
 
                 <ItemsControl x:Name="DisplaysList">
                 <ItemsControl.ItemTemplate>

@@ -5,7 +5,7 @@
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="28,20,28,32">
-        <StackPanel MaxWidth="720">
+        <StackPanel MaxWidth="860">
 
             <!-- ── Header ──────────────────────────────────────── -->
             <TextBlock
@@ -13,18 +13,14 @@
                 Style="{StaticResource PageTitleStyle}"
                 Margin="0,0,0,2" />
             <TextBlock
-                Text="Fine-tune wallpaper color grading, audio &amp; playback, and ambient dimming."
+                Text="Adjust color, playback speed, audio and idle dimming."
                 Style="{StaticResource PageSubtitleStyle}"
                 Margin="0,0,0,24" />
 
             <!-- ── Wallpaper Effects ───────────────────────────── -->
-            <TextBlock Text="WALLPAPER VISUAL EFFECTS" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,6" />
-            <TextBlock
-                Text="Live post-processing applied to your active wallpapers. Changes take effect instantly."
-                Style="{StaticResource SettingDescriptionStyle}"
-                Margin="0,0,0,10" />
+            <TextBlock Text="Picture" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,6" />
 
-            <ui:CardControl Margin="0,0,0,3">
+            <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
                     <StackPanel>
                         <TextBlock Text="Brightness" Style="{StaticResource SettingLabelStyle}" />
@@ -36,7 +32,7 @@
                         ValueChanged="BrightnessSlider_ValueChanged" />
             </ui:CardControl>
 
-            <ui:CardControl Margin="0,0,0,3">
+            <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
                     <StackPanel>
                         <TextBlock Text="Contrast" Style="{StaticResource SettingLabelStyle}" />
@@ -48,7 +44,7 @@
                         ValueChanged="ContrastSlider_ValueChanged" />
             </ui:CardControl>
 
-            <ui:CardControl Margin="0,0,0,3">
+            <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
                     <StackPanel>
                         <TextBlock Text="Saturation" Style="{StaticResource SettingLabelStyle}" />
@@ -60,7 +56,7 @@
                         ValueChanged="SaturationSlider_ValueChanged" />
             </ui:CardControl>
 
-            <ui:CardControl Margin="0,0,0,3">
+            <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
                     <StackPanel>
                         <TextBlock Text="Color temperature" Style="{StaticResource SettingLabelStyle}" />
@@ -72,8 +68,8 @@
                             Minimum="-50" Maximum="50" Value="0" SmallChange="1" LargeChange="5"
                             ValueChanged="ColorTempSlider_ValueChanged" />
                     <Grid Margin="0,2,0,0">
-                        <TextBlock Text="❄ Cool" FontSize="10" Opacity="0.5" HorizontalAlignment="Left" />
-                        <TextBlock Text="Warm 🔥" FontSize="10" Opacity="0.5" HorizontalAlignment="Right" />
+                        <TextBlock Text="Cool" FontSize="10" Opacity="0.5" HorizontalAlignment="Left" />
+                        <TextBlock Text="Warm" FontSize="10" Opacity="0.5" HorizontalAlignment="Right" />
                     </Grid>
                 </StackPanel>
             </ui:CardControl>
@@ -89,9 +85,9 @@
             </ui:CardControl>
 
             <!-- ── Playback & Audio ────────────────────────────── -->
-            <TextBlock Text="PLAYBACK &amp; AUDIO" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,6" />
+            <TextBlock Text="Playback and audio" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,6" />
 
-            <ui:CardControl Margin="0,0,0,3">
+            <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
                     <StackPanel>
                         <TextBlock Text="Playback speed" Style="{StaticResource SettingLabelStyle}" />
@@ -109,7 +105,7 @@
                 </ComboBox>
             </ui:CardControl>
 
-            <ui:CardControl Margin="0,0,0,3">
+            <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
                     <StackPanel>
                         <TextBlock Text="Fade in on load" Style="{StaticResource SettingLabelStyle}" />
@@ -120,7 +116,7 @@
                                Checked="FadeInToggle_Toggled" Unchecked="FadeInToggle_Toggled" />
             </ui:CardControl>
 
-            <ui:CardControl Margin="0,0,0,3">
+            <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
                     <StackPanel>
                         <TextBlock Text="Wallpaper audio" Style="{StaticResource SettingLabelStyle}" />
@@ -145,9 +141,9 @@
             </ui:CardControl>
 
             <!-- ── Ambient Dimming ─────────────────────────────── -->
-            <TextBlock Text="AMBIENT DIMMING (IDLE SAVER)" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,6" />
+            <TextBlock Text="Idle dimming" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,6" />
 
-            <ui:CardControl Margin="0,0,0,3">
+            <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
                     <StackPanel>
                         <TextBlock Text="Dim when idle" Style="{StaticResource SettingLabelStyle}" />
@@ -158,7 +154,7 @@
                                Checked="AmbientDimToggle_Toggled" Unchecked="AmbientDimToggle_Toggled" />
             </ui:CardControl>
 
-            <ui:CardControl Margin="0,0,0,3">
+            <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
                     <StackPanel>
                         <TextBlock Text="Idle threshold" Style="{StaticResource SettingLabelStyle}" />
@@ -174,7 +170,7 @@
                 </ComboBox>
             </ui:CardControl>
 
-            <ui:CardControl Margin="0,0,0,3">
+            <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
                     <StackPanel>
                         <TextBlock Text="Dim level" Style="{StaticResource SettingLabelStyle}" />

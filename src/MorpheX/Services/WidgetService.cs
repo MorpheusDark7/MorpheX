@@ -13,7 +13,7 @@ namespace MorpheX.Services;
 /// Manages the lifecycle of all desktop widget windows.
 /// Widgets are transparent, borderless WPF windows that live in the desktop Z-order layer —
 /// below normal application windows, above the wallpaper.
-/// This mirrors the Rainmeter approach: pin to HWND_BOTTOM so they never cover other apps.
+/// Pin widgets to HWND_BOTTOM to keep application windows above them.
 /// </summary>
 public sealed class WidgetService : IDisposable
 {
@@ -212,13 +212,11 @@ public sealed class WidgetService : IDisposable
         });
     }
 
+    internal WeatherWidget? Weather => _weather;
+
     public void RefreshWeather()
     {
-        Application.Current?.Dispatcher.InvokeAsync(() =>
-        {
-            _weather?.ApplyCustomizations();
-            _ = _weather?.FetchWeatherAsync();
-        });
+        Application.Current?.Dispatcher.InvokeAsync(() => _weather?.ApplyCustomizations());
     }
 
     // ── Core (must run on UI thread) ─────────────────────────────────────────

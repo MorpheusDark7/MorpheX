@@ -16,15 +16,12 @@ public partial class ClockWidget : Window
     private readonly DispatcherTimer _timer;
     private readonly WidgetSettings _settings;
 
-    private static readonly System.Windows.Media.FontFamily BahnschriftFont = new("Bahnschrift Light, Segoe UI Light, Segoe UI");
-    private static readonly System.Windows.Media.FontFamily SegoeUiFont = new("Segoe UI Light, Segoe UI");
-    private static readonly System.Windows.Media.FontFamily AnuratiFont = new("/MorpheX;component/Assets/Fonts/Anurati-Regular.otf#Anurati, Bahnschrift Light");
-    private static readonly System.Windows.Media.FontFamily ConsolasFont = new("Consolas, Courier New");
 
     public ClockWidget(WidgetSettings settings)
     {
         InitializeComponent();
         _settings = settings;
+        WidgetFonts.PopulateMenu(FontMenu, WidgetFonts.Clock, FontPreset_Click);
 
         Left = settings.ClockX;
         Top  = settings.ClockY;
@@ -85,16 +82,7 @@ public partial class ClockWidget : Window
         TimeText.Foreground = timeBrush;
         DateText.Foreground = dateBrush;
 
-        // Font
-        var fontFamily = _settings.ClockFontMode switch
-        {
-            1 => SegoeUiFont,
-            2 => WidgetStyles.GetAnuratiFont(),
-            3 => ConsolasFont,
-            4 => WidgetStyles.GetQuicksandFont(),
-            _ => BahnschriftFont
-        };
-        TimeText.FontFamily = fontFamily;
+        TimeText.FontFamily = WidgetFonts.Resolve(WidgetFonts.Clock, _settings.ClockFontMode);
 
         // Date visibility
         DateText.Visibility = _settings.ClockShowDate ? Visibility.Visible : Visibility.Collapsed;

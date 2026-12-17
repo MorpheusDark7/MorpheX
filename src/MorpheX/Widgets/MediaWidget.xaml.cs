@@ -26,6 +26,9 @@ public partial class MediaWidget : Window
     private TimeSpan _lastRenderTime;
     private float _smoothedPeak;
     private bool _isRenderingHooked;
+    private readonly DispatcherTimer _idleTimer = new() { Interval = TimeSpan.FromMilliseconds(80) };
+    private readonly PointCollection _wavePoints = new(BarCount - 1);
+    private readonly PathFigure _waveFigure = new();
 
     private readonly Border[] _bars = new Border[BarCount];
     private readonly double[] _currentHeights = new double[BarCount];
@@ -57,7 +60,21 @@ public partial class MediaWidget : Window
             _currentHeights[i] = MinBarHeight;
         }
 
-        // 1-second timer for polling system media track title/artist
+        // Keep one geometry for the lifetime of the widget. WPF observes point changes.
+        for (int i = 1; i < BarCount; i++)
+            _wavePoints.Add(new System.Windows.Point());
+        _waveFigure.Segments.Add(new PolyLineSegment { Points = _wavePoints });
+        WavePath.Data = new PathGeometry { Figures = { _waveFigure } };
+
+        _idleTimer.Tick += (_, _) =>
+        {
+            if (_peakMeter.GetPeak() > 0)
+                StartAnimation();
+        };
+        VisualizerContainer.SizeChanged += (_, _) =>
+        {
+            if (_settings.VisualizerStyle == 2) UpdateWaveGeometry();
+        };
         _mediaTimer = new DispatcherTimer
         {
             Interval = TimeSpan.FromSeconds(1)
@@ -74,7 +91,6 @@ public partial class MediaWidget : Window
         // Build equalizer bar elements
         BarsGrid.Children.Clear();
         var brush = GetVisualizerBrush();
-        var glow  = GetBarGlow();
         for (int i = 0; i < BarCount; i++)
         {
             var bar = new Border
@@ -113,6 +129,7 @@ public partial class MediaWidget : Window
             WavePath.Visibility = Visibility.Visible;
             WavePath.Stroke = brush;
             WavePath.Effect = glow;
+            UpdateWaveGeometry();
         }
         else
         {
@@ -130,6 +147,7 @@ public partial class MediaWidget : Window
             {
                 if (_bars[i] != null)
                 {
+                    _bars[i].Height = _currentHeights[i];
                     _bars[i].VerticalAlignment = valignment;
                     _bars[i].Background = brush;
                     _bars[i].Effect = null;
@@ -234,6 +252,7 @@ public partial class MediaWidget : Window
 
     private void StartAnimation()
     {
+        _idleTimer.Stop();
         if (!_isRenderingHooked)
         {
             _isRenderingHooked = true;
@@ -294,9 +313,12 @@ public partial class MediaWidget : Window
 
         double maxBarHeight = Math.Max(16.0, VisualizerContainer.ActualHeight - 2);
 
+        bool waveform = _settings.VisualizerStyle == 2;
         if (_smoothedPeak > 0.003f)
         {
             LiveIndicator.Fill = _activeBrush;
+            double attackRate = 1.0 - Math.Exp(-26.0 * dt);
+            double decayRate = 1.0 - Math.Exp(-9.5 * dt);
 
             for (int i = 0; i < BarCount; i++)
             {
@@ -307,39 +329,36 @@ public partial class MediaWidget : Window
 
                 double target = MinBarHeight + (maxBarHeight - MinBarHeight) * Math.Clamp(_smoothedPeak * _frequencyWeights[i] * wave, 0.0, 1.0);
 
-                if (target > _currentHeights[i])
-                {
-                    // Snappy spring-like attack
-                    double attackRate = 1.0 - Math.Exp(-26.0 * dt);
-                    _currentHeights[i] += (target - _currentHeights[i]) * attackRate;
-                }
-                else
-                {
-                    // Natural gravity decay
-                    double decayRate = 1.0 - Math.Exp(-9.5 * dt);
-                    _currentHeights[i] += (target - _currentHeights[i]) * decayRate;
-                }
-
-                _bars[i].Height = Math.Max(MinBarHeight, _currentHeights[i]);
+                double rate = target > _currentHeights[i] ? attackRate : decayRate;
+                _currentHeights[i] += (target - _currentHeights[i]) * rate;
+                if (!waveform) _bars[i].Height = _currentHeights[i];
             }
         }
         else
         {
             LiveIndicator.Fill = _idleBrush;
 
+            bool settled = true;
             double decayRate = 1.0 - Math.Exp(-7.0 * dt);
             for (int i = 0; i < BarCount; i++)
             {
                 if (_currentHeights[i] > MinBarHeight + 0.05)
                 {
                     _currentHeights[i] += (MinBarHeight - _currentHeights[i]) * decayRate;
-                    _bars[i].Height = _currentHeights[i];
+                    settled = false;
                 }
                 else
                 {
                     _currentHeights[i] = MinBarHeight;
-                    _bars[i].Height = MinBarHeight;
                 }
+                if (!waveform) _bars[i].Height = _currentHeights[i];
+            }
+
+            // Unhook the render loop only after the last bar reaches its resting height.
+            if (settled && rawPeak == 0)
+            {
+                StopAnimation();
+                _idleTimer.Start();
             }
         }
 
@@ -354,27 +373,18 @@ public partial class MediaWidget : Window
         double width = Math.Max(50, VisualizerContainer.ActualWidth);
         double height = Math.Max(20, VisualizerContainer.ActualHeight);
 
-        var figure = new PathFigure
-        {
-            StartPoint = new System.Windows.Point(0, height - _currentHeights[0]),
-            IsClosed = false
-        };
-
+        _waveFigure.StartPoint = new System.Windows.Point(0, height - _currentHeights[0]);
         double stepX = width / (BarCount - 1);
         for (int i = 1; i < BarCount; i++)
         {
-            double x = i * stepX;
             double y = Math.Clamp(height - _currentHeights[i], 0, height - 2);
-            figure.Segments.Add(new LineSegment(new System.Windows.Point(x, y), true));
+            _wavePoints[i - 1] = new System.Windows.Point(i * stepX, y);
         }
-
-        var geom = new PathGeometry();
-        geom.Figures.Add(figure);
-        WavePath.Data = geom;
     }
 
     private async Task RefreshMediaInfoAsync()
     {
+        if (!_settings.MediaShowTrackDetails) return;
         var (title, artist, isPlaying) = await _mediaManager.GetCurrentMediaInfoAsync();
 
         if (!string.IsNullOrWhiteSpace(title))
@@ -625,6 +635,7 @@ public partial class MediaWidget : Window
     private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         StopAnimation();
+        _idleTimer.Stop();
         _mediaTimer.Stop();
         _peakMeter.Dispose();
 

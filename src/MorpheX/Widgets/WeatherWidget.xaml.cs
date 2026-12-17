@@ -23,15 +23,14 @@ using WpfRect   = System.Windows.Shapes.Rectangle;
 namespace MorpheX.Widgets;
 
 /// <summary>
-/// Transparent desktop weather widget powered by the free Open-Meteo API
-/// (no API key required, no account, GDPR-compliant, non-commercial use).
-/// Location can be auto-detected via IP geolocation or set manually by city name.
+/// Displays Open-Meteo data for the location selected in the active profile.
 /// </summary>
 public partial class WeatherWidget : Window
 {
     // ── Constants ──────────────────────────────────────────────────────────
     private const string BaseUrl = "https://api.open-meteo.com/v1/forecast";
-    private const string GeoUrl  = "https://ipapi.co/json/"; // free IP geolocation
+    private int _locationRequest;
+    private int _forecastRequest;
     private const int    RefreshMinutes = 30;
 
     // ── State ──────────────────────────────────────────────────────────────
@@ -50,7 +49,7 @@ public partial class WeatherWidget : Window
     private bool   UseFahrenheit => _settings.WeatherUseFahrenheit;
     private double Latitude      => _settings.WeatherLat;
     private double Longitude     => _settings.WeatherLon;
-    private string LocationName  => !string.IsNullOrEmpty(_settings.WeatherLocationName) ? _settings.WeatherLocationName : "Your Location";
+    private string LocationName  => !string.IsNullOrEmpty(_settings.WeatherLocationName) ? _settings.WeatherLocationName : "Set location";
 
     // ── Constructor ────────────────────────────────────────────────────────
     public WeatherWidget(WidgetSettings settings)
@@ -103,7 +102,7 @@ public partial class WeatherWidget : Window
         Closing += OnClosing;
 
         // Initial fetch on background thread
-        _ = InitLocationAndFetchAsync();
+        _ = FetchWeatherAsync();
     }
 
     // ── Monitor centering ────────────────────────────────────────────────────
@@ -169,124 +168,77 @@ public partial class WeatherWidget : Window
     }
 
     // ── Location + Fetch ──────────────────────────────────────────────────
-    private async Task InitLocationAndFetchAsync()
+    // Both entry points use the same consent, precision and profile checks.
+    public async Task<bool> SetLocationAsync(string? city, Window owner)
     {
-        // Use saved lat/lon if available, otherwise resolve from IP
-        if (_settings.WeatherLat == 0 && _settings.WeatherLon == 0)
-        {
-            await ResolveLocationFromIpAsync();
-        }
-        await FetchWeatherAsync();
-    }
-
-    private async Task ResolveLocationFromIpAsync()
-    {
+        var app = (App)Application.Current;
+        var profile = app.SettingsService.Settings.ActiveProfileId;
+        int request = ++_locationRequest;
         try
         {
-            var json = await _http.GetStringAsync(GeoUrl);
-            using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
-            double lat = root.GetProperty("latitude").GetDouble();
-            double lon = root.GetProperty("longitude").GetDouble();
-            string city = root.GetProperty("city").GetString() ?? "";
-            string country = root.TryGetProperty("country_name", out var cn) ? (cn.GetString() ?? "") : "";
-            string locName = !string.IsNullOrEmpty(country) ? $"{city}, {country}" : (city.Length > 0 ? city : "Your Location");
+            var location = city == null
+                ? await WeatherLocation.FromWindowsAsync(owner)
+                : await WeatherLocation.SearchAsync(city);
+            if (location == null || request != _locationRequest || !_settings.WeatherEnabled ||
+                profile != app.SettingsService.Settings.ActiveProfileId || !IsLoaded)
+                return false;
 
-            // Settings fields are not UI elements — safe to write from any thread
-            _settings.WeatherLat = lat;
-            _settings.WeatherLon = lon;
-            _settings.WeatherLocationName = locName;
+            _settings.WeatherLat = location.Latitude;
+            _settings.WeatherLon = location.Longitude;
+            _settings.WeatherLocationName = location.Name;
             Save();
-
-            // UI element updates must be marshaled back to the UI thread
-            await Dispatcher.InvokeAsync(() => { LocationText.Text = locName; });
-        }
-        catch (Exception ex)
-        {
-            Log.Warning(ex, "WeatherWidget: IP geolocation failed");
-            await Dispatcher.InvokeAsync(() =>
-            {
-                LocationText.Text = "📍 Click to set location";
-                ConditionText.Text = "Click to set location";
-            });
-        }
-    }
-
-    public async Task<bool> SetLocationByCityAsync(string query)
-    {
-        if (string.IsNullOrWhiteSpace(query)) return false;
-
-        // Check if query is raw "lat, lon"
-        var parts = query.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (parts.Length == 2 &&
-            double.TryParse(parts[0], System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double lat) &&
-            double.TryParse(parts[1], System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double lon))
-        {
-            _settings.WeatherLat = lat;
-            _settings.WeatherLon = lon;
-            _settings.WeatherLocationName = $"{lat:F2}, {lon:F2}";
-            LocationText.Text = _settings.WeatherLocationName;
-            Save();
-            await FetchWeatherAsync();
+            _ = FetchWeatherAsync();
             return true;
         }
-
-        try
-        {
-            string url = $"https://geocoding-api.open-meteo.com/v1/search?name={Uri.EscapeDataString(query)}&count=1&language=en&format=json";
-            var json = await _http.GetStringAsync(url);
-            using var doc = JsonDocument.Parse(json);
-            if (doc.RootElement.TryGetProperty("results", out var results) && results.GetArrayLength() > 0)
-            {
-                var first = results[0];
-                double rLat = first.GetProperty("latitude").GetDouble();
-                double rLon = first.GetProperty("longitude").GetDouble();
-                string name = first.GetProperty("name").GetString() ?? query;
-                string? country = first.TryGetProperty("country", out var c) ? c.GetString() : null;
-
-                _settings.WeatherLat = rLat;
-                _settings.WeatherLon = rLon;
-                _settings.WeatherLocationName = !string.IsNullOrEmpty(country) ? $"{name}, {country}" : name;
-                LocationText.Text = _settings.WeatherLocationName;
-                Save();
-                await FetchWeatherAsync();
-                return true;
-            }
-            else
-            {
-                ConditionText.Text = "City not found";
-                ErrorText.Text = $"Could not find '{query}'";
-                ErrorText.Visibility = Visibility.Visible;
-                return false;
-            }
-        }
         catch (Exception ex)
         {
-            Log.Warning(ex, "WeatherWidget: Geocoding failed for {Query}", query);
-            ErrorText.Text = "Search failed (check internet)";
-            ErrorText.Visibility = Visibility.Visible;
+            Log.Warning("Weather location unavailable ({Reason})", ex.GetType().Name);
             return false;
         }
     }
 
+    public void ClearLocation()
+    {
+        _locationRequest++;
+        _settings.WeatherLat = 0;
+        _settings.WeatherLon = 0;
+        _settings.WeatherLocationName = string.Empty;
+        Save();
+        _ = FetchWeatherAsync();
+    }
+
+    private (double Lat, double Lon)? _forecastLocation;
+
     public async Task FetchWeatherAsync()
     {
-        if (Latitude == 0 && Longitude == 0) return;
+        int request = ++_forecastRequest;
+        var location = (Latitude, Longitude);
+        if (_forecastLocation != location)
+        {
+            _forecastLocation = location;
+            _lastTempC = _lastWindKmh = null;
+            LocationText.Text = LocationName;
+            TempText.Text = "—";
+            HiLoText.Text = HumidityText.Text = WindText.Text = "";
+            WeatherIconCanvas.Children.Clear();
+            ErrorText.Visibility = Visibility.Collapsed;
+            ConditionText.Text = "Loading…";
+        }
+        if (location == (0, 0) && string.IsNullOrWhiteSpace(_settings.WeatherLocationName))
+        {
+            ConditionText.Text = "Choose a city";
+            return;
+        }
+        if (!_settings.WeatherEnabled) return;
 
         try
         {
-            string tempUnitParam = UseFahrenheit ? "fahrenheit" : "celsius";
-            string windUnitParam = UseFahrenheit ? "mph" : "kmh";
-            // Also request precipitation + cloud_cover to sanity-check the weather_code.
-            // Global NWP models often return thunderstorm/rain codes in tropical regions
-            // based on atmospheric instability (CAPE), even when no rain is occurring.
-            string url = $"{BaseUrl}?latitude={Latitude:F4}&longitude={Longitude:F4}" +
-                         $"&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,precipitation,cloud_cover" +
-                         $"&daily=temperature_2m_max,temperature_2m_min" +
-                         $"&temperature_unit={tempUnitParam}" +
-                         $"&wind_speed_unit={windUnitParam}&timezone=auto&forecast_days=1";
-
+            // Request metric values once so a unit change during a fetch is safe.
+            string url = FormattableString.Invariant($"{BaseUrl}?latitude={Latitude:F2}&longitude={Longitude:F2}") +
+                         "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,precipitation,cloud_cover" +
+                         "&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1";
             var json = await _http.GetStringAsync(url);
+            if (request != _forecastRequest || location != (Latitude, Longitude) || !_settings.WeatherEnabled) return;
             using var doc = JsonDocument.Parse(json);
 
             var cur   = doc.RootElement.GetProperty("current");
@@ -318,24 +270,20 @@ public partial class WeatherWidget : Window
             if (daily.TryGetProperty("temperature_2m_min", out var lArr) && lArr.GetArrayLength() > 0)
                 lo = lArr[0].GetDouble();
 
-            // Cache in base metric (Celsius & km/h) for instantaneous recalculation when toggling units
-            _lastTempC   = UseFahrenheit ? (temp - 32.0) * 5.0 / 9.0 : temp;
-            _lastHiC     = UseFahrenheit ? (hi - 32.0) * 5.0 / 9.0 : hi;
-            _lastLoC     = UseFahrenheit ? (lo - 32.0) * 5.0 / 9.0 : lo;
-            _lastWindKmh = wind.HasValue ? (UseFahrenheit ? (wind.Value * 1.60934) : wind.Value) : null;
-            _lastCode    = code;
+            _lastTempC = temp;
+            _lastHiC = hi;
+            _lastLoC = lo;
+            _lastWindKmh = wind;
+            _lastCode = code;
             _lastHumidity = humidity;
-
-            await Dispatcher.InvokeAsync(() => UpdateUI(temp, code, humidity, wind, hi, lo));
+            RenderCurrentWeather();
         }
         catch (Exception ex)
         {
-            Log.Warning(ex, "WeatherWidget: fetch failed");
-            await Dispatcher.InvokeAsync(() =>
-            {
-                ErrorText.Text = "Could not load weather. Check internet connection.";
-                ErrorText.Visibility = Visibility.Visible;
-            });
+            if (request != _forecastRequest || location != (Latitude, Longitude)) return;
+            Log.Warning("Weather fetch failed ({Reason})", ex.GetType().Name);
+            ErrorText.Text = "Weather unavailable. Check your connection.";
+            ErrorText.Visibility = Visibility.Visible;
         }
     }
 
@@ -466,7 +414,7 @@ public partial class WeatherWidget : Window
         string? result = Views.ModernDialogWindow.Prompt(
             "Weather Location",
             "Set Your City or Location",
-            "Enter your city name (e.g. New York, London, Tokyo, Mumbai):",
+            "Open-Meteo receives your city search and approximate coordinates for forecasts. Enter a city or latitude, longitude.",
             current,
             "Save",
             "Cancel",
@@ -474,8 +422,7 @@ public partial class WeatherWidget : Window
 
         if (!string.IsNullOrWhiteSpace(result))
         {
-            ConditionText.Text = "Searching...";
-            bool ok = await SetLocationByCityAsync(result.Trim());
+            bool ok = await SetLocationAsync(result.Trim(), this);
             if (!ok)
             {
                 Views.ModernDialogWindow.Warning(
@@ -488,17 +435,27 @@ public partial class WeatherWidget : Window
 
     private async void AutoDetectLocation_Click(object sender, RoutedEventArgs e)
     {
-        ConditionText.Text = "Detecting location...";
-        await ResolveLocationFromIpAsync();
-        await FetchWeatherAsync();
+        if (!await SetLocationAsync(null, this) && IsLoaded)
+        {
+            ErrorText.Text = "Location unchanged. You can enter a city instead.";
+            ErrorText.Visibility = Visibility.Visible;
+        }
     }
 
-    private async void ToggleUnits_Click(object sender, RoutedEventArgs e)
+    private void WeatherCredit_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://open-meteo.com/") { UseShellExecute = true });
+        }
+        catch (Exception ex) { Log.Warning(ex, "Could not open Open-Meteo"); }
+    }
+
+    private void ToggleUnits_Click(object sender, RoutedEventArgs e)
     {
         _settings.WeatherUseFahrenheit = !_settings.WeatherUseFahrenheit;
-        ApplyCustomizations(); // Instant display recalculation
-        Save();                // Sync with Settings & WidgetsPage
-        await FetchWeatherAsync();
+        ApplyCustomizations();
+        Save();
     }
 
     private void ToggleCardBg_Click(object sender, RoutedEventArgs e)
@@ -576,7 +533,8 @@ public partial class WeatherWidget : Window
         Left = _settings.WeatherX;
         Top = _settings.WeatherY;
         ApplyCustomizations();
-        _ = FetchWeatherAsync();
+        if (_forecastLocation != (Latitude, Longitude))
+            _ = FetchWeatherAsync();
         UpdateLockState();
     }
 
@@ -924,6 +882,8 @@ public partial class WeatherWidget : Window
 
     private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        _locationRequest++;
+        _forecastRequest++;
         _refreshTimer.Stop();
         _settings.WeatherX = Left;
         _settings.WeatherY = Top;

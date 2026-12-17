@@ -6,6 +6,7 @@
 # Build results
 [Bb]in/
 [Oo]bj/
+*_wpftmp.csproj
 [Ll]og/
 [Ll]ogs/
 publish/
@@ -17,7 +18,7 @@ dist/
 *.7z
 *.rar
 *.exe
-!docs/*.exe
+!docs/MorpheX-Live-Setup-v*.exe
 *.dll
 *.so
 *.dylib
@@ -88,3 +89,20 @@ $RECYCLE.BIN/
 [Bb]uild[Ll]og.*
 *.coverage
 *.coveragexml
+
+# Local tools, credentials and diagnostics
+.21st/
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.pem
+*.key
+*.snk
+*.publishsettings
+*.pubxml
+*.dmp
+*.log
+library.json
+*.corrupt.*

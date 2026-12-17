@@ -33,6 +33,51 @@
       "category": "Nature / Atmosphere",
       "license": "CC0 1.0 Universal",
       "creator": "MorpheX Creative Suite"
+    },
+    {
+      "filename": "violet-hour.jpg",
+      "title": "Violet Hour",
+      "type": "Image",
+      "category": "Landscape",
+      "license": "CC0 1.0 Universal",
+      "creator": "MorpheX Live",
+      "source": "Original procedural artwork"
+    },
+    {
+      "filename": "sea-glass.jpg",
+      "title": "Sea Glass",
+      "type": "Image",
+      "category": "Abstract",
+      "license": "CC0 1.0 Universal",
+      "creator": "MorpheX Live",
+      "source": "Original procedural artwork"
+    },
+    {
+      "filename": "golden-hour.mp4",
+      "title": "Golden Hour",
+      "type": "Video",
+      "category": "Landscape",
+      "license": "CC0 1.0 Universal",
+      "creator": "MorpheX Live",
+      "source": "Original procedural artwork",
+      "poster": "Posters/golden-hour.jpg",
+      "width": 1920,
+      "height": 1080,
+      "durationSeconds": 10
+    },
+    {
+      "filename": "silk-current.mp4",
+      "title": "Silk Current",
+      "type": "Video",
+      "category": "Abstract",
+      "license": "CC0 1.0 Universal",
+      "creator": "MorpheX Live",
+      "source": "Original procedural artwork",
+      "poster": "Posters/silk-current.jpg",
+      "width": 1920,
+      "height": 1080,
+      "durationSeconds": 10
     }
-  ]
+  ],
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
 }

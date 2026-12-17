@@ -14,15 +14,12 @@ public partial class DayWidget : Window
     private readonly WidgetSettings _settings;
     private readonly DispatcherTimer _timer;
 
-    private static readonly System.Windows.Media.FontFamily AnuratiFont = new("/MorpheX;component/Assets/Fonts/Anurati-Regular.otf#Anurati, Bahnschrift Light, Segoe UI Light");
-    private static readonly System.Windows.Media.FontFamily BahnschriftFont = new("Bahnschrift Light, Segoe UI Light, Segoe UI");
-    private static readonly System.Windows.Media.FontFamily SegoeUiFont = new("Segoe UI Light, Segoe UI");
-    private static readonly System.Windows.Media.FontFamily ConsolasFont = new("Consolas, Courier New");
 
     public DayWidget(WidgetSettings settings)
     {
         InitializeComponent();
         _settings = settings;
+        WidgetFonts.PopulateMenu(FontMenu, WidgetFonts.Day, FontPreset_Click);
 
         Left = settings.DayX;
         Top  = settings.DayY;
@@ -72,21 +69,20 @@ public partial class DayWidget : Window
         };
 
         var brush = GetColorBrush();
-        var fontFamily = GetFontFamily();
+        var fontFamily = WidgetFonts.Resolve(WidgetFonts.Day, _settings.DayFontMode);
 
-        // Anurati only contains uppercase glyphs (Mond signature style). Ensure uppercase.
+        // Legacy Anurati installations only have uppercase glyphs.
         bool isAnurati = _settings.DayFontMode == 0;
         if (isAnurati)
         {
             day = day.ToUpperInvariant();
         }
 
-        // Base letter spacing proportional to font size (wide airy Mond tracking)
         double trackingMultiplier = _settings.DaySpacingMode switch
         {
             0 => 0.10, // Compact
             2 => 0.36, // Ultra Wide
-            _ => (isAnurati ? 0.24 : 0.14) // Wide Mond tracking
+            _ => (isAnurati ? 0.24 : 0.14)
         };
         double baseSpacing = fontSize * trackingMultiplier;
 
@@ -96,9 +92,7 @@ public partial class DayWidget : Window
             double rightMargin = (i == day.Length - 1) ? 0 : baseSpacing;
             double leftMargin = 0;
 
-            // In Anurati, 'I' has an extremely narrow advance width (0.14) which causes it
-            // to visually fuse into adjacent characters (especially 'D' in FRIDAY, looking like "FRDAY").
-            // Provide explicit breathing margins so 'I' renders cleanly and unmistakably as a distinct glyph.
+            // Extra space keeps Anurati's narrow I legible in FRIDAY.
             if (isAnurati && (c == 'I' || c == 'i'))
             {
                 leftMargin = baseSpacing * 0.85;
@@ -119,7 +113,6 @@ public partial class DayWidget : Window
             DayLettersPanel.Children.Add(tb);
         }
 
-        // Background card (ultra-clean smoked or cream frosted glass)
         WidgetStyles.ApplyFrostedGlass(CardBorder, _settings.DayShowBackground, 16, new Thickness(14, 6, 14, 6), _settings.WidgetTheme == 1);
         ToggleCardMenu.Header = _settings.DayShowBackground ? "Hide Background Card" : "Show Background Card";
 
@@ -165,18 +158,6 @@ public partial class DayWidget : Window
             9 => new SolidColorBrush(System.Windows.Media.Color.FromRgb(167, 139, 250)),       // Soft Lavender (#A78BFA)
             10 => new SolidColorBrush(System.Windows.Media.Color.FromRgb(137, 180, 250)),      // Frost Sky (#89B4FA)
             _ => new SolidColorBrush(System.Windows.Media.Color.FromArgb(235, 255, 255, 255))
-        };
-    }
-
-    private System.Windows.Media.FontFamily GetFontFamily()
-    {
-        return _settings.DayFontMode switch
-        {
-            1 => BahnschriftFont,
-            2 => SegoeUiFont,
-            3 => ConsolasFont,
-            4 => WidgetStyles.GetAquaticoFont(),
-            _ => WidgetStyles.GetAnuratiFont()
         };
     }
 

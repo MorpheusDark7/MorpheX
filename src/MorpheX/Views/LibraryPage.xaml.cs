@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
-using System.Windows.Media;
 using System.Windows.Input;
 using Application = System.Windows.Application;
 using System.Windows.Controls;
@@ -42,9 +41,17 @@ public partial class LibraryPage : Page
         }
     }
 
+    private readonly SemaphoreSlim _importQueue = new(1, 1);
+    private bool _importing;
+
     private void OnLibraryChanged(object? sender, EventArgs e)
     {
-        Dispatcher.InvokeAsync(() => RefreshWallpaperList());
+        // A folder import raises one event per file. Rebuild the grid once at the end.
+        if (Dispatcher.CheckAccess() && _importing) return;
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (IsLoaded) RefreshWallpaperList();
+        });
     }
 
     private List<WallpaperInfo> _allWallpapers = new();
@@ -105,7 +112,6 @@ public partial class LibraryPage : Page
             _ => filtered.OrderByDescending(w => w.DateAdded).ToList()
         };
 
-        WallpaperGrid.ItemsSource = null;
         WallpaperGrid.ItemsSource = results;
 
         bool isSearching = !string.IsNullOrEmpty(query) || filter != "All";
@@ -170,6 +176,23 @@ public partial class LibraryPage : Page
 
     private async Task ImportFilesAsync(IEnumerable<string> files)
     {
+        // A second drag-and-drop can arrive while an earlier batch is awaiting disk I/O.
+        await _importQueue.WaitAsync();
+        _importing = true;
+        try
+        {
+            await ImportBatchAsync(files);
+        }
+        finally
+        {
+            _importing = false;
+            _importQueue.Release();
+            if (IsLoaded) RefreshWallpaperList();
+        }
+    }
+
+    private async Task ImportBatchAsync(IEnumerable<string> files)
+    {
         var app = (App)Application.Current;
         var failedFiles = new List<string>();
         var knownIds = app.LibraryService.Wallpapers.Select(w => w.Id).ToHashSet();
@@ -229,8 +252,7 @@ public partial class LibraryPage : Page
             ModernDialogWindow.Warning(
                 title:   "GIF Not Supported",
                 heading: "GIF files are not supported",
-                message: "GIF playback is low quality and is not supported in MorpheX.\n\n" +
-                         "For animated and moving wallpapers, please use high-quality video files (MP4, WebM) or static images (PNG, JPG, WebP) instead.");
+                message: "Choose an MP4 or WebM video for an animated wallpaper.");
         }
 
         if (hasSceneFiles)
@@ -249,7 +271,7 @@ public partial class LibraryPage : Page
                 heading: $"{failedFiles.Count} file{(failedFiles.Count == 1 ? "" : "s")} could not be added",
                 message: "The following file(s) could not be added to the library:\n" +
                          string.Join("\n", failedFiles.Select(f => $"  • {f}")) +
-                         "\n\nSupported formats: Video (MP4, WEBM, MKV, MOV, AVI), Images (PNG, JPG, JPEG, BMP, WEBP, TIFF), Web (HTML, HTM).");
+                         "\n\nSupported formats: Video (MP4, WEBM, MKV, MOV, AVI), Images (PNG, JPG, JPEG, BMP, WEBP, TIFF).");
         }
 
         if (importedCount > 1 || duplicateCount > 0)
@@ -263,7 +285,6 @@ public partial class LibraryPage : Page
                 message: summary);
         }
 
-        RefreshWallpaperList();
     }
 
     private static IEnumerable<string> ExpandImportFiles(IEnumerable<string> entries, List<string> failedFiles)
@@ -330,49 +351,6 @@ public partial class LibraryPage : Page
         {
             Log.Information("User clicked wallpaper card: '{Name}' ({Type})", wallpaper.Name, wallpaper.Type);
             await ApplyWallpaperAsync(wallpaper);
-        }
-    }
-
-    private void FavoriteButton_PreviewMouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
-    {
-        e.Handled = true;
-        ToggleFavorite(sender);
-    }
-
-    private void FavoriteButton_Click(object sender, RoutedEventArgs e)
-    {
-        e.Handled = true;
-        ToggleFavorite(sender);
-    }
-
-    private void CardMenuButton_Click(object sender, RoutedEventArgs e)
-    {
-        e.Handled = true;
-        if (sender is FrameworkElement btn)
-        {
-            DependencyObject? parent = btn;
-            while (parent != null && parent is not Wpf.Ui.Controls.CardAction)
-            {
-                parent = VisualTreeHelper.GetParent(parent);
-            }
-
-            if (parent is FrameworkElement card && card.ContextMenu != null)
-            {
-                card.ContextMenu.PlacementTarget = btn;
-                card.ContextMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
-                card.ContextMenu.IsOpen = true;
-            }
-        }
-    }
-
-    private void ToggleFavorite(object sender)
-    {
-        if (sender is FrameworkElement el && el.DataContext is WallpaperInfo wp)
-        {
-            var app = (App)Application.Current;
-            app.LibraryService.SetFavorite(wp.Id, !wp.IsFavorite);
-            Log.Information("Toggled favorite for '{Name}' → {State}", wp.Name, wp.IsFavorite ? "favorited" : "unfavorited");
-            RefreshWallpaperList();
         }
     }
 
@@ -493,7 +471,7 @@ public partial class LibraryPage : Page
             ModernDialogWindow.Warning(
                 title:   "Not Supported",
                 heading: "GIF files are not supported",
-                message: "GIF playback is low quality and is no longer supported in MorpheX. Please use MP4 or WebM videos instead.");
+                message: "Choose an MP4 or WebM video for an animated wallpaper.");
             return;
         }
 
@@ -506,7 +484,7 @@ public partial class LibraryPage : Page
             return;
         }
 
-        if (wallpaper.Type is not (WallpaperType.Image or WallpaperType.Video or WallpaperType.Web))
+        if (wallpaper.Type is not (WallpaperType.Image or WallpaperType.Video))
         {
             ModernDialogWindow.Information(
                 title:   "Not Supported",

@@ -60,9 +60,6 @@ public sealed class LibraryService : ILibraryService
         [".mkv"] = WallpaperType.Video,
         [".mov"] = WallpaperType.Video,
         [".avi"] = WallpaperType.Video,
-
-        [".html"] = WallpaperType.Web,
-        [".htm"] = WallpaperType.Web,
     };
 
     public static bool IsSupportedExtension(string extension) =>
@@ -183,7 +180,12 @@ public sealed class LibraryService : ILibraryService
                         }
                         Log.Information("Loaded library with {Count} wallpaper(s)", _manifest.Wallpapers.Count);
 
+                        // Persist newly shipped items before returning. Profile bindings use
+                        // these IDs, even if the user never edits the library.
+                        int previousCount = _manifest.Wallpapers.Count;
                         await SeedDefaultWallpapersInternalAsync(ct);
+                        if (_manifest.Wallpapers.Count != previousCount)
+                            await SaveInternalAsync(ct);
 
                         // Generate any missing thumbnails and extract missing dimensions in the background
                         // so startup is not blocked.
@@ -250,9 +252,10 @@ public sealed class LibraryService : ILibraryService
                         return;
                     }
                 }
-                catch (Exception ex)
+                catch (JsonException ex)
                 {
-                    Log.Warning(ex, "Failed to parse library manifest, starting fresh");
+                    File.Copy(_manifestPath, $"{_manifestPath}.corrupt.{DateTime.UtcNow:yyyyMMddHHmmss}");
+                    Log.Warning(ex, "Backed up unreadable library manifest, starting fresh");
                 }
             }
 
@@ -672,10 +675,9 @@ public sealed class LibraryService : ILibraryService
 
     public static string GetFileFilter()
     {
-        return "All Supported|*.mp4;*.webm;*.mkv;*.mov;*.avi;*.png;*.jpg;*.jpeg;*.bmp;*.webp;*.tiff;*.tif;*.html;*.htm|" +
+        return "All Supported|*.mp4;*.webm;*.mkv;*.mov;*.avi;*.png;*.jpg;*.jpeg;*.bmp;*.webp;*.tiff;*.tif|" +
                "Videos (*.mp4, *.webm, *.mkv, *.mov, *.avi)|*.mp4;*.webm;*.mkv;*.mov;*.avi|" +
                "Images (*.png, *.jpg, *.jpeg, *.bmp, *.webp, *.tiff)|*.png;*.jpg;*.jpeg;*.bmp;*.webp;*.tiff;*.tif|" +
-               "Web (*.html, *.htm)|*.html;*.htm|" +
                "All Files (*.*)|*.*";
     }
 
@@ -842,18 +844,29 @@ public sealed class LibraryService : ILibraryService
         return await AddSceneFromFolderAsync(sceneFolder, ct);
     }
 
+    private sealed record BundledWallpaper(string Filename, int Width, int Height, double DurationSeconds);
+    private sealed record BundledCollection(List<BundledWallpaper> Wallpapers);
+
+    private static List<BundledWallpaper> ReadBundledMetadata(string directory)
+    {
+        try
+        {
+            string json = File.ReadAllText(Path.Combine(directory, "credits.json"));
+            return JsonSerializer.Deserialize<BundledCollection>(json, JsonOptions)?.Wallpapers ?? [];
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        {
+            Log.Warning(ex, "Could not read bundled wallpaper metadata");
+            return [];
+        }
+    }
+
     private async Task SeedDefaultWallpapersInternalAsync(CancellationToken ct)
     {
         try
         {
-            var defaultDirs = new[]
-            {
-                Path.Combine(AppContext.BaseDirectory, "Assets", "DefaultWallpapers"),
-                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "DefaultWallpapers")
-            };
-
-            string? defaultDir = defaultDirs.FirstOrDefault(d => Directory.Exists(d));
-            if (defaultDir == null) return;
+            var defaultDir = Path.Combine(AppContext.BaseDirectory, "Assets", "DefaultWallpapers");
+            if (!Directory.Exists(defaultDir)) return;
 
             var files = Directory.EnumerateFiles(defaultDir, "*.*")
                 .Where(f => IsSupportedExtension(Path.GetExtension(f)) && !f.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
@@ -863,6 +876,7 @@ public sealed class LibraryService : ILibraryService
 
             _manifest.DismissedDefaultWallpapers ??= new List<string>();
 
+            var metadata = ReadBundledMetadata(defaultDir);
             bool addedAny = false;
             foreach (var filePath in files)
             {
@@ -900,10 +914,21 @@ public sealed class LibraryService : ILibraryService
                 };
 
                 var thumbDir = Path.Combine(_libraryDir, "thumbnails");
-                var thumb = Utilities.ShellThumbnailHelper.GenerateThumbnail(filePath, thumbDir, wallpaper.Id);
-                if (thumb != null)
+                // The supplied MP4s include posters so Windows needs no shell codec
+                // and no decoder has to start during first-run library creation.
+                var poster = Path.Combine(defaultDir, "Posters", Path.ChangeExtension(fileName, ".jpg"));
+                var bundled = metadata.FirstOrDefault(item => item.Filename == fileName);
+                if (type == WallpaperType.Video && File.Exists(poster) &&
+                    bundled is { Width: > 0, Height: > 0, DurationSeconds: > 0 })
                 {
-                    wallpaper.ThumbnailPath = thumb;
+                    wallpaper.ThumbnailPath = poster;
+                    wallpaper.Width = bundled.Width;
+                    wallpaper.Height = bundled.Height;
+                    wallpaper.Duration = bundled.DurationSeconds;
+                }
+                else
+                {
+                    wallpaper.ThumbnailPath = Utilities.ShellThumbnailHelper.GenerateThumbnail(filePath, thumbDir, wallpaper.Id);
                 }
 
                 if (type == WallpaperType.Image)
@@ -919,7 +944,7 @@ public sealed class LibraryService : ILibraryService
                         Log.Debug(ex, "Could not extract image metadata for {Path}", filePath);
                     }
                 }
-                else if (type == WallpaperType.Video)
+                else if (type == WallpaperType.Video && wallpaper.Width == null)
                 {
                     var meta = await Providers.VideoWallpaperProvider.ProbeVideoMetadataAsync(filePath, ct);
                     if (meta.HasValue)
@@ -943,7 +968,7 @@ public sealed class LibraryService : ILibraryService
                 LibraryChanged?.Invoke(this, EventArgs.Empty);
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Log.Warning(ex, "Failed to seed default wallpapers");
         }

@@ -395,7 +395,6 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
 
     /// <summary>
     /// Probes a video file's dimensions and duration using native Windows Media Properties (WinRT).
-    /// Executes safely in microseconds without LibVLC native parse concurrency risks.
     /// Returns (width, height, durationSeconds) or null if unable to determine.
     /// </summary>
     public static async Task<(int width, int height, double? durationSeconds)?> ProbeVideoMetadataAsync(string filePath, CancellationToken ct = default)

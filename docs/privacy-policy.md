@@ -1,72 +1,35 @@
-# MorpheX Live Privacy Policy
+# MorpheX Live privacy policy
 
-**Effective date: September 9, 2026**
+Updated December 17, 2026 · Developer: MorpheusDark
 
-MorpheX Live ("MorpheX", "we", "us", or "our") is a lightweight live wallpaper application for Windows.
+## What stays on the device
 
-## Information We Collect
+MorpheX runs without an account. It reads local wallpapers, creates previews and saves your library, settings and desktop profiles under %APPDATA%\MorpheX. This folder can contain file paths, imported media, favorite selections, widget notes, shortcut assignments and saved weather locations. Windows may sync roaming profiles according to your device configuration.
 
-MorpheX Live does not require an account and does not intentionally collect personal information from users.
+Playback rules inspect window state, power status and idle time. Optional widgets read performance counters, media titles, artist names and output audio levels. The visualizer uses peak levels. MorpheX does not record audio or send media, notes, keystrokes or usage analytics to the developer.
 
-MorpheX is designed to process wallpaper files locally on the user's computer.
+## Weather and location
 
-We do not intentionally collect:
-- Names or contact information
-- Account credentials
-- Personal documents or wallpaper files
-- Browsing history
-- Personal usage profiles
+Weather is optional. When enabled with a saved location, MorpheX sends approximate latitude and longitude to Open-Meteo for the forecast at startup, on location changes, during manual refresh and every 30 minutes. Choosing a profile can restore that profile’s saved location. City searches send the text you submit to Open-Meteo’s geocoding service. A valid latitude and longitude pair entered with a comma skips city search.
 
-## Desktop Widgets & Location Data
+“Use Windows location” asks for a one-time lookup through Windows location services. You can cancel or choose a city instead. The app rounds new coordinates to two decimal places before saving them. Clear location in Widgets to forget the current profile’s selection. Turn off Weather to stop forecast requests for that profile. Other saved profiles may have their own location. Windows location access can also be managed in Windows Settings.
 
-MorpheX Live includes optional desktop widgets. Most widgets operate strictly on local system data (e.g., CPU, RAM, GPU, audio levels, time, notes).
+Earlier builds through 0.1.74 could contact ipapi.co when enabling Weather with no saved location or requesting automatic detection. The service used the public IP address to estimate a city and coordinates. Earlier builds could save and send coordinates with greater precision.
 
-**Weather Widget:**
-- When the Weather widget is active, MorpheX fetches forecast data from **Open-Meteo** (`api.open-meteo.com`) using geographic coordinates.
-- If the user clicks **Auto-detect Location**, the application queries **ipapi.co** to determine approximate location (city name and approximate latitude/longitude based on public IP).
-- Latitude, longitude, and city name are cached exclusively in the user's local `settings.json` file on their own computer.
-- MorpheX does **not** collect, store, or transmit your location to any MorpheX servers or third-party advertisers. Users can manually specify custom coordinates or disable the Weather widget at any time.
+Weather data by [Open-Meteo](https://open-meteo.com/), with city data from [GeoNames](https://www.geonames.org/). MorpheX rounds values, converts units and adjusts some condition labels. See the [CC BY 4.0 license](https://creativecommons.org/licenses/by/4.0/) and [Open-Meteo terms and privacy information](https://open-meteo.com/en/terms).
 
-## Telemetry and Analytics
+## Updates and external services
 
-MorpheX Live does not include background telemetry, analytics, or behavioral tracking.
+Automatic update checks are on by default. Turn them off in Settings. Checks send a request identifying the updater to GitHub’s releases API. If you choose to update, the app downloads the installer and checksum information from GitHub and its delivery servers. Downloaded updates can remain in %TEMP%\MorpheX\Updates.
 
-The application does not send wallpaper content or personal files to us or any external servers.
+An online service receives your public IP address, request details and standard network headers. Each provider manages its own logs and retention. See the [GitHub privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement), [Microsoft privacy statement](https://privacy.microsoft.com/privacystatement) and [ipapi privacy policy](https://ipapi.co/privacy/). Opening a link uses your default browser.
 
-## Wallpaper Files
+## Retention and deletion
 
-Wallpaper files selected by the user are processed locally by the application for playback and thumbnail generation.
+Local diagnostic logs rotate with a limit of seven files. They may contain file paths, wallpaper and profile names, hardware details and errors. Copy diagnostics puts a summary on the Windows clipboard. Review any material you choose to share. MorpheX does not automatically submit reports.
 
-MorpheX does not upload users' wallpaper files to our servers.
-
-## Updates
-
-MorpheX checks for updates via the public **GitHub API** (`api.github.com/repos/MorpheusDark7/MorpheX/releases`). These requests transmit standard HTTP client headers (e.g. User-Agent) to GitHub's servers to determine whether a newer release is available.
-
-## Third-Party Services
-
-MorpheX interacts only with specific external services required for optional features:
-- **GitHub** (`api.github.com`, `github.com`): Application release checking and installer updates.
-- **ipapi.co**: Approximate IP-based geolocation, queried only when the user explicitly triggers "Auto-detect Location" in the Weather widget.
-- **Open-Meteo** (`open-meteo.com`): Free, public weather forecasts, queried on a periodic schedule only while the Weather widget is enabled.
-
-These third-party providers operate under their own privacy policies. MorpheX does not provide users' personal information to any third parties for advertising or profiling.
-
-## Children's Privacy
-
-MorpheX Live is not directed specifically at children and does not knowingly collect personal information from children.
-
-## Changes to This Policy
-
-We may update this Privacy Policy when the application or its data practices change. Any updated version will be published at this location with a new effective date.
+Settings and library data can survive uninstall. To erase all local profiles, notes, previews and imported copies, quit MorpheX from the tray and remove %APPDATA%\MorpheX. Back up any files you need first. Earlier builds may have stored fonts under %LOCALAPPDATA%\MorpheX\Fonts.
 
 ## Contact
 
-For privacy-related questions, please open an issue in the MorpheX GitHub repository:
-
-https://github.com/MorpheusDark7/MorpheX/issues
-
----
-
-**MorpheX Live**  
-Developed by **MorpheusDark**
+For general questions contact MorpheusDark through [the project issue tracker](https://github.com/MorpheusDark7/MorpheX/issues). Issues are public. Keep personal information, location data, logs and security reports out of public posts. This application is intended for a general audience. Updates to this policy will appear here.

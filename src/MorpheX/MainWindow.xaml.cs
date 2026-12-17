@@ -18,16 +18,13 @@ public partial class MainWindow : FluentWindow
         InitializeComponent();
         System.Windows.Application.Current.MainWindow = this;
 
-        NavigationView.SelectionChanged += NavigationView_SelectionChanged;
-
-        NavLibrary.Click += (_, _) => NavigateTo(typeof(LibraryPage));
-        NavFavorites.Click += (_, _) => NavigateTo(typeof(FavoritesPage));
-        NavDisplays.Click += (_, _) => NavigateTo(typeof(DisplaysPage));
-        NavWidgets.Click += (_, _) => NavigateTo(typeof(WidgetsPage));
-        NavProfiles.Click += (_, _) => NavigateTo(typeof(ProfilesPage));
-        NavEffects.Click += (_, _) => NavigateTo(typeof(EffectsPage));
-        NavKeybinds.Click += (_, _) => NavigateTo(typeof(KeybindsPage));
-        NavSettings.Click += (_, _) => NavigateTo(typeof(SettingsPage));
+        // The page cache owns navigation. A second copy in the Frame journal
+        // would keep hidden pages and their thumbnails alive after minimizing.
+        ContentFrame.Navigated += (_, _) =>
+        {
+            while (ContentFrame.CanGoBack)
+                ContentFrame.RemoveBackEntry();
+        };
 
         Loaded += MainWindow_Loaded;
 
@@ -38,7 +35,7 @@ public partial class MainWindow : FluentWindow
 
     // ── Responsive sidebar ──────────────────────────────────────────────────
     private const double CompactBreakpoint = 960.0;
-    private bool _isSidebarCompact = false;
+    private bool _isSidebarCompact;
 
     private void MainWindow_SizeChanged(object sender, SizeChangedEventArgs e)
     {
@@ -51,27 +48,13 @@ public partial class MainWindow : FluentWindow
 
     private void ApplySidebarMode(bool compact)
     {
-        if (compact)
-        {
-            NavigationView.IsPaneOpen = false;
-            SidebarColumn.Width = new System.Windows.GridLength(60);
-            PaneToggleButton.Visibility = Visibility.Visible;
-        }
-        else
-        {
-            NavigationView.IsPaneOpen = true;
-            SidebarColumn.Width = new System.Windows.GridLength(240);
-            PaneToggleButton.Visibility = Visibility.Collapsed;
-        }
+        SidebarColumn.Width = new GridLength(compact ? 60 : 210);
+        PaneToggleButton.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void PaneToggleButton_Click(object sender, RoutedEventArgs e)
     {
-        bool open = !NavigationView.IsPaneOpen;
-        NavigationView.IsPaneOpen = open;
-        SidebarColumn.Width = open
-            ? new System.Windows.GridLength(240)
-            : new System.Windows.GridLength(60);
+        SidebarColumn.Width = new GridLength(SidebarColumn.Width.Value == 60 ? 210 : 60);
     }
 
     public void ReleaseUiResources()
@@ -179,23 +162,7 @@ public partial class MainWindow : FluentWindow
                 _pageCache[pageType] = page;
             }
 
-            if (page is LibraryPage libPage)
-            {
-                libPage.RefreshWallpaperList();
-            }
-            else if (page is FavoritesPage favPage)
-            {
-                favPage.RefreshFavorites();
-            }
-            else if (page is DisplaysPage dispPage)
-            {
-                dispPage.RefreshDisplays();
-            }
-            else if (page is ProfilesPage profPage)
-            {
-                profPage.RenderProfiles();
-            }
-
+            // Pages subscribe to services and refresh on Loaded.
             ContentFrame.Navigate(page);
 
             SelectNavigationItem(pageType);
@@ -212,22 +179,22 @@ public partial class MainWindow : FluentWindow
 
     private void SelectNavigationItem(Type pageType)
     {
-        NavLibrary.IsActive = (pageType == typeof(LibraryPage));
-        NavFavorites.IsActive = (pageType == typeof(FavoritesPage));
-        NavDisplays.IsActive = (pageType == typeof(DisplaysPage));
-        NavWidgets.IsActive = (pageType == typeof(WidgetsPage));
-        NavProfiles.IsActive = (pageType == typeof(ProfilesPage));
-        NavEffects.IsActive = (pageType == typeof(EffectsPage));
-        NavKeybinds.IsActive = (pageType == typeof(KeybindsPage));
-        NavSettings.IsActive = (pageType == typeof(SettingsPage));
+        NavLibrary.IsChecked = (pageType == typeof(LibraryPage));
+        NavFavorites.IsChecked = (pageType == typeof(FavoritesPage));
+        NavDisplays.IsChecked = (pageType == typeof(DisplaysPage));
+        NavWidgets.IsChecked = (pageType == typeof(WidgetsPage));
+        NavProfiles.IsChecked = (pageType == typeof(ProfilesPage));
+        NavEffects.IsChecked = (pageType == typeof(EffectsPage));
+        NavKeybinds.IsChecked = (pageType == typeof(KeybindsPage));
+        NavSettings.IsChecked = (pageType == typeof(SettingsPage));
     }
 
-    private void NavigationView_SelectionChanged(NavigationView sender,
-        System.Windows.RoutedEventArgs args)
+    private void Navigation_Click(object sender, RoutedEventArgs e)
     {
-        if (sender.SelectedItem is NavigationViewItem item && item.TargetPageType != null)
+        if (sender is FrameworkElement { Tag: Type pageType })
         {
-            NavigateTo(item.TargetPageType);
+            if (_isSidebarCompact) ApplySidebarMode(true);
+            NavigateTo(pageType);
         }
     }
 

@@ -5,7 +5,7 @@
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="28,20,28,32">
-        <StackPanel MaxWidth="840">
+        <StackPanel MaxWidth="860">
 
             <!-- ── Header ──────────────────────────────────────── -->
             <Grid Margin="0,0,0,24">
@@ -20,7 +20,7 @@
                         Style="{StaticResource PageTitleStyle}"
                         Margin="0,0,0,2" />
                     <TextBlock
-                        Text="Save and switch between your favorite wallpaper and widget layouts in one click."
+                        Text="Save wallpapers and widgets together."
                         Style="{StaticResource PageSubtitleStyle}" />
                 </StackPanel>
 
@@ -44,7 +44,7 @@
             <!-- ── Active Profile Hero Card ────────────────────── -->
             <Border
                 Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="#4038BDF8"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                 BorderThickness="1"
                 CornerRadius="12"
                 Padding="20,16"
@@ -56,22 +56,22 @@
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,6">
-                            <Border Background="#10B981" CornerRadius="4" Padding="7,3,7,2.5" VerticalAlignment="Center" Margin="0,0,10,0">
-                                <TextBlock Text="ACTIVE PROFILE" FontSize="9.5" FontWeight="Bold" Foreground="White" VerticalAlignment="Center" HorizontalAlignment="Center" TextAlignment="Center" />
+                        <DockPanel VerticalAlignment="Center" Margin="0,0,8,6">
+                            <Border Background="{StaticResource MxActiveBadgeBrush}" CornerRadius="4" Padding="7,3,7,2.5" VerticalAlignment="Center" Margin="0,0,10,0">
+                                <TextBlock Text="Active" FontSize="9.5" FontWeight="Bold" Foreground="White" VerticalAlignment="Center" HorizontalAlignment="Center" TextAlignment="Center" />
                             </Border>
                             <TextBlock
                                 x:Name="ActiveProfileNameText"
-                                Text="Default Setup"
+                                Text="Default Setup" TextTrimming="CharacterEllipsis"
                                 FontSize="18"
                                 FontWeight="SemiBold"
                                 Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                        </StackPanel>
+                        </DockPanel>
                         <TextBlock
                             x:Name="ActiveProfileSummaryText"
-                            Text="Includes wallpapers and widgets snapshot."
+                            TextWrapping="Wrap"
                             FontSize="12"
-                            Opacity="0.7"
+                            Margin="0,0,8,0"
                             Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
 
@@ -85,7 +85,7 @@
                             Margin="0,0,8,0" />
                         <ui:Button
                             x:Name="QuickUpdateBtn"
-                            Content="Update with Live Setup"
+                            Content="Save changes"
                             Icon="{ui:SymbolIcon ArrowSync24}"
                             Appearance="Primary"
                             Click="QuickUpdateBtn_Click" />
@@ -95,7 +95,7 @@
 
             <!-- ── Profiles List Header ────────────────────────── -->
             <Grid Margin="0,0,0,12">
-                <TextBlock Text="ALL SAVED PROFILES" Style="{StaticResource SectionHeaderStyle}" VerticalAlignment="Center" />
+                <TextBlock Text="Saved profiles" Margin="0" Style="{StaticResource SectionHeaderStyle}" VerticalAlignment="Center" />
                 <TextBlock
                     x:Name="ProfileCountText"
                     Text="1 profile"
@@ -117,9 +117,9 @@
                 CornerRadius="10"
                 Padding="16,14">
                 <StackPanel>
-                    <TextBlock Text="💡  Profile Pro-Tips" Style="{StaticResource SettingLabelStyle}" Margin="0,0,0,4" />
+                    <TextBlock Text="Switching profiles" Style="{StaticResource SettingLabelStyle}" Margin="0,0,0,4" />
                     <TextBlock
-                        Text="• Right-click the MorpheX tray icon anytime to switch desktop profiles without opening this window.&#x0a;• Tweak your widgets or change wallpapers, then hit 'Update with Live Setup' to save changes to the active profile.&#x0a;• Missing or deleted wallpapers are skipped gracefully so switching profiles is always fast and crash-proof."
+                        Text="Right-click the tray icon to switch profiles. If a wallpaper is missing, the display keeps its current wallpaper."
                         Style="{StaticResource SettingDescriptionStyle}"
                         LineHeight="18" />
                 </StackPanel>

@@ -10,44 +10,45 @@ public partial class QuoteWidget : Window
 {
     private readonly WidgetSettings _settings;
 
-    private static readonly (string text, string author)[] Quotes =
+    private static readonly string[] Quotes =
     [
-        ("Your time is limited, don't waste it living someone else's life.", "Steve Jobs"),
-        ("The only way to do great work is to love what you do.", "Steve Jobs"),
-        ("It does not matter how slowly you go as long as you do not stop.", "Confucius"),
-        ("Our greatest glory is not in never falling, but in rising every time we fall.", "Confucius"),
-        ("The future belongs to those who believe in the beauty of their dreams.", "Eleanor Roosevelt"),
-        ("You miss 100% of the shots you don't take.", "Wayne Gretzky"),
-        ("Whether you think you can or you think you can't, you're right.", "Henry Ford"),
-        ("I have not failed. I've just found 10,000 ways that won't work.", "Thomas Edison"),
-        ("Believe you can and you're halfway there.", "Theodore Roosevelt"),
-        ("It always seems impossible until it's done.", "Nelson Mandela"),
-        ("Life is what happens when you're busy making other plans.", "John Lennon"),
-        ("In the middle of every difficulty lies opportunity.", "Albert Einstein"),
-        ("The best time to plant a tree was 20 years ago. The second best time is now.", "Chinese Proverb"),
-        ("An unexamined life is not worth living.", "Socrates"),
-        ("Spread love everywhere you go.", "Mother Teresa"),
-        ("Start where you are. Use what you have. Do what you can.", "Arthur Ashe"),
-        ("Dream big and dare to fail.", "Norman Vaughan"),
-        ("You only live once, but if you do it right, once is enough.", "Mae West"),
-        ("The purpose of our lives is to be happy.", "Dalai Lama"),
-        ("Get busy living or get busy dying.", "Stephen King"),
-        ("You have brains in your head. You have feet in your shoes. You can steer yourself any direction you choose.", "Dr. Seuss"),
-        ("If life were predictable it would cease to be life.", "Eleanor Roosevelt"),
-        ("Spread your wings and let the fairy in you fly.", "Rumi"),
-        ("Stay hungry, stay foolish.", "Steve Jobs"),
-        ("The only impossible journey is the one you never begin.", "Tony Robbins"),
-        ("In this life we cannot always do great things. But we can do small things with great love.", "Mother Teresa"),
-        ("When you reach the end of your rope, tie a knot in it and hang on.", "Franklin D. Roosevelt"),
-        ("Always remember that you are absolutely unique. Just like everyone else.", "Margaret Mead"),
-        ("Do not go where the path may lead, go instead where there is no path and leave a trail.", "Ralph Waldo Emerson"),
-        ("You will face many defeats in life, but never let yourself be defeated.", "Maya Angelou"),
+        "The first sketch gives the next one something to argue with.",
+        "Put the shoes by the door tonight.",
+        "A slow walk can take you further into a place.",
+        "Leave a sentence unfinished if it helps you start tomorrow.",
+        "Your hands can learn a rhythm your head keeps getting wrong.",
+        "The quickest way back into a book is to leave it open.",
+        "A mistake in pencil costs a little paper.",
+        "Make a small version while the idea is still warm.",
+        "Give the difficult paragraph the quietest part of your day.",
+        "The lake keeps moving even when the mountains in it look still.",
+        "Read the page aloud. Your ear has its own red pen.",
+        "Keep a little room on the desk for accidents.",
+        "An hour spent sharpening the blade shows up in every cut.",
+        "Teach someone the part you just figured out.",
+        "Some questions need a night by the window.",
+        "Put a date on the first attempt. You will want to see it again.",
+        "The last ten minutes of practice count on the slow days too.",
+        "Learn the names of three trees on your street.",
+        "Leave the next person a clearer map.",
+        "A closed notebook can have a very busy afternoon.",
+        "When the view gets too familiar, sit on the other side of the table.",
+        "The best part of taking a wrong turn is sometimes the bakery.",
+        "You can put the heavy thing down before you decide where it goes.",
+        "The first mile is allowed to be a walk.",
+        "Look at the sky before you choose a color.",
+        "A garden measures patience in leaves.",
+        "Some days the whole job is getting the tools back in order.",
+        "A kind correction can keep a beginner at the piano.",
+        "Save a copy of the strange version.",
+        "The light changes while you wait for the perfect photograph.",
     ];
 
     public QuoteWidget(WidgetSettings settings)
     {
         InitializeComponent();
         _settings = settings;
+        WidgetFonts.PopulateMenu(FontMenu, WidgetFonts.Quote, FontPreset_Click);
 
         Left = settings.QuoteX;
         Top  = settings.QuoteY;
@@ -70,12 +71,7 @@ public partial class QuoteWidget : Window
         QuoteText.FontSize = _settings.QuoteFontSize switch { 0 => 11, 2 => 16, _ => 13 };
         AuthorText.FontSize = _settings.QuoteFontSize switch { 0 => 10, 2 => 13, _ => 11 };
 
-        QuoteText.FontFamily = _settings.QuoteFontMode switch
-        {
-            1 => new System.Windows.Media.FontFamily("Segoe UI Light, Segoe UI"),
-            2 => new System.Windows.Media.FontFamily("Bahnschrift Light, Segoe UI"),
-            _ => new System.Windows.Media.FontFamily("Georgia, Times New Roman")
-        };
+        QuoteText.FontFamily = WidgetFonts.Resolve(WidgetFonts.Quote, _settings.QuoteFontMode);
 
         var (textBrush, markBrush, authorBrush) = _settings.QuoteColorMode switch
         {
@@ -114,8 +110,8 @@ public partial class QuoteWidget : Window
     {
         index = ((index % Quotes.Length) + Quotes.Length) % Quotes.Length;
         _settings.QuoteIndex = index;
-        QuoteText.Text  = Quotes[index].text;
-        AuthorText.Text = "- " + Quotes[index].author;
+        QuoteText.Text  = Quotes[index];
+        AuthorText.Text = "MorpheX Live";
     }
 
     private void NextQuote_Click(object sender, RoutedEventArgs e)
