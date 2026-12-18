@@ -80,12 +80,25 @@
             <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
                     <StackPanel>
-                        <TextBlock Text="Direct3D 11 hardware acceleration" Style="{StaticResource SettingLabelStyle}" />
-                        <TextBlock Text="Use the GPU for video decoding. Turning this off moves decoding to the CPU." Style="{StaticResource SettingDescriptionStyle}" />
+                        <TextBlock Text="Hardware acceleration" Style="{StaticResource SettingLabelStyle}" />
+                        <TextBlock Text="Allow GPU decoding. Turn off to use VLC with CPU decoding." Style="{StaticResource SettingDescriptionStyle}" />
                     </StackPanel>
                 </ui:CardControl.Header>
                 <ui:ToggleSwitch x:Name="HardwareAccelerationToggle"
-                              Checked="HardwareAccelerationToggle_Toggled" Unchecked="HardwareAccelerationToggle_Toggled" />
+                              Checked="Decoder_Toggled" Unchecked="Decoder_Toggled" />
+            </ui:CardControl>
+
+            <ui:CardControl Margin="0,0,0,5"
+                            Visibility="{Binding IsChecked, ElementName=HardwareAccelerationToggle, Converter={StaticResource BoolToVis}}">
+                <ui:CardControl.Header>
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="Use Windows playback for MP4" Style="{StaticResource SettingLabelStyle}" />
+                        <TextBlock Text="Turn off to use VLC. Color adjustments, idle dimming and unsupported videos use VLC automatically."
+                                   Style="{StaticResource SettingDescriptionStyle}" />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ui:ToggleSwitch x:Name="WindowsPlayerToggle" AutomationProperties.Name="Use Windows playback for MP4"
+                                 Checked="Decoder_Toggled" Unchecked="Decoder_Toggled" />
             </ui:CardControl>
 
             <ui:CardControl Margin="0,0,0,5">

@@ -41,9 +41,10 @@ For a tray memory comparison, publish the smoke project as a self-contained sing
 ```powershell
 dotnet publish tests/MorpheX.Smoke -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:PublishReadyToRun=false -o dist/memory
 ./dist/memory/MorpheX.Smoke.exe --memory-check --video
+./dist/memory/MorpheX.Smoke.exe --memory-check --vlc
 ```
 
-Omit `--video` for stills only or use `--one-video` on a memory-constrained machine. The harness uses two offscreen 1080p hosts and an isolated shell. Compare private resident memory and private commit separately. The installed tray process also runs background services.
+Run the two video checks separately so the previous renderer cannot affect the next measurement. The first requires Windows Media Engine and checks its rendered frame counters. The second forces hardware-accelerated VLC. Omit the video flag for stills only or use `--one-video` on a memory-constrained machine. The harness uses two offscreen 1080p hosts and an isolated shell. Compare private resident memory and private commit separately. The installed tray process also runs background services.
 
 Before packaging playback changes, run `dotnet run --project tests/MorpheX.Smoke -c Release -- --playback-check`. This plays both bundled videos in isolated offscreen hosts with hardware decoding enabled and disabled. It checks looping, separate unload delays, resume and teardown. Compare private and resident memory within the same run. Absolute values depend on the driver and machine.
 

@@ -72,6 +72,7 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
                     throw new InvalidOperationException($"Startup progress stalled at {splash.ProgressScale.ScaleX}.");
 
                 var page = new SettingsPage();
+                app.SettingsService.Settings.Playback.HardwareAcceleration = theme == "Dark";
                 var window = new Window
                 {
                     Content = page, Width = 575, Height = 500, ShowInTaskbar = false,
@@ -81,6 +82,9 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
                 window.Show();
                 splash.Close();
                 Pump();
+                if (page.WindowsPlayerToggle.IsVisible != (theme == "Dark") ||
+                    !page.WindowsPlayerToggle.Focusable || page.WindowsPlayerToggle.IsChecked != true)
+                    throw new InvalidOperationException("Windows video option availability is incorrect.");
                 if (page.RotationOptions.IsVisible || page.FindName("ScalingModeCombo") != null)
                     throw new InvalidOperationException("Inactive playlist or duplicate scaling controls.");
                 page.PlaylistEnabledToggle.IsChecked = true;

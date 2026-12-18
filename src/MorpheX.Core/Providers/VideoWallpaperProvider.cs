@@ -26,6 +26,13 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
     private int _lastWidth;
     private int _lastHeight;
     private bool _disposed;
+    private WindowsVideoPlayer? _windows;
+    private WallpaperInfo? _wallpaper;
+    private float _volume = -1;
+    private float _rate = 1;
+    internal bool UseWindowsPlayer { get; set; } = true;
+    internal bool IsWindowsPlayer => _windows != null;
+    internal uint RenderedFrames => _windows?.RenderedFrames() ?? 0;
 
     public WallpaperState State { get; private set; } = WallpaperState.Unloaded;
     public string? ErrorMessage { get; private set; }
@@ -38,6 +45,7 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
     {
         get
         {
+            if (_windows != null && State == WallpaperState.Playing) return _windows.Position;
             if (_mediaPlayer is { IsPlaying: true })
                 return TimeSpan.FromMilliseconds(_mediaPlayer.Time);
             return _resumePosition;
@@ -55,6 +63,64 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
     {
         State = WallpaperState.Loading;
         _hostHandle = hostHandle;
+        _wallpaper = wallpaper;
+        _volume = AudioEnabled ? 1 : -1;
+        ct.ThrowIfCancellationRequested();
+        if (UseWindowsPlayer && HardwareAccelerationEnabled &&
+            Path.IsPathFullyQualified(wallpaper.EffectivePath) &&
+            Path.GetExtension(wallpaper.EffectivePath).Equals(".mp4", StringComparison.OrdinalIgnoreCase) &&
+            SynchronizationContext.Current is { } context)
+        {
+            _windows = new WindowsVideoPlayer(context, SwitchToVlc);
+            _scaling = scaling;
+            _lastWidth = width;
+            _lastHeight = height;
+            try
+            {
+                _windows.Open(wallpaper.EffectivePath, hostHandle, width, height, scaling, _resumePosition, FadeInOnLoad);
+                Log.Information("Using Windows Media Engine for video playback");
+                State = WallpaperState.Playing;
+                return;
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Windows video initialization failed, using VLC");
+                _windows.Dispose();
+                _windows = null;
+            }
+        }
+        await LoadVlcAsync(wallpaper, hostHandle, width, height, scaling, ct);
+    }
+
+    private void SwitchToVlc(WindowsVideoPlayer player, Exception? reason)
+    {
+        if (player != _windows || _wallpaper == null || _disposed) return;
+        Log.Information(reason, "Switching video to VLC");
+        var paused = State == WallpaperState.Paused;
+        var position = PlaybackPosition;
+        if (position > TimeSpan.Zero) _resumePosition = position;
+        _windows = null;
+        player.Dispose();
+        _ = StartFallbackAsync(_wallpaper, paused);
+    }
+
+    private async Task StartFallbackAsync(WallpaperInfo wallpaper, bool paused)
+    {
+        try
+        {
+            var load = LoadVlcAsync(wallpaper, _hostHandle, _lastWidth, _lastHeight, _scaling, default, fallback: true);
+            SetVolume(_volume);
+            SetPlaybackRate(_rate);
+            var replacement = _mediaPlayer;
+            await load;
+            if (paused && replacement == _mediaPlayer && State == WallpaperState.Playing) Pause();
+        }
+        catch (Exception ex) { Log.Error(ex, "VLC fallback failed"); }
+    }
+
+    private async Task LoadVlcAsync(WallpaperInfo wallpaper, IntPtr hostHandle,
+                                    int width, int height, ScalingMode scaling, CancellationToken ct, bool fallback = false)
+    {
 
         try
         {
@@ -74,7 +140,7 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
                 Hwnd = hostHandle,
                 EnableMouseInput = false,
                 EnableKeyInput = false,
-                Volume = AudioEnabled ? 100 : 0,
+                Volume = AudioEnabled ? (int)Math.Round(Math.Clamp(_volume, 0, 1) * 100) : 0,
                 Mute = !AudioEnabled
             };
 
@@ -121,7 +187,7 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
 
             Log.Information("VideoProvider loaded: {Path}", wallpaper.EffectivePath);
 
-            if (FadeInOnLoad) _ = FadeInAsync(_mediaPlayer);
+            if (FadeInOnLoad && !fallback) _ = FadeInAsync(_mediaPlayer);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -135,6 +201,12 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
     public void Pause()
     {
         if (State != WallpaperState.Playing) return;
+        if (_windows is { } player)
+        {
+            _resumePosition = player.Position;
+            try { player.Pause(); State = WallpaperState.Paused; return; }
+            catch (Exception ex) { SwitchToVlc(player, ex); }
+        }
 
         if (_mediaPlayer != null)
         {
@@ -151,6 +223,13 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
     public void Resume()
     {
         if (State != WallpaperState.Paused) return;
+        if (_windows is { } player)
+        {
+            State = WallpaperState.Playing;
+            try { player.Resume(_resumePosition == TimeSpan.Zero); }
+            catch (Exception ex) { SwitchToVlc(player, ex); }
+            return;
+        }
 
         if (_mediaPlayer != null)
         {
@@ -188,6 +267,14 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
 
     public void SetVolume(float volume)
     {
+        _volume = volume;
+        AudioEnabled = volume >= 0;
+        if (_windows is { } player)
+        {
+            try { player.SetVolume(volume); }
+            catch (Exception ex) { SwitchToVlc(player, ex); }
+            return;
+        }
         if (_mediaPlayer == null) return;
 
         if (volume < 0)
@@ -247,13 +334,14 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
     /// </summary>
     public void SetVlcAdjust(float brightness, float contrast, float saturation, float hue)
     {
-        if (_mediaPlayer == null) return;
-
         bool isDefault = Math.Abs(brightness - 1f) < 0.01f &&
                          Math.Abs(contrast  - 1f) < 0.01f &&
                          Math.Abs(saturation - 1f) < 0.01f &&
                          Math.Abs(hue) < 0.5f;
 
+        if (!isDefault && _windows is { } player)
+            SwitchToVlc(player, null);
+        if (_mediaPlayer == null) return;
         _adjustActive = !isDefault;
         _brightness = Math.Clamp(brightness, 0f, 2f);
         EnableAdjust(_adjustActive || _fade < 1);
@@ -267,6 +355,13 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
     /// <summary>Set playback speed (0.25 – 2.0). 1.0 = normal.</summary>
     public void SetPlaybackRate(float rate)
     {
+        _rate = Math.Clamp(rate, 0.25f, 2.0f);
+        if (_windows is { } player)
+        {
+            try { player.SetRate(_rate); }
+            catch (Exception ex) { SwitchToVlc(player, ex); }
+            return;
+        }
         if (_mediaPlayer == null) return;
         _mediaPlayer.SetRate(Math.Clamp(rate, 0.25f, 2.0f));
     }
@@ -276,6 +371,12 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
         _scaling = scaling;
         if (width > 0) _lastWidth = width;
         if (height > 0) _lastHeight = height;
+        if (_windows is { } player)
+        {
+            try { player.Resize(scaling, _lastWidth, _lastHeight); }
+            catch (Exception ex) { SwitchToVlc(player, ex); }
+            return;
+        }
         if (_mediaPlayer == null) return;
 
         int w = _lastWidth;
@@ -314,6 +415,13 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
 
     public Task UnloadAsync()
     {
+        if (_windows is { } player)
+        {
+            if (State == WallpaperState.Playing) _resumePosition = player.Position;
+            _windows = null;
+            player.Dispose();
+        }
+        _wallpaper = null;
         State = WallpaperState.Stopping;
         _adjustActive = _adjustEnabled = false;
         _fade = _brightness = 1;

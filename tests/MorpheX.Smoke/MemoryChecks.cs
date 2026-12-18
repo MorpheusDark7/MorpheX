@@ -53,12 +53,14 @@ internal static class MemoryChecks
     private static WeakReference TrackPage(MainWindow shell) =>
         new(shell.CurrentPage ?? throw new InvalidOperationException("Library did not open."));
 
-    public static void Run(int videos)
+    public static void Run(int videos, bool useWindows)
     {
         var folder = Directory.CreateTempSubdirectory("MorpheX-Memory-");
         try
         {
             var app = StoreScreenshots.CreateShell(folder.FullName);
+            app.SettingsService.Settings.Playback.UseWindowsPlayer = useWindows;
+            SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
             ThemeService.ApplyTheme("Dark");
             app.ProfileService = new ProfileService(app.SettingsService);
             using var widgets = app.WidgetService = new WidgetService(app.SettingsService.Settings.Widgets);
@@ -105,9 +107,15 @@ internal static class MemoryChecks
                     service.SetWallpaperAsync(id, samples[i], skipSave: true).GetAwaiter().GetResult();
                     if (service.GetActiveWallpaper(id) == null) throw new InvalidOperationException($"Missing {type} host.");
                 }
-                Wait(type == WallpaperType.Video ? 3500 : 1600);
+                Wait(type == WallpaperType.Video ? 6000 : 1600);
                 if (players.Any(player => player.PlaybackPosition <= TimeSpan.Zero))
                     throw new InvalidOperationException("Video playback did not start.");
+                foreach (var player in players)
+                {
+                    Console.WriteLine($"Windows player {player.IsWindowsPlayer}, frames {player.RenderedFrames}, time {player.PlaybackPosition}");
+                    if (player.IsWindowsPlayer != useWindows || (useWindows && player.RenderedFrames == 0))
+                        throw new InvalidOperationException("The requested video renderer was not active.");
+                }
                 Sample($"{count} {type} active");
                 if (type == WallpaperType.Video)
                 {

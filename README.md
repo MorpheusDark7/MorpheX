@@ -110,6 +110,10 @@ The gallery is refreshed for major redesigns. See the [screenshot workflow](CONT
 
 For lower resource use during games, select a fullscreen pause rule. **When completely covered** also recognizes windows snapped side by side. A still image avoids continuous video decoding. The system monitor and visualizer each do extra work while enabled.
 
+With hardware acceleration enabled, MorpheX tries the Windows Media Engine for local MP4 wallpapers. If a video looks blurry, stutters or fails to display, turn off **Settings → Performance → Use Windows playback for MP4** to try VLC with the same hardware acceleration setting. Each desktop profile remembers its choice.
+
+Other formats, software decoding, color adjustments and idle dimming use VLC. If Windows playback fails, MorpheX retries that video with VLC. Changing a color adjustment during playback can briefly reload the affected video. After resetting the adjustment, reapply the wallpaper to try Windows playback again.
+
 New installations and new profiles default to **Never** under **Settings → Performance → Release paused video memory**. This keeps the paused wallpaper visible and ready to resume. Existing profiles keep their saved setting. If you choose a delay from 30 seconds to one hour, MorpheX frees video buffers after that delay. The Windows background then appears until playback resumes. Hardware acceleration controls which processor decodes video. Memory use also depends on the resolution, codec and number of players.
 
 ## Data and privacy

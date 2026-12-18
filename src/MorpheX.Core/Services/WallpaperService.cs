@@ -183,13 +183,8 @@ public sealed class WallpaperService : IWallpaperService
             scaling = assignment.ScalingMode.Value;
         }
 
-        bool audioEnabled = _settingsService.Settings.Audio.Enabled && !IsMonitorMuted(monitorDeviceId);
         if (provider is VideoWallpaperProvider vwp)
-        {
-            vwp.AudioEnabled = audioEnabled;
-            vwp.HardwareAccelerationEnabled = _settingsService.Settings.Playback.HardwareAcceleration;
-            vwp.FadeInOnLoad = _settingsService.Settings.Playback.FadeInOnLoad;
-        }
+            ConfigurePlayer(vwp, monitorDeviceId);
 
         try
         {
@@ -327,7 +322,7 @@ public sealed class WallpaperService : IWallpaperService
         if (state.Host is not { IsCreated: true } host) return;
         var playback = _settingsService.Settings.Playback;
         if (!playback.ResumeFromPreviousPosition) video.SetResumePosition(TimeSpan.Zero);
-        video.HardwareAccelerationEnabled = playback.HardwareAcceleration;
+        ConfigurePlayer(video, state.MonitorDeviceId);
         try
         {
             // Keep the original HWND, placement and display scaling across decoder lifetimes.
@@ -431,13 +426,8 @@ public sealed class WallpaperService : IWallpaperService
             scaling = assign.ScalingMode.Value;
         }
 
-        bool audioEnabled = _settingsService.Settings.Audio.Enabled && !IsMonitorMuted(SpanDeviceId);
         if (provider is VideoWallpaperProvider vwp)
-        {
-            vwp.AudioEnabled = audioEnabled;
-            vwp.HardwareAccelerationEnabled = _settingsService.Settings.Playback.HardwareAcceleration;
-            vwp.FadeInOnLoad = _settingsService.Settings.Playback.FadeInOnLoad;
-        }
+            ConfigurePlayer(vwp, SpanDeviceId);
 
         try
         {
@@ -690,6 +680,22 @@ public sealed class WallpaperService : IWallpaperService
         return false;
     }
 
+    private void ConfigurePlayer(VideoWallpaperProvider player, string id)
+    {
+        var settings = _settingsService.Settings;
+        player.AudioEnabled = settings.Audio.Enabled && !IsMonitorMuted(id);
+        player.HardwareAccelerationEnabled = settings.Playback.HardwareAcceleration;
+        player.FadeInOnLoad = settings.Playback.FadeInOnLoad;
+        var effects = settings.MonitorAssignments.GetValueOrDefault(id)?.Effects;
+        var global = settings.Effects;
+        var (brightness, contrast, saturation, temperature) = effects?.Resolve(global) ??
+            (global.Brightness, global.Contrast, global.Saturation, global.ColorTemperature);
+        // Start directly in VLC when the profile already needs its adjustment filter.
+        player.UseWindowsPlayer = settings.Playback.UseWindowsPlayer &&
+            !settings.AmbientDim.Enabled && Math.Abs(brightness - 1) < .01 &&
+            Math.Abs(contrast - 1) < .01 && Math.Abs(saturation - 1) < .01 && temperature == 0;
+    }
+
     private void ApplyAudioToMonitor(string monitorDeviceId, IWallpaperProvider? provider)
     {
         if (provider == null) return;
@@ -839,13 +845,13 @@ public sealed class WallpaperService : IWallpaperService
     {
         Log.Information("Reloading active wallpapers across all monitors");
         var activeEntries = _monitorStates
-            .Where(kv => kv.Value.Provider?.State != WallpaperState.Unloaded)
+            .Where(kv => kv.Value.Provider is VideoWallpaperProvider { State: not WallpaperState.Unloaded })
             .Select(kv => (DeviceId: kv.Key, Wallpaper: kv.Value.Wallpaper!))
             .ToList();
 
         foreach (var (deviceId, wallpaper) in activeEntries)
         {
-            await SetWallpaperAsync(deviceId, wallpaper);
+            await SetWallpaperAsync(deviceId, wallpaper, skipSave: true);
         }
     }
 

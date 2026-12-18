@@ -82,6 +82,7 @@ public partial class SettingsPage : Page
         }
 
         HardwareAccelerationToggle.IsChecked = settings.Playback.HardwareAcceleration;
+        WindowsPlayerToggle.IsChecked = settings.Playback.UseWindowsPlayer;
         var currentRule = settings.Performance.PauseRule.ToString();
         foreach (ComboBoxItem item in PauseRuleCombo.Items)
         {
@@ -135,7 +136,7 @@ public partial class SettingsPage : Page
         PlaylistSkipPausedToggle.IsChecked = settings.Playlist.SkipWhenPaused;
 
         var version = Assembly.GetExecutingAssembly().GetName().Version;
-        VersionText.Text = $"Version {version?.ToString(3) ?? "1.2.1"}";
+        VersionText.Text = $"Version {version?.ToString(3) ?? "1.3.0"}";
 
         if (app.AvailableUpdate != null && _pendingUpdate == null && CheckUpdatesBtn.IsEnabled)
         {
@@ -192,15 +193,16 @@ public partial class SettingsPage : Page
     #endregion
 
     #region Performance
-    private async void HardwareAccelerationToggle_Toggled(object sender, RoutedEventArgs e)
+    private async void Decoder_Toggled(object sender, RoutedEventArgs e)
     {
         if (_isInitializing) return;
         var app = (App)Application.Current;
-        bool enabled = HardwareAccelerationToggle.IsChecked == true;
-        app.SettingsService.Settings.Playback.HardwareAcceleration = enabled;
+        var playback = app.SettingsService.Settings.Playback;
+        playback.HardwareAcceleration = HardwareAccelerationToggle.IsChecked == true;
+        playback.UseWindowsPlayer = WindowsPlayerToggle.IsChecked == true;
         await app.SettingsService.SaveAsync();
 
-        Log.Information("Hardware acceleration toggled to: {Enabled}. Reloading wallpapers...", enabled);
+        Log.Information("Video playback preference changed. Reloading wallpapers.");
         await app.WallpaperService.ReloadActiveWallpapersAsync();
         app.PlaybackService.PollNow();
     }

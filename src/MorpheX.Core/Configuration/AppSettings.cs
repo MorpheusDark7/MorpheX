@@ -328,6 +328,7 @@ public sealed class PlaybackSettings
 {
     public int DefaultFps { get; set; } = 30;
     public bool HardwareAcceleration { get; set; } = true;
+    public bool UseWindowsPlayer { get; set; } = true;
     public bool ResumeFromPreviousPosition { get; set; } = true;
     public bool UseNativeFrameRate { get; set; } = true;
 

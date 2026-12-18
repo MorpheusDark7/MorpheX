@@ -52,6 +52,7 @@ internal static class PlaybackChecks
 
     public static void Run()
     {
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
         List<System.Drawing.Rectangle> uncovered = [new(-1920, 0, 1920, 1080)];
         FullscreenDetector.SubtractWindow(uncovered, new(-1920, 0, 960, 1080));
         FullscreenDetector.SubtractWindow(uncovered, new(-959, 0, 960, 1080));
@@ -88,10 +89,11 @@ internal static class PlaybackChecks
                 Name = name, Type = WallpaperType.Video,
                 SourcePath = Path.Combine(AppContext.BaseDirectory, "Assets", "DefaultWallpapers", name + ".mp4")
             }).ToArray();
-            foreach (bool hardware in new[] { true, false })
+            foreach (var (hardware, windows) in new[] { (true, true), (true, false), (false, true) })
             {
-                Console.WriteLine($"Hardware acceleration {hardware}");
+                Console.WriteLine($"Hardware acceleration {hardware}, prefer Windows {windows}");
                 settings.Settings.Playback.HardwareAcceleration = hardware;
+                settings.Settings.Playback.UseWindowsPlayer = windows;
                 players.Clear();
                 for (int i = 0; i < items.Length; i++)
                     service.SetWallpaperAsync(monitors.Monitors[i].DeviceId, items[i], skipSave: true).GetAwaiter().GetResult();
@@ -99,6 +101,20 @@ internal static class PlaybackChecks
                 if (players.Count != 2 || players.Any(p => p.PlaybackPosition <= TimeSpan.Zero || p.HardwareAccelerationEnabled != hardware))
                     throw new InvalidOperationException("Both videos must advance through a loop.");
                 Measure("Playing");
+                foreach (var player in players)
+                {
+                    if (player.IsWindowsPlayer != (hardware && windows))
+                        throw new InvalidOperationException("Unexpected video renderer.");
+                    if (!player.IsWindowsPlayer) continue;
+                    Console.WriteLine($"Windows rendered {player.RenderedFrames} frames.");
+                    if (player.RenderedFrames == 0) throw new InvalidOperationException("No video frames rendered.");
+                    foreach (var mode in new[] { ScalingMode.Fit, ScalingMode.Stretch, ScalingMode.Fill })
+                        player.ApplyScaling(mode, 640, 360);
+                    player.SetVolume(.25f);
+                    player.SetVolume(-1);
+                    player.SetPlaybackRate(.75f);
+                    player.SetPlaybackRate(1);
+                }
                 playback.Pause();
                 Wait(700);
                 playback.PollNow();
@@ -128,6 +144,16 @@ internal static class PlaybackChecks
                 if (players.Where((p, i) => p.State != WallpaperState.Playing || p.PlaybackPosition <= positions[i]).Any())
                     throw new InvalidOperationException("A resumed video lost its position.");
                 Measure("Resumed");
+                if (hardware && windows)
+                {
+                    if (players.Any(p => !p.IsWindowsPlayer || p.RenderedFrames == 0))
+                        throw new InvalidOperationException("Windows playback failed after resume.");
+                    players[0].SetVlcAdjust(.8f, 1, 1, 0);
+                    Wait(1600);
+                    if (players[0].IsWindowsPlayer || !players[1].IsWindowsPlayer ||
+                        players[0].PlaybackPosition <= TimeSpan.Zero)
+                        throw new InvalidOperationException("Effects did not switch just one display to VLC.");
+                }
                 service.ClearActiveWallpapersAsync().GetAwaiter().GetResult();
                 if (service.GetAllActiveWallpapers().Count != 0 || players.Any(p => p.State != WallpaperState.Unloaded))
                     throw new InvalidOperationException("Empty scene retained a player.");

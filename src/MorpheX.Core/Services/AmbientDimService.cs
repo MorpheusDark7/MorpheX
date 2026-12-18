@@ -14,6 +14,7 @@ public sealed class AmbientDimService : IDisposable
     private readonly ISettingsService  _settingsService;
 
     private Timer? _pollTimer;
+    private readonly SynchronizationContext? _owner = SynchronizationContext.Current;
     private bool   _isDimmed;
     private bool   _disposed;
 
@@ -30,7 +31,12 @@ public sealed class AmbientDimService : IDisposable
     {
         _pollTimer?.Dispose();
         // Poll every 30 seconds — lightweight, no hooks
-        _pollTimer = new Timer(Poll, null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
+        // Effect changes can now replace a renderer tied to the wallpaper window.
+        _pollTimer = new Timer(_ =>
+        {
+            if (_owner == null) Poll(null);
+            else _owner.Post(Poll, null);
+        }, null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
         Log.Debug("AmbientDimService started");
     }
 
@@ -56,6 +62,7 @@ public sealed class AmbientDimService : IDisposable
 
     private void Poll(object? _)
     {
+        if (_disposed || _pollTimer == null) return;
         try
         {
             var settings = _settingsService.Settings.AmbientDim;

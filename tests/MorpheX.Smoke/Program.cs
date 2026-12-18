@@ -20,9 +20,9 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
-        if (args is ["--memory-check"] or ["--memory-check", "--video" or "--one-video"])
+        if (args is ["--memory-check"] or ["--memory-check", "--video" or "--one-video" or "--vlc"])
         {
-            MemoryChecks.Run(args.Length == 1 ? 0 : args[1] == "--video" ? 2 : 1);
+            MemoryChecks.Run(args.Length == 1 ? 0 : args[1] == "--one-video" ? 1 : 2, !args.Contains("--vlc"));
             return;
         }
         if (args is ["--startup-check"])
@@ -109,6 +109,14 @@ internal static class Program
         using var fill = ImageWallpaperProvider.ScaleImage(source, 100, 100, ScalingMode.Fill);
         using var fit = ImageWallpaperProvider.ScaleImage(source, 100, 100, ScalingMode.Fit);
         using var stretch = ImageWallpaperProvider.ScaleImage(source, 100, 100, ScalingMode.Stretch);
+        var (crop, _) = WindowsVideoPlayer.Layout(ScalingMode.Fill, 100, 100, 2);
+        var (_, bars) = WindowsVideoPlayer.Layout(ScalingMode.Fit, 100, 100, 2);
+        var (full, target) = WindowsVideoPlayer.Layout(ScalingMode.Stretch, 100, 100, 2);
+        var (portrait, _) = WindowsVideoPlayer.Layout(ScalingMode.Fill, 100, 100, .5);
+        if (crop.Left != .25f || crop.Right != .75f || bars.Top != 25 || bars.Bottom != 75 ||
+            full.Left != 0 || full.Right != 1 || target.Top != 0 || target.Bottom != 100 ||
+            portrait.Top != .25f || portrait.Bottom != .75f)
+            throw new InvalidOperationException("Windows video scaling changed aspect or centering.");
         if (fill.GetPixel(10, 10).B < 240 || fit.GetPixel(10, 10).ToArgb() != System.Drawing.Color.Black.ToArgb() ||
             fit.GetPixel(50, 50).B < 240 || stretch.GetPixel(10, 10).R < 240)
             throw new InvalidOperationException("Crop, fit or stretch rendered the wrong pixels.");
