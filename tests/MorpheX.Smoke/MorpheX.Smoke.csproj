@@ -3,9 +3,12 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
     <UseWPF>true</UseWPF>
+    <!-- The image provider uses layered child windows, just like the desktop app. -->
+    <ApplicationManifest>../../src/MorpheX/app.manifest</ApplicationManifest>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
+  <Import Project="../../build/MorpheX.Publish.targets" Condition="'$(PublishSingleFile)' == 'true'" />
   <ItemGroup>
     <ProjectReference Include="../../src/MorpheX/MorpheX.csproj" />
   </ItemGroup>

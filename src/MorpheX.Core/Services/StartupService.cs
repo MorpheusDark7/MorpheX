@@ -6,7 +6,7 @@ namespace MorpheX.Core.Services;
 public interface IStartupService
 {
     bool IsRegistered { get; }
-    void Register();
+    void Register(bool minimized = true);
     void Unregister();
 }
 
@@ -32,7 +32,10 @@ public sealed class StartupService : IStartupService
         }
     }
 
-    public void Register()
+    internal static string Command(string path, bool minimized) =>
+        $"\"{path}\"" + (minimized ? " --minimized" : "");
+
+    public void Register(bool minimized = true)
     {
         try
         {
@@ -44,7 +47,7 @@ public sealed class StartupService : IStartupService
             }
 
             using var key = Registry.CurrentUser.CreateSubKey(RunKeyPath);
-            key.SetValue(AppName, $"\"{exePath}\" --minimized");
+            key.SetValue(AppName, Command(exePath, minimized));
 
             Log.Information("Registered MorpheX for startup: {Path}", exePath);
         }

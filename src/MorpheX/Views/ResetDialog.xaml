@@ -1,0 +1,28 @@
+<views:DialogWindow x:Class="MorpheX.Views.ResetDialog" x:ClassModifier="internal"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:views="clr-namespace:MorpheX.Views"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Title="Reset MorpheX Live?">
+    <StackPanel>
+        <StackPanel Margin="22,0">
+            <TextBlock Text="This permanently deletes your MorpheX data on this PC."
+                       FontWeight="SemiBold" Style="{StaticResource DialogBody}" />
+            <TextBlock Margin="0,10,0,0" Style="{StaticResource DialogBody}"
+                       Text="All profiles, widgets, notes, shortcuts, favorites, settings and backups will be erased. The app will remove its wallpaper and font copies, caches, logs and downloaded updates." />
+            <TextBlock Margin="0,10,0,0" Style="{StaticResource DialogBody}"
+                       Text="Original files outside MorpheX and Windows fonts stay on your PC. MorpheX will restart with the default settings and bundled wallpapers. Start with Windows will be off." />
+            <TextBlock Margin="0,14,0,6" FontWeight="SemiBold" Style="{StaticResource DialogBody}"
+                       Text="This cannot be undone. Release early to cancel." />
+            <ProgressBar x:Name="HoldProgress" Minimum="0" Maximum="3000" Height="5"
+                         AutomationProperties.Name="Reset confirmation progress" />
+        </StackPanel>
+        <Border Style="{StaticResource DialogActions}">
+            <WrapPanel HorizontalAlignment="Right">
+                <ui:Button x:Name="CancelButton" Content="Cancel" IsCancel="True" MinWidth="92" Margin="0,0,8,0"/>
+                <ui:Button x:Name="HoldButton" Content="Hold to delete · 3 seconds" Appearance="Danger"
+                           AutomationProperties.HelpText="Hold the left mouse button or Space for three seconds. Release early to cancel."/>
+            </WrapPanel>
+        </Border>
+    </StackPanel>
+</views:DialogWindow>

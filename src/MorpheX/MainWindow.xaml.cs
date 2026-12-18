@@ -57,24 +57,27 @@ public partial class MainWindow : FluentWindow
         SidebarColumn.Width = new GridLength(SidebarColumn.Width.Value == 60 ? 210 : 60);
     }
 
-    public void ReleaseUiResources()
+    internal void HideToTray()
     {
-        try
+        Hide();
+        _pageCache.Clear();
+        ContentFrame.Content = null;
+        ThumbnailImageConverter.Invalidate();
+
+        // Frame navigation and Unloaded handlers must finish before a collection
+        // can reclaim page trees and thumbnails. Skip it on a quick reopen.
+        Dispatcher.InvokeAsync(() =>
         {
-            _pageCache.Clear();
-            ContentFrame.Content = null;
-            ThumbnailImageConverter.Invalidate();
-        }
-        catch { }
-        MorpheX.Core.Utilities.MemoryOptimizer.TrimWorkingSet(force: true);
+            if (!IsVisible)
+                MorpheX.Core.Utilities.MemoryOptimizer.TrimWorkingSet(force: true);
+        }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
     }
 
     private void MainWindow_StateChanged(object? sender, EventArgs e)
     {
         if (WindowState == WindowState.Minimized)
         {
-            Hide();
-            ReleaseUiResources();
+            HideToTray();
         }
         else if (WindowState == WindowState.Normal || WindowState == WindowState.Maximized)
         {
@@ -258,8 +261,7 @@ public partial class MainWindow : FluentWindow
         if (!_allowClose)
         {
             e.Cancel = true;
-            Hide();
-            ReleaseUiResources();
+            HideToTray();
             return;
         }
 

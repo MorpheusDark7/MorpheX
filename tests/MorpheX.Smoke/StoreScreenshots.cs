@@ -23,23 +23,115 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
     private static void Pump() =>
         System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
 
+    internal static StoreScreenshots CreateShell(string directory)
+    {
+        var app = new StoreScreenshots(directory) { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        // Load the source dictionary on the test Application without starting App.xaml.
+        var document = System.Xml.Linq.XDocument.Load("src/MorpheX/App.xaml");
+        var root = document.Root!;
+        var resources = root.Elements().Single().Elements().Single();
+        foreach (var ns in root.Attributes().Where(a => a.IsNamespaceDeclaration))
+            resources.SetAttributeValue(ns.Name, ns.Value);
+        System.Reflection.Assembly.Load("Wpf.Ui");
+        app.Resources = (ResourceDictionary)System.Windows.Markup.XamlReader.Parse(resources.ToString());
+        Pump();
+        return app;
+    }
+
+    public static void CheckStartup()
+    {
+        var folder = Directory.CreateTempSubdirectory("MorpheX-Startup-");
+        try
+        {
+            var app = CreateShell(folder.FullName);
+            using var wallpapers = app.WallpaperService = new WallpaperService(app.MonitorService, app.SettingsService,
+                new WallpaperProviderFactory(), app.LibraryService);
+            using var playback = new PlaybackService(wallpapers, app.MonitorService, app.SettingsService);
+            using var playlist = app.PlaylistService = new PlaylistService(wallpapers, app.LibraryService,
+                app.MonitorService, app.SettingsService, playback);
+            using var defer = app.SettingsService.DeferSavesForProfileTransition();
+            foreach (string theme in new[] { "Light", "Dark" })
+            {
+                ThemeService.ApplyTheme(theme);
+                var splash = new SplashWindow { WindowStartupLocation = WindowStartupLocation.Manual, Left = -8000, Top = -8000 };
+                splash.Report("Loading preferences", 0.12);
+                splash.Show();
+                Pump();
+                if (!splash.StatusText.IsVisible || splash.StatusText.Opacity < 1 ||
+                    (!SystemParameters.HighContrast && splash.Landscape.Background is not ImageBrush))
+                    throw new InvalidOperationException("Startup content missing on the first frame.");
+                splash.Report("Restoring widgets and shortcuts", 0.85);
+                // Advance WPF's animation clock without blocking the dispatcher.
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                while (Math.Abs(splash.ProgressScale.ScaleX - .85) > .001 && clock.ElapsedMilliseconds < 1200)
+                {
+                    Pump();
+                    Thread.Sleep(10);
+                }
+                if (Math.Abs(splash.ProgressScale.ScaleX - .85) > .001)
+                    throw new InvalidOperationException($"Startup progress stalled at {splash.ProgressScale.ScaleX}.");
+
+                var page = new SettingsPage();
+                var window = new Window
+                {
+                    Content = page, Width = 575, Height = 500, ShowInTaskbar = false,
+                    ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual,
+                    Left = -8000, Top = -8000
+                };
+                window.Show();
+                splash.Close();
+                Pump();
+                if (page.RotationOptions.IsVisible || page.FindName("ScalingModeCombo") != null)
+                    throw new InvalidOperationException("Inactive playlist or duplicate scaling controls.");
+                page.PlaylistEnabledToggle.IsChecked = true;
+                Pump();
+                if (!page.PlaylistIntervalCombo.IsVisible || !page.PlaylistIntervalCombo.Focusable)
+                    throw new InvalidOperationException("Missing rotation settings.");
+                page.PlaylistEnabledToggle.IsChecked = false;
+                Pump();
+                if (page.RotationOptions.IsVisible) throw new InvalidOperationException("Playlist failed to collapse.");
+                var reset = new ResetDialog(window) { ShowActivated = false,
+                    WindowStartupLocation = WindowStartupLocation.Manual, Left = -8000, Top = -8000 };
+                reset.Show();
+                Pump();
+                reset.HoldButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                if (!reset.IsVisible || reset.HoldProgress.Value != 0 || !reset.HoldButton.Focusable ||
+                    reset.ActualHeight > window.ActualHeight || reset.ActualWidth > window.ActualWidth)
+                    throw new InvalidOperationException("Reset confirmation bypassed or clipped.");
+                SystemCommands.CloseWindowCommand.Execute(null, reset);
+                Pump();
+                page.ShowUpdateCard(new UpdateInfo
+                {
+                    Version = new Version(2, 3, 4), TagName = "v2.3.4", Title = "Example",
+                    FileSizeBytes = 101569866, FileName = "Example.exe", DownloadUrl = "https://example.invalid/Example.exe"
+                });
+                Pump();
+                if (!page.InstallUpdateBtn.IsVisible || !page.InstallUpdateBtn.Focusable ||
+                    page.InstallUpdateBtn.Content?.ToString() != "Download and install" ||
+                    !page.UpdateDescText.Text.Contains("Version 2.3.4") ||
+                    page.UpdateDescText.TranslatePoint(new Point(page.UpdateDescText.ActualWidth, 0), page.InstallUpdateBtn).X > 0)
+                    throw new InvalidOperationException("The compact update prompt is missing or overlaps the button.");
+                var displays = new DisplaysPage();
+                window.Content = displays;
+                Pump();
+                if (displays.DisplaysList.Items.Cast<DisplayViewModel>().Any(d => d.ShowScaling != (displays.DisplaysList.Items.Count > 1)))
+                    throw new InvalidOperationException("Redundant per-display scaling.");
+                window.Close();
+                Pump();
+                Console.WriteLine($"Checked startup and compact update controls in {theme} mode.");
+            }
+            app.MonitorService.Dispose();
+        }
+        finally { folder.Delete(recursive: true); }
+    }
+
     public static void Capture(string? reviewFolder = null)
     {
         if (!File.Exists("MorpheX.slnx")) throw new InvalidOperationException("Run from the project root.");
         var folder = Directory.CreateTempSubdirectory("MorpheX-Captures-");
         try
         {
-            var app = new StoreScreenshots(folder.FullName);
-            app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-            // Load the source dictionary on the test Application without starting App.xaml.
-            var document = System.Xml.Linq.XDocument.Load("src/MorpheX/App.xaml");
-            var root = document.Root!;
-            var resources = root.Elements().Single().Elements().Single();
-            foreach (var ns in root.Attributes().Where(a => a.IsNamespaceDeclaration))
-                resources.SetAttributeValue(ns.Name, ns.Value);
-            System.Reflection.Assembly.Load("Wpf.Ui");
-            app.Resources = (ResourceDictionary)System.Windows.Markup.XamlReader.Parse(resources.ToString());
-            Pump();
+            var app = CreateShell(folder.FullName);
             app.ProfileService = new ProfileService(app.SettingsService);
             app.WidgetService = new WidgetService(app.SettingsService.Settings.Widgets);
             app.WallpaperService = new WallpaperService(app.MonitorService, app.SettingsService,
@@ -251,7 +343,7 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
                         throw new InvalidOperationException($"Failed to dismiss {dialog.Title}.");
                 }
             }
-            window.ReleaseUiResources();
+            window.HideToTray();
             app.WidgetService.Dispose();
             Pump();
         }

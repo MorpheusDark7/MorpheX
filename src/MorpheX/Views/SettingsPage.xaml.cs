@@ -26,6 +26,18 @@ public partial class SettingsPage : Page
         Loaded += OnLoaded;
     }
 
+    private void ResetApp_Click(object sender, RoutedEventArgs e)
+    {
+        if (new ResetDialog(Window.GetWindow(this)).ShowDialog() != true) return;
+        try { ((App)Application.Current).ResetAndRestart(); }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Could not start factory reset");
+            ModernDialogWindow.Error("Factory reset", "Could not reset MorpheX",
+                "Check that the app data folders are accessible and contain no links or read-only files.");
+        }
+    }
+
     private void Privacy_Click(object sender, RoutedEventArgs e) => OpenDocument("privacy-policy.html");
 
     private void Licenses_Click(object sender, RoutedEventArgs e) => OpenDocument("THIRD-PARTY-NOTICES.txt");
@@ -55,20 +67,6 @@ public partial class SettingsPage : Page
         StartMinimizedToggle.IsChecked = settings.General.StartMinimized;
         CheckForUpdatesToggle.IsChecked = settings.General.CheckForUpdates;
 
-        string currentScaling = settings.Display.DefaultScalingMode.ToString();
-        foreach (ComboBoxItem item in ScalingModeCombo.Items)
-        {
-            if ((string)item.Tag == currentScaling)
-            {
-                ScalingModeCombo.SelectedItem = item;
-                break;
-            }
-        }
-        if (ScalingModeCombo.SelectedItem == null && ScalingModeCombo.Items.Count > 0)
-        {
-            ScalingModeCombo.SelectedIndex = 0;
-        }
-
         string currentTheme = settings.Appearance.Theme ?? "System";
         foreach (ComboBoxItem item in ThemeModeCombo.Items)
         {
@@ -81,11 +79,6 @@ public partial class SettingsPage : Page
         if (ThemeModeCombo.SelectedItem == null && ThemeModeCombo.Items.Count > 0)
         {
             ThemeModeCombo.SelectedIndex = 0;
-        }
-
-        if (app.AvailableUpdate != null)
-        {
-            ShowUpdateCard(app.AvailableUpdate);
         }
 
         HardwareAccelerationToggle.IsChecked = settings.Playback.HardwareAcceleration;
@@ -142,9 +135,9 @@ public partial class SettingsPage : Page
         PlaylistSkipPausedToggle.IsChecked = settings.Playlist.SkipWhenPaused;
 
         var version = Assembly.GetExecutingAssembly().GetName().Version;
-        VersionText.Text = $"Version {version?.ToString(3) ?? "1.1.0"}";
+        VersionText.Text = $"Version {version?.ToString(3) ?? "1.2.0"}";
 
-        if (app.AvailableUpdate != null)
+        if (app.AvailableUpdate != null && _pendingUpdate == null && CheckUpdatesBtn.IsEnabled)
         {
             ShowUpdateCard(app.AvailableUpdate);
         }
@@ -160,7 +153,7 @@ public partial class SettingsPage : Page
         app.SettingsService.Settings.General.StartWithWindows = StartWithWindowsToggle.IsChecked == true;
 
         if (StartWithWindowsToggle.IsChecked == true)
-            app.StartupService.Register();
+            app.StartupService.Register(app.SettingsService.Settings.General.StartMinimized);
         else
             app.StartupService.Unregister();
 
@@ -172,18 +165,9 @@ public partial class SettingsPage : Page
         if (_isInitializing) return;
         var app = (App)Application.Current;
         app.SettingsService.Settings.General.StartMinimized = StartMinimizedToggle.IsChecked == true;
+        if (StartWithWindowsToggle.IsChecked == true)
+            app.StartupService.Register(app.SettingsService.Settings.General.StartMinimized);
         await app.SettingsService.SaveAsync();
-    }
-
-    private void ScalingModeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_isInitializing) return;
-        if (ScalingModeCombo.SelectedItem is ComboBoxItem item &&
-            Enum.TryParse<ScalingMode>((string)item.Tag, out var mode))
-        {
-            var app = (App)Application.Current;
-            app.WallpaperService.ApplyScalingToAll(mode);
-        }
     }
 
     private async void CheckForUpdatesToggle_Toggled(object sender, RoutedEventArgs e)
@@ -271,7 +255,7 @@ public partial class SettingsPage : Page
         var app = (App)Application.Current;
         app.SettingsService.Settings.Playlist.Enabled = PlaylistEnabledToggle.IsChecked == true;
         await app.SettingsService.SaveAsync();
-        app.PlaylistService.UpdateSettings();
+        app.PlaylistService.UpdateSettings(triggerChangeOnStartup: false);
     }
 
     private async void PlaylistIntervalCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -282,7 +266,7 @@ public partial class SettingsPage : Page
             var app = (App)Application.Current;
             app.SettingsService.Settings.Playlist.IntervalMinutes = minutes;
             await app.SettingsService.SaveAsync();
-            app.PlaylistService.UpdateSettings();
+            app.PlaylistService.UpdateSettings(triggerChangeOnStartup: false);
         }
     }
 
@@ -294,7 +278,7 @@ public partial class SettingsPage : Page
             var app = (App)Application.Current;
             app.SettingsService.Settings.Playlist.Source = src;
             await app.SettingsService.SaveAsync();
-            app.PlaylistService.UpdateSettings();
+            app.PlaylistService.UpdateSettings(triggerChangeOnStartup: false);
         }
     }
 
@@ -378,7 +362,8 @@ public partial class SettingsPage : Page
     {
         var app = (App)Application.Current;
         CheckUpdatesBtn.IsEnabled = false;
-        CheckUpdatesBtn.Content = "Checking...";
+        CheckUpdatesBtn.Content = "Checking for updates…";
+        InstallUpdateBtn.IsEnabled = false;
 
         try
         {
@@ -389,24 +374,12 @@ public partial class SettingsPage : Page
             }
             else
             {
-                var curVer = app.UpdateService.CurrentVersion;
-                string verStr = curVer.Build >= 0 ? curVer.ToString(3) : curVer.ToString();
-                UpdateStatusCard.Visibility = Visibility.Visible;
-                UpdateTitleText.Text = "You're up to date!";
-                UpdateDescText.Text = $"MorpheX Live v{verStr} is the latest available release.";
-                InstallUpdateBtn.Visibility = Visibility.Collapsed;
-                UpdateProgressPanel.Visibility = Visibility.Collapsed;
-                UpdateStatusCard.BringIntoView();
+                ShowUpdateStatus("MorpheX Live is up to date", $"Last checked today at {DateTime.Now:t}.");
             }
         }
         catch (Exception ex)
         {
-            UpdateStatusCard.Visibility = Visibility.Visible;
-            UpdateTitleText.Text = "Check Failed";
-            UpdateDescText.Text = "Unable to connect to GitHub. Please check your internet connection.";
-            InstallUpdateBtn.Visibility = Visibility.Collapsed;
-            UpdateProgressPanel.Visibility = Visibility.Collapsed;
-            UpdateStatusCard.BringIntoView();
+            ShowUpdateStatus("Couldn’t check for updates", "Check your connection or try again later.");
             Log.Warning(ex, "Update check failed from Settings page");
         }
         finally
@@ -416,17 +389,24 @@ public partial class SettingsPage : Page
         }
     }
 
-    private void ShowUpdateCard(UpdateInfo update)
+    private void ShowUpdateStatus(string title, string description, UpdateInfo? update = null)
     {
         _pendingUpdate = update;
         UpdateStatusCard.Visibility = Visibility.Visible;
-        UpdateTitleText.Text = $"🎉 {update.Title} Available!";
-        UpdateDescText.Text = $"Version {update.TagName} ({update.FormattedSize}) is ready to download and install.";
-        InstallUpdateBtn.Visibility = Visibility.Visible;
+        UpdateTitleText.Text = title;
+        UpdateDescText.Text = description;
+        InstallUpdateBtn.Visibility = update == null ? Visibility.Collapsed : Visibility.Visible;
         InstallUpdateBtn.IsEnabled = true;
-        InstallUpdateBtn.Content = "1-Click Update Now";
+        InstallUpdateBtn.Content = "Download and install";
         UpdateProgressPanel.Visibility = Visibility.Collapsed;
         UpdateStatusCard.BringIntoView();
+    }
+
+    internal void ShowUpdateCard(UpdateInfo update)
+    {
+        string size = update.FileSizeBytes > 0 ? $"  ·  {update.FormattedSize}" : "";
+        ShowUpdateStatus("Update available",
+            $"Version {update.Version}{size}\nMorpheX Live will close to install the update.", update);
     }
 
     private async void InstallUpdateBtn_Click(object sender, RoutedEventArgs e)
@@ -434,12 +414,13 @@ public partial class SettingsPage : Page
         if (_pendingUpdate == null) return;
 
         var app = (App)Application.Current;
+        CheckUpdatesBtn.IsEnabled = false;
         InstallUpdateBtn.IsEnabled = false;
-        InstallUpdateBtn.Content = "Updating...";
+        InstallUpdateBtn.Content = "Downloading…";
         UpdateProgressPanel.Visibility = Visibility.Visible;
         UpdateProgressBar.Value = 0;
         UpdateProgressPercent.Text = "0%";
-        UpdateProgressText.Text = "Downloading update from GitHub...";
+        UpdateProgressText.Text = "Downloading update";
 
         var progress = new Progress<double>(pct =>
         {
@@ -450,17 +431,20 @@ public partial class SettingsPage : Page
         try
         {
             string installerPath = await app.UpdateService.DownloadInstallerAsync(_pendingUpdate, progress);
-            UpdateProgressText.Text = "Launching installer...";
-            await Task.Delay(500);
+            UpdateProgressText.Text = "Starting installation…";
+            InstallUpdateBtn.Content = "Installing…";
 
             app.UpdateService.LaunchInstaller(installerPath, silent: true);
         }
         catch (Exception ex)
         {
             Log.Error(ex, "Failed to download and execute update installer");
-            UpdateProgressText.Text = "Download failed. Please check internet connection.";
+            UpdateProgressPanel.Visibility = Visibility.Collapsed;
+            UpdateTitleText.Text = "Couldn’t install the update";
+            UpdateDescText.Text = "Try again later. Your current version is still installed.";
+            CheckUpdatesBtn.IsEnabled = true;
             InstallUpdateBtn.IsEnabled = true;
-            InstallUpdateBtn.Content = "Retry Update";
+            InstallUpdateBtn.Content = "Try again";
         }
     }
     #endregion

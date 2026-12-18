@@ -45,7 +45,7 @@ Choose a placement in [Displays](docs/images/displays.png). Library and Favorite
 | Mirror | Show the same wallpaper on all connected displays. Clear all removes it from all screens. |
 | Span | Use one continuous canvas with shared audio and effects. Different screen heights can leave parts of the canvas outside your visible desktop. |
 
-**Crop to fill** preserves proportions and trims edges. **Fit** keeps the whole image and may leave bars. **Stretch** fills the screen and can distort the image. Set the default first, then adjust scaling under each display. Changing the global setting replaces individual scaling choices.
+Choose scaling in **Displays**. **Crop to fill** preserves proportions and trims edges. **Fit** keeps the whole image and may leave bars. **Stretch** fills the screen and can distort the image. With multiple playback targets, adjust individual screens below. **Mixed** means their settings differ. Choosing a mode at the top replaces individual choices.
 
 ## Set up your widgets
 
@@ -58,7 +58,7 @@ Open **Widgets**, select a preview and choose **Add to desktop**. Use **Duplicat
 | Desktop | Weather, daily quote, slideshow, media player with audio visualizer |
 | System | Battery, network speed, system monitor |
 
-**Move one widget.** Drag the widget by its background or header. Right-click and choose **Move and resize** for handles on that widget alone. Choose **Lock position** when you finish. **Unlock position** frees only that widget, even after **Lock all widgets**. **Customize** opens the editor for that exact copy. See the right-click menu in [light mode](docs/images/menu-light.png) and [dark mode](docs/images/menu-dark.png).
+**Move one widget.** Drag the widget by its background or header. Right-click and choose **Move and resize** for handles. If locked, choose **Unlock to move and resize** to edit just that widget, even after **Lock all widgets**. Choose **Lock position** when you finish. **Customize** opens the editor for that exact copy. See the right-click menu in [light mode](docs/images/menu-light.png) and [dark mode](docs/images/menu-dark.png).
 
 **Arrange the desktop.** Select **Size and position** for a single size percentage. Notes and the media player have separate width and height controls. Notes can also change text size independently. In **Edit desktop**, drag the center to move or an edge or corner to resize. Hold Alt to bypass snapping or Shift to preserve proportions. Double-click a resize handle to reset size. Give widgets the same group name to move them together. Finish from the tray or choose **Done**.
 
@@ -72,7 +72,7 @@ Each profile remembers its widgets and copies, positions, sizes, fonts, shapes, 
 
 ## Screenshots
 
-These 1920 × 1080 captures show the current source tree. The latest downloadable release may have fewer features. Open the [library](docs/images/library.png) or select an image below for the full resolution.
+These 1920 × 1080 captures show the main features of MorpheX Live. Some details may vary by version. Open the [library](docs/images/library.png) or select an image below for the full resolution.
 
 | Widget gallery | Stacked clock |
 | --- | --- |
@@ -98,11 +98,13 @@ These 1920 × 1080 captures show the current source tree. The latest downloadabl
 
 For the Microsoft Store, use the gallery files and the library image above. The two widget menu captures are separate interaction examples. Exclude the older font specimen. Display examples use sample monitor details.
 
-Every visible change includes fresh captures of the affected areas and a README update. See the [screenshot workflow](CONTRIBUTING.md#screenshots-and-readme).
+The gallery is refreshed for major redesigns. See the [screenshot workflow](CONTRIBUTING.md#screenshots-and-readme).
 
 ## Everyday controls
 
 - **Settings** controls startup, light and dark themes, hardware decoding, battery and fullscreen pause rules, and playlist rotation.
+- Turn on **Auto-rotation** to choose the interval, source and order. Turning it off hides the controls and keeps your choices. **Start in the tray** appears when **Start with Windows** is on.
+- **Settings → About → Reset app** restores first-run defaults after a three-second hold with the mouse or Space. Release early or press Escape to cancel. This permanently removes profiles, notes, settings, backups, library entries, imported copies, custom font copies, caches and logs. It disables Windows startup and restarts with the bundled wallpapers. Keep original files outside MorpheX data folders.
 - **Effects** adjusts color, playback speed, sound and idle dimming. A display can override the global picture settings.
 - **Keybinds** assigns shortcuts that work while the app is in the tray.
 

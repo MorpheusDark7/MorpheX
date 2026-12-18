@@ -13,7 +13,7 @@ Start with the [build instructions](README.md#build-from-source). For a bug repo
 
 ## Screenshots and README
 
-Every visible UI change includes updated screenshots of the affected parts of the app in [docs/images](docs/images) and matching README text and links. Capture from the repository root on a Windows desktop.
+Refresh [docs/images](docs/images) and the README gallery only for a major redesign that prospective users should see before installing, or when explicitly requested. Routine fixes and wording changes do not require new captures. When a refresh is needed, run the following command from the repository root on a Windows desktop.
 
 ```powershell
 dotnet run --project tests/MorpheX.Smoke -c Release -- --screenshots
@@ -32,9 +32,18 @@ Run `dotnet run --project tests/MorpheX.Smoke -c Release` from the repository ro
 5. Check that Weather waits for a location, handles denied permission, and clears saved coordinates. Check the media visualizer through sound, silence and resumed playback.
 6. Run `dotnet list src/MorpheX/MorpheX.csproj package --vulnerable --include-transitive` and `git diff --check`.
 
-Use `dotnet run --project tests/MorpheX.Smoke -c Release -- --widget-check` on a Windows desktop to check both themes, the right-click menus and individual locks. Inspect the generated review sheets in `dist/widget-review/`. These use test data and local system readings. Keep them separate from the Store images. For menu changes, copy only the two reviewed menu PNGs to `docs/images/` and update the README.
+Use `dotnet run --project tests/MorpheX.Smoke -c Release -- --widget-check` on a Windows desktop to check both themes, the right-click menus and individual locks. Inspect the generated review sheets in `dist/widget-review/`. These use test data and local system readings. Keep them separate from the Store images.
 
 ## Package for Windows
+
+For a tray memory comparison, publish the smoke project as a self-contained single file. Run from the repository root. Use the same build flags and displays before and after a change.
+
+```powershell
+dotnet publish tests/MorpheX.Smoke -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:PublishReadyToRun=false -o dist/memory
+./dist/memory/MorpheX.Smoke.exe --memory-check --video
+```
+
+Omit `--video` for stills only or use `--one-video` on a memory-constrained machine. The harness uses two offscreen 1080p hosts and an isolated shell. Compare private resident memory and private commit separately. The installed tray process also runs background services.
 
 Before packaging playback changes, run `dotnet run --project tests/MorpheX.Smoke -c Release -- --playback-check`. This plays both bundled videos in isolated offscreen hosts with hardware decoding enabled and disabled. It checks looping, separate unload delays, resume and teardown. Compare private and resident memory within the same run. Absolute values depend on the driver and machine.
 

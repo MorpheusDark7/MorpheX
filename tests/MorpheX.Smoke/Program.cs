@@ -20,6 +20,16 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        if (args is ["--memory-check"] or ["--memory-check", "--video" or "--one-video"])
+        {
+            MemoryChecks.Run(args.Length == 1 ? 0 : args[1] == "--video" ? 2 : 1);
+            return;
+        }
+        if (args is ["--startup-check"])
+        {
+            StoreScreenshots.CheckStartup();
+            return;
+        }
         if (args is ["--playback-check"])
         {
             PlaybackChecks.Run();
@@ -35,6 +45,7 @@ internal static class Program
             StoreScreenshots.Capture();
             return;
         }
+        ResetChecks.RunAsync().GetAwaiter().GetResult();
         CheckLibraryAsync().GetAwaiter().GetResult();
         CheckProfilesAsync().GetAwaiter().GetResult();
         CheckDisplayLayouts();

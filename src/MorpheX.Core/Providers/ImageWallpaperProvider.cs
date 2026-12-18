@@ -104,6 +104,7 @@ public sealed class ImageWallpaperProvider : IWallpaperProvider
     /// <summary>Apply a post-processing color matrix (brightness/contrast/saturation). Pass null to clear.</summary>
     public void SetColorMatrix(ColorMatrix? matrix)
     {
+        if (matrix == null && _colorMatrix == null) return;
         _colorMatrix = matrix;
         if (_hostHandle != IntPtr.Zero)
         {
@@ -217,7 +218,8 @@ public sealed class ImageWallpaperProvider : IWallpaperProvider
 
     internal static Bitmap ScaleImage(Image source, int targetWidth, int targetHeight, ScalingMode mode)
     {
-        var target = new Bitmap(targetWidth, targetHeight, PixelFormat.Format32bppArgb);
+        // The scaled frame is composited on opaque black, including transparent sources.
+        var target = new Bitmap(targetWidth, targetHeight, PixelFormat.Format24bppRgb);
 
         using var g = Graphics.FromImage(target);
         g.Clear(Color.Black);

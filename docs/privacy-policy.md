@@ -28,6 +28,7 @@ An online service receives your public IP address, request details and standard 
 
 Local diagnostic logs rotate with a limit of seven files. They may contain file paths, wallpaper and profile names, hardware details and errors. Copy diagnostics puts a summary on the Windows clipboard. Review any material you choose to share. MorpheX does not automatically submit reports.
 
+Before uninstalling, you can use Settings → About → Reset app. Hold the confirmation button for three seconds to erase profiles, notes, settings, backups, library entries, cached data, logs and imported copies. MorpheX disables startup with Windows and restarts with the bundled library. Original files outside the app’s data folders stay on your device.
 Settings and library data can survive uninstall. To erase all local profiles, notes, previews and imported copies, quit MorpheX from the tray and remove %APPDATA%\MorpheX. Back up any files you need first. Font imports are copied to %LOCALAPPDATA%\MorpheX\Typefaces. Remove that folder to erase imported fonts. Earlier builds may have stored fonts under %LOCALAPPDATA%\MorpheX\Fonts.
 
 ## Contact

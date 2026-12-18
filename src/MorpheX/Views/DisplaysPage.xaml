@@ -132,7 +132,7 @@
                     </StackPanel>
                 </ui:Card>
 
-                <!-- Video Scaling Modes Card -->
+                <!-- Wallpaper scaling -->
                 <ui:Card Margin="0,0,0,20" Padding="18,16">
                     <StackPanel>
                         <Grid Margin="0,0,0,14">
@@ -143,8 +143,8 @@
                             <StackPanel Grid.Column="0">
                                 <TextBlock Text="Wallpaper scaling" FontSize="18" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                                <TextBlock Text="Apply to all displays, or adjust each one below."
-                                           FontSize="13" Margin="0,2,0,0" TextWrapping="Wrap"
+                                <TextBlock x:Name="ScalingHint" Margin="0,2,12,0"
+                                           FontSize="13" TextWrapping="Wrap"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                             </StackPanel>
                             <Border Grid.Column="1" VerticalAlignment="Center" Padding="10,4" CornerRadius="6"
@@ -322,7 +322,7 @@
                                     </StackPanel>
                                 </Grid>
 
-                                <DockPanel Margin="16,6,16,14">
+                                <DockPanel Margin="16,6,16,14" Visibility="{Binding ShowScaling, Converter={StaticResource BoolToVis}}">
                                     <ComboBox DockPanel.Dock="Right" Width="160" Tag="{Binding DeviceId}"
                                               AutomationProperties.Name="Wallpaper scaling for this display"
                                               SelectedIndex="{Binding ScalingIndex, Mode=OneWay}" SelectionChanged="DisplayScaling_Changed">
@@ -330,7 +330,7 @@
                                         <ComboBoxItem Content="Fit"/>
                                         <ComboBoxItem Content="Stretch"/>
                                     </ComboBox>
-                                    <TextBlock Text="Scaling" Style="{StaticResource SettingLabelStyle}" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Scaling for this display" Style="{StaticResource SettingLabelStyle}" VerticalAlignment="Center"/>
                                 </DockPanel>
                                 <!-- Per-monitor effects section -->
                                 <Border

@@ -232,7 +232,7 @@ public sealed class WallpaperService : IWallpaperService
         }
 
         // Apply effects and playback rate after successful load
-        ApplyEffectsToAll();
+        ApplyEffectsToMonitor(monitorDeviceId);
         if (provider is VideoWallpaperProvider loaded_vwp)
             loaded_vwp.SetPlaybackRate(_settingsService.Settings.Playback.PlaybackRate);
 
@@ -476,7 +476,7 @@ public sealed class WallpaperService : IWallpaperService
             await _settingsService.SaveAsync(ct);
         }
 
-        ApplyEffectsToAll();
+        ApplyEffectsToMonitor(SpanDeviceId);
         if (provider is VideoWallpaperProvider loadedVwp)
             loadedVwp.SetPlaybackRate(_settingsService.Settings.Playback.PlaybackRate);
 

@@ -121,31 +121,7 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
 
             Log.Information("VideoProvider loaded: {Path}", wallpaper.EffectivePath);
 
-            // Fade-in: ramp VLC brightness from 0 → 1 over 500 ms
-            if (FadeInOnLoad)
-            {
-                _ = Task.Run(async () =>
-                {
-                    try
-                    {
-                        const int steps = 10;
-                        for (int i = 0; i <= steps; i++)
-                        {
-                            if (State != WallpaperState.Playing) break;
-                            float b = i / (float)steps;
-                            _mediaPlayer?.SetAdjustFloat(VideoAdjustOption.Brightness, b);
-                            _mediaPlayer?.SetAdjustInt(VideoAdjustOption.Enable, 1);
-                            await Task.Delay(50);
-                        }
-                        // After fade-in, disable adjust unless effects are active
-                        if (!_adjustActive)
-                            _mediaPlayer?.SetAdjustInt(VideoAdjustOption.Enable, 0);
-                    }
-                    catch { }
-                });
-            }
-
-
+            if (FadeInOnLoad) _ = FadeInAsync(_mediaPlayer);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -233,6 +209,37 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
     public bool FadeInOnLoad { get; set; } = true;
 
     private bool _adjustActive;
+    private bool _adjustEnabled;
+    private float _brightness = 1;
+    private float _fade = 1;
+
+    private void EnableAdjust(bool enabled)
+    {
+        if (_mediaPlayer == null || enabled == _adjustEnabled) return;
+        _mediaPlayer.SetAdjustInt(VideoAdjustOption.Enable, enabled ? 1 : 0);
+        _adjustEnabled = enabled;
+    }
+
+    private async Task FadeInAsync(MediaPlayer player)
+    {
+        // Enable the filter once per transition. Preserve any display-specific
+        // brightness chosen during the fade, and never touch a replacement player.
+        try
+        {
+            EnableAdjust(true);
+            for (int step = 0; step < 10 && State == WallpaperState.Playing; step++)
+            {
+                _fade = step / 10f;
+                player.SetAdjustFloat(VideoAdjustOption.Brightness, _brightness * _fade);
+                await Task.Delay(50);
+                if (player != _mediaPlayer) return;
+            }
+            _fade = 1;
+            player.SetAdjustFloat(VideoAdjustOption.Brightness, _brightness);
+            EnableAdjust(_adjustActive);
+        }
+        catch (Exception ex) { Log.Debug(ex, "Video fade interrupted"); }
+    }
 
     /// <summary>
     /// Apply VLC Adjust filter for brightness / contrast / saturation / hue.
@@ -247,19 +254,14 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
                          Math.Abs(saturation - 1f) < 0.01f &&
                          Math.Abs(hue) < 0.5f;
 
-        if (isDefault)
-        {
-            _mediaPlayer.SetAdjustInt(VideoAdjustOption.Enable, 0);
-            _adjustActive = false;
-            return;
-        }
-
-        _mediaPlayer.SetAdjustFloat(VideoAdjustOption.Brightness, Math.Clamp(brightness, 0f, 2f));
-        _mediaPlayer.SetAdjustFloat(VideoAdjustOption.Contrast,   Math.Clamp(contrast,   0f, 2f));
+        _adjustActive = !isDefault;
+        _brightness = Math.Clamp(brightness, 0f, 2f);
+        EnableAdjust(_adjustActive || _fade < 1);
+        if (!_adjustEnabled) return;
+        _mediaPlayer.SetAdjustFloat(VideoAdjustOption.Brightness, _brightness * _fade);
+        _mediaPlayer.SetAdjustFloat(VideoAdjustOption.Contrast, Math.Clamp(contrast, 0f, 2f));
         _mediaPlayer.SetAdjustFloat(VideoAdjustOption.Saturation, Math.Clamp(saturation, 0f, 3f));
-        _mediaPlayer.SetAdjustFloat(VideoAdjustOption.Hue,        Math.Clamp(hue, -180f, 180f));
-        _mediaPlayer.SetAdjustInt(VideoAdjustOption.Enable, 1);
-        _adjustActive = true;
+        _mediaPlayer.SetAdjustFloat(VideoAdjustOption.Hue, Math.Clamp(hue, -180f, 180f));
     }
 
     /// <summary>Set playback speed (0.25 – 2.0). 1.0 = normal.</summary>
@@ -313,6 +315,8 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
     public Task UnloadAsync()
     {
         State = WallpaperState.Stopping;
+        _adjustActive = _adjustEnabled = false;
+        _fade = _brightness = 1;
 
         try
         {
@@ -366,12 +370,13 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
                 "--network-caching=0",
                 "--clock-jitter=0",
                 "--clock-synchro=0",
-                "--no-spu"
+                "--no-spu",
+                "--avcodec-threads=2"
         ];
         if (hardware)
             options.AddRange(["--avcodec-hw=any", "--vout=direct3d11", "--directx-hw-yuv", "--direct3d11-hw-blending"]);
         else
-            options.AddRange(["--avcodec-hw=none", "--avcodec-threads=2"]);
+            options.Add("--avcodec-hw=none");
         return new LibVLC(options.ToArray());
     }
 

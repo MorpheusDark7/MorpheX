@@ -85,7 +85,7 @@ public sealed class UpdateService : IUpdateService
 
             if (!root.TryGetProperty("tag_name", out var tagProp))
             {
-                return null;
+                throw new InvalidDataException("The release has no version tag.");
             }
 
             string rawTag = tagProp.GetString() ?? "";
@@ -104,10 +104,11 @@ public sealed class UpdateService : IUpdateService
                 }
             }
 
-            if (releaseVersion == null || releaseVersion <= CurrentVersion)
+            if (releaseVersion == null) throw new InvalidDataException("Invalid release version.");
+            if (releaseVersion <= CurrentVersion)
             {
                 Log.Information("Current version {Current} is up to date (Latest: {Latest})",
-                    CurrentVersion, releaseVersion ?? (object)"None");
+                    CurrentVersion, releaseVersion);
                 return null;
             }
 
@@ -165,8 +166,7 @@ public sealed class UpdateService : IUpdateService
 
             if (string.IsNullOrEmpty(downloadUrl) || string.IsNullOrEmpty(fileName))
             {
-                Log.Warning("New release {Tag} found, but no verified setup .exe asset found", rawTag);
-                return null;
+                throw new InvalidDataException($"No verified installer for {rawTag}.");
             }
 
             string title = root.TryGetProperty("name", out var titleProp) && !string.IsNullOrEmpty(titleProp.GetString())
@@ -193,8 +193,7 @@ public sealed class UpdateService : IUpdateService
 
             if (sha256SidecarUrl == null && expectedSha256 == null)
             {
-                Log.Warning("New release {Tag}: installer found but no .sha256 sidecar asset or release hash. Update blocked for security.", rawTag);
-                return null;
+                throw new InvalidDataException($"No checksum for {rawTag}.");
             }
 
             DateTimeOffset publishedAt = root.TryGetProperty("published_at", out var pubProp) && pubProp.TryGetDateTimeOffset(out var dto)
@@ -221,7 +220,7 @@ public sealed class UpdateService : IUpdateService
         catch (Exception ex)
         {
             Log.Warning(ex, "Failed to check for updates from GitHub");
-            return null;
+            throw;
         }
     }
 

@@ -134,9 +134,22 @@ public sealed class PlaybackService : IPlaybackService
                 _pausedSince.Remove(id);
             }
             bool pauseSpan = pauseAll;
+            var playlist = _settingsService.Settings.Playlist;
             for (int i = 0; i < monitors.Count; i++)
             {
                 var monitor = monitors[i];
+                string target = spanned ? IWallpaperService.SpanDeviceId : monitor.DeviceId;
+                var active = _wallpaperService.GetActiveWallpaper(target);
+                // A still image has no playback to suspend. Only check covering
+                // windows when the result can affect playback or playlist timing.
+                if (active == null || (active.Type == WallpaperType.Image && !pauseAll &&
+                    !(playlist.Enabled && playlist.SkipWhenPaused)))
+                {
+                    if (_monitorPaused.Remove(target, out bool paused) && paused && active != null)
+                        _wallpaperService.ResumeMonitor(target);
+                    _pausedSince.Remove(target);
+                    continue;
+                }
                 bool shouldPause = false;
 
                 if (pauseAll)
@@ -167,19 +180,11 @@ public sealed class PlaybackService : IPlaybackService
                 }
 
                 // One shared video can only pause or resume as a whole.
-                string target = monitor.DeviceId;
                 if (spanned)
                 {
                     pauseSpan |= shouldPause;
                     if (i < monitors.Count - 1) continue;
                     shouldPause = pauseSpan;
-                    target = IWallpaperService.SpanDeviceId;
-                }
-                if (_wallpaperService.GetActiveWallpaper(target) == null)
-                {
-                    _monitorPaused.Remove(target);
-                    _pausedSince.Remove(target);
-                    continue;
                 }
                 // Replacing a player while covered must pause the new player too.
                 bool wasPaused = _monitorPaused.GetValueOrDefault(target) && !_wallpaperService.IsPlaying(target);

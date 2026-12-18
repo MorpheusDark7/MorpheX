@@ -70,7 +70,16 @@ internal sealed class WidgetFrame
         menu.Items.Insert(0, customize);
         menu.Items.Insert(1, _edit);
         menu.Items.Insert(2, _lock);
-        _edit.Click += (_, _) => _service.SetEditing(!_service.IsEditing(this), this);
+        _edit.Click += (_, _) =>
+        {
+            if (Locked)
+            {
+                _service.SetLocked(Kind, Options, false);
+                _service.SetEditing(true, this);
+                Save();
+            }
+            else _service.SetEditing(!_service.IsEditing(this), this);
+        };
         _lock.Click += (_, _) =>
         {
             _service.SetLocked(Kind, Options, !Locked);
@@ -243,8 +252,8 @@ internal sealed class WidgetFrame
         RefreshMenuColors();
         _lock.Header = Locked ? "Unlock position" : "Lock position";
         var editing = _service.IsEditing(this);
-        _edit.Header = editing ? "Finish editing" : "Move and resize";
-        _edit.IsEnabled = !Locked || editing;
+        _edit.Header = Locked ? "Unlock to move and resize" : editing ? "Finish editing" : "Move and resize";
+        _edit.ToolTip = Locked ? "Unlock only this widget and show its resize handles." : null;
         _root.Cursor = Locked ? Cursors.Arrow : Cursors.SizeAll;
         _scale.ScaleX = _scale.ScaleY = Resizable ? 1 : Math.Clamp(Design.Scale, .35, 3);
         if (Resizable) Window.ResizeMode = Locked || editing ? ResizeMode.NoResize : ResizeMode.CanResizeWithGrip;

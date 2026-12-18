@@ -15,6 +15,7 @@ public sealed class DisplayViewModel
     public string DeviceId { get; set; } = string.Empty;
     public string ClearLabel { get; set; } = "Clear";
     public int ScalingIndex { get; set; }
+    public bool ShowScaling { get; set; }
     public string DisplayName { get; set; } = string.Empty;
     public Visibility PrimaryVisibility { get; set; } = Visibility.Collapsed;
     public string SpecsString { get; set; } = string.Empty;
@@ -57,14 +58,20 @@ public partial class DisplaysPage : Page
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
-        var app = (App)Application.Current;
-        UpdatePlacementModeUI(app.SettingsService.Settings.Display.PlacementMode);
-        UpdateScalingModeUI(app.SettingsService.Settings.Display.DefaultScalingMode);
         RefreshDisplays();
     }
 
-    private void UpdateScalingModeUI(ScalingMode mode)
+    private void UpdateScalingModeUI()
     {
+        var app = (App)Application.Current;
+        var settings = app.SettingsService.Settings;
+        var targets = DisplaysList.ItemsSource.Cast<DisplayViewModel>().ToArray();
+        var modes = targets.Select(t => settings.MonitorAssignments.GetValueOrDefault(t.DeviceId)?.ScalingMode
+            ?? settings.Display.DefaultScalingMode).Distinct().ToArray();
+        var mode = modes.FirstOrDefault(settings.Display.DefaultScalingMode);
+        ScalingHint.Text = targets.Length > 1
+            ? "Choose here to replace scaling on all displays. Adjust individual screens below."
+            : "Choose how the wallpaper fits your desktop.";
         var accentBrush = (System.Windows.Media.Brush)FindResource("MxAccentBrush");
         var subtleAccentBrush = (System.Windows.Media.Brush)FindResource("MxAccentSubtleBrush");
         var defaultBorderBrush = (System.Windows.Media.Brush)FindResource("CardStrokeColorDefaultBrush");
@@ -77,6 +84,11 @@ public partial class DisplaysPage : Page
         ScalingStretchCard.BorderBrush = defaultBorderBrush;
         ScalingStretchCard.Background = defaultBgBrush;
 
+        if (modes.Length > 1)
+        {
+            ActiveScalingBadgeText.Text = "Mixed";
+            return;
+        }
         switch (mode)
         {
             case ScalingMode.Fit:
@@ -119,7 +131,6 @@ public partial class DisplaysPage : Page
                 _ => ScalingMode.Fill
             };
 
-            UpdateScalingModeUI(mode);
             Log.Information("User switched default video scaling mode to: {Mode}", mode);
 
             // Re-apply scaling to all active wallpapers live without reload
@@ -229,7 +240,6 @@ public partial class DisplaysPage : Page
         _loadingEffects = true;
         var app = (App)Application.Current;
         UpdatePlacementModeUI(app.SettingsService.Settings.Display.PlacementMode);
-        UpdateScalingModeUI(app.SettingsService.Settings.Display.DefaultScalingMode);
         var monitors = app.MonitorService.Monitors;
 
         DisplaysCountText.Text = $"{monitors.Count} display{(monitors.Count != 1 ? "s" : "")} detected";
@@ -263,6 +273,7 @@ public partial class DisplaysPage : Page
                 DeviceId = m.DeviceId,
                 ClearLabel = app.SettingsService.Settings.Display.PlacementMode == "Duplicate" ? "Clear all" : "Clear",
                 ScalingIndex = (int)(assignment?.ScalingMode ?? app.SettingsService.Settings.Display.DefaultScalingMode),
+                ShowScaling = monitors.Count > 1,
                 DisplayName = m.DisplayName,
                 PrimaryVisibility = m.IsPrimary ? Visibility.Visible : Visibility.Collapsed,
                 SpecsString = m.DeviceId == WallpaperService.SpanDeviceId
@@ -281,6 +292,7 @@ public partial class DisplaysPage : Page
         }
 
         DisplaysList.ItemsSource = list;
+        UpdateScalingModeUI();
         _loadingEffects = false;
     }
 
@@ -290,6 +302,7 @@ public partial class DisplaysPage : Page
             box.SelectedIndex is < 0 or > 2) return;
         var app = (App)Application.Current;
         app.WallpaperService.ApplyScalingToMonitor(id, (ScalingMode)box.SelectedIndex);
+        UpdateScalingModeUI();
     }
 
     private void MuteToggle_Click(object sender, RoutedEventArgs e)

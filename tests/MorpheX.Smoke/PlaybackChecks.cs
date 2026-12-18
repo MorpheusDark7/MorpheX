@@ -25,7 +25,7 @@ internal static class PlaybackChecks
         public void Dispose() { }
     }
 
-    private static void Wait(int milliseconds)
+    internal static void Wait(int milliseconds)
     {
         var watch = Stopwatch.StartNew();
         do
@@ -39,6 +39,15 @@ internal static class PlaybackChecks
     {
         using var process = Process.GetCurrentProcess();
         Console.WriteLine($"{step}: {process.PrivateMemorySize64 / 1048576} MiB private, {process.WorkingSet64 / 1048576} MiB resident");
+    }
+
+    internal static void AttachTestParent(WallpaperService service, HwndSource parent)
+    {
+        // Bind to the offscreen parent before playback. Never initialize Explorer.
+        const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
+        var worker = (WorkerWInterop)typeof(WallpaperService).GetField("_workerW", flags)!.GetValue(service)!;
+        typeof(WorkerWInterop).GetField("_workerWHandle", flags)!.SetValue(worker, parent.Handle);
+        if (!worker.IsAttached) throw new InvalidOperationException("Missing isolated wallpaper parent.");
     }
 
     public static void Run()
@@ -71,11 +80,8 @@ internal static class PlaybackChecks
                 return player;
             }, [".mp4"]);
             using var service = new WallpaperService(monitors, settings, factory);
-            // Bind to the offscreen parent before playback. Never initialize Explorer.
+            AttachTestParent(service, parent);
             const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
-            var worker = (WorkerWInterop)typeof(WallpaperService).GetField("_workerW", flags)!.GetValue(service)!;
-            typeof(WorkerWInterop).GetField("_workerWHandle", flags)!.SetValue(worker, parent.Handle);
-            if (!worker.IsAttached) throw new InvalidOperationException("Missing isolated wallpaper parent.");
             using var playback = new PlaybackService(service, monitors, settings);
             var items = new[] { "golden-hour", "silk-current" }.Select(name => new WallpaperInfo
             {

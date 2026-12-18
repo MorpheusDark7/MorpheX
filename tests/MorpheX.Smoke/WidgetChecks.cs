@@ -104,6 +104,15 @@ internal static class WidgetChecks
                 throw new InvalidOperationException($"Position lock failed for {frame.Kind}");
         }
         service.SetEditing(false);
+        service.LockAll(true);
+        var unlock = frames[0].Window.ContextMenu!.Items.OfType<MenuItem>()
+            .Single(i => Equals(i.Header, "Unlock to move and resize"));
+        if (!unlock.IsEnabled) throw new InvalidOperationException("Locked widget cannot enter edit mode.");
+        unlock.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Pump();
+        if (!service.IsEditing(frames[0]) || frames[0].Locked || frames.Skip(1).Any(f => !f.Locked || service.IsEditing(f)))
+            throw new InvalidOperationException("Unlock and edit affected another widget.");
+        service.SetEditing(false);
         service.LockAll(false);
         var single = frames[0];
         var actions = single.Window.ContextMenu!.Items.OfType<MenuItem>().ToArray();

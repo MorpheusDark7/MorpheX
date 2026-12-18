@@ -35,7 +35,7 @@ public partial class App : Application
     public StartupService StartupService { get; } = new();
     public WallpaperService WallpaperService { get; internal set; } = null!;
     public PlaybackService PlaybackService { get; private set; } = null!;
-    public PlaylistService PlaylistService { get; private set; } = null!;
+    public PlaylistService PlaylistService { get; internal set; } = null!;
     public HotkeyService HotkeyService { get; private set; } = null!;
     public SystemMetricsService SystemMetricsService { get; } = new();
     public UpdateService UpdateService { get; } = new();
@@ -50,8 +50,6 @@ public partial class App : Application
     private ExplorerWatcher _explorerWatcher = null!;
     private System.Windows.Forms.NotifyIcon? _trayIcon;
     private MainWindow? _mainWindow;
-    private bool _startMinimized;
-    private SplashWindow? _splash;
     private CancellationTokenSource? _monitorChangeDebounceCts;
     private readonly SemaphoreSlim _monitorChangeLock = new(1, 1);
     private MorpheX.Core.Services.AmbientDimService? _ambientDimService;
@@ -71,6 +69,15 @@ public partial class App : Application
             Log.Error(args.Exception, "Unobserved background task exception intercepted");
             args.SetObserved();
         };
+
+        string? resetTicket;
+        try { resetTicket = FactoryReset.WaitForShutdown(); }
+        catch (Exception)
+        {
+            System.Windows.MessageBox.Show("Reset could not start. Close MorpheX and try again.", "MorpheX Live");
+            Shutdown();
+            return;
+        }
 
         bool createdNew;
         try
@@ -95,9 +102,26 @@ public partial class App : Application
             return;
         }
 
+        if (resetTicket != null)
+        {
+            try
+            {
+                if (_instanceMutex == null) throw new IOException("No exclusive app instance.");
+                await Task.Run(() => FactoryReset.Complete(resetTicket, StartupService));
+            }
+            catch (Exception)
+            {
+                System.Windows.MessageBox.Show(
+                    "Reset could not finish. Some data may already have been removed. Close any open MorpheX files, then reopen the app and try again.",
+                    "MorpheX Live", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Shutdown();
+                return;
+            }
+        }
+
         StartNamedPipeServer();
 
-        _startMinimized = e.Args.Contains("--minimized");
+        bool startMinimized = e.Args.Contains("--minimized");
 
         DisableProcessWindowsGhosting();
 
@@ -108,24 +132,21 @@ public partial class App : Application
 
         ThemeService.Initialize();
 
-        if (!_startMinimized)
-        {
-            _splash = new SplashWindow();
-            _splash.Show();
-        }
-
-        _splash?.SetStatus("Loading settings...");
-        _splash?.SetProgress(0.10);
         // Library thumbnails and metadata do not depend on profile settings.
         var libraryLoad = Task.Run(() => LibraryService.LoadAsync());
-        await SettingsService.LoadAsync();
+        var settingsLoad = SettingsService.LoadAsync();
+        SplashWindow? splash = null;
+        if (!startMinimized)
+        {
+            splash = new SplashWindow();
+            splash.Report("Loading preferences", 0.12);
+            splash.Show();
+        }
+
+        await settingsLoad;
         ProfileService = new ProfileService(SettingsService);
 
-        _splash?.SetStatus("Loading wallpaper library...");
-        _splash?.SetProgress(0.30);
-
-        _splash?.SetStatus("Initializing wallpaper engine...");
-        _splash?.SetProgress(0.50);
+        splash?.Report("Preparing your wallpaper library", 0.35);
         _providerFactory = new WallpaperProviderFactory();
         _providerFactory.Register(WallpaperType.Image,
             () => new ImageWallpaperProvider(),
@@ -236,12 +257,11 @@ public partial class App : Application
             }
         };
 
-        _splash?.SetStatus("Preparing desktop...");
-        _splash?.SetProgress(0.70);
+        splash?.Report("Restoring your desktop", 0.65);
+        if (splash != null) await Dispatcher.Yield(DispatcherPriority.Background);
         await RestoreWallpapersAsync();
 
-        _splash?.SetStatus("Starting services...");
-        _splash?.SetProgress(0.88);
+        splash?.Report("Restoring widgets and shortcuts", 0.85);
         PlaylistService = new PlaylistService(WallpaperService, LibraryService, MonitorService, SettingsService, PlaybackService);
         PlaylistService.Start();
 
@@ -252,9 +272,6 @@ public partial class App : Application
         _ambientDimService.Start();
 
         SetupTrayIcon();
-
-        _splash?.SetStatus("Ready");
-        _splash?.SetProgress(1.0);
 
         Log.Information("MorpheX startup complete. Monitors: {Count}, Wallpapers in library: {LibCount}",
             MonitorService.Monitors.Count, LibraryService.Wallpapers.Count);
@@ -270,14 +287,9 @@ public partial class App : Application
             Log.Error(ex, "Failed to initialize WidgetService");
         }
 
-        if (!_startMinimized)
+        if (splash != null)
         {
-            if (_splash != null)
-            {
-                await _splash.CloseWithFadeAsync();
-                _splash.Close();
-                _splash = null;
-            }
+            splash.Report("Opening MorpheX Live", 1);
             try
             {
                 ShowMainWindow();
@@ -285,6 +297,10 @@ public partial class App : Application
             catch (Exception ex)
             {
                 Log.Error(ex, "Failed to show main window on startup");
+            }
+            finally
+            {
+                splash.Close();
             }
         }
         else
@@ -315,8 +331,8 @@ public partial class App : Application
                         _trayIcon.BalloonTipClicked += OnUpdateBalloonClicked;
                         _trayIcon.ShowBalloonTip(
                             5000,
-                            "MorpheX Update Available",
-                            $"Version {update.TagName} is available. Click here to view and install.",
+                            "MorpheX Live update available",
+                            $"Version {update.Version} is available in Settings.",
                             System.Windows.Forms.ToolTipIcon.Info);
                     }
                 });
@@ -524,7 +540,7 @@ public partial class App : Application
         };
 
         var version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
-        string verStr = version != null ? $"v{version.Major}.{version.Minor}.{version.Build}" : "v1.1.0";
+        string verStr = version != null ? $"v{version.Major}.{version.Minor}.{version.Build}" : "v1.2.0";
         var header = new System.Windows.Forms.ToolStripMenuItem($"MorpheX Live  •  {verStr}")
         {
             Enabled = false,
@@ -728,7 +744,7 @@ public partial class App : Application
 
             if (_mainWindow.IsVisible && _mainWindow.WindowState != WindowState.Minimized && _mainWindow.IsActive)
             {
-                _mainWindow.Hide();
+                _mainWindow.HideToTray();
             }
             else
             {
@@ -747,7 +763,7 @@ public partial class App : Application
         {
             if (_mainWindow != null && _mainWindow.IsVisible)
             {
-                _mainWindow.Hide();
+                _mainWindow.HideToTray();
             }
         }
         catch (Exception ex)
@@ -827,6 +843,12 @@ public partial class App : Application
             Log.Error(ex, "Failed to open SettingsPage");
             _mainWindow = null;
         }
+    }
+
+    internal void ResetAndRestart()
+    {
+        FactoryReset.StartReplacement();
+        ExitApplication();
     }
 
     private void ExitApplication()
