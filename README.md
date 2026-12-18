@@ -94,7 +94,9 @@ These 1920 × 1080 captures show the main features of MorpheX Live. Some details
 | **Wallpaper details** | **Choose a display** |
 | [![Wallpaper details](docs/images/wallpaper-details.png)](docs/images/wallpaper-details.png) | [![Choose a display](docs/images/choose-display.png)](docs/images/choose-display.png) |
 | **Favorites** | **Performance** |
-| [![Favorite wallpapers](docs/images/favorites.png)](docs/images/favorites.png) | [![Video and memory controls](docs/images/performance.png)](docs/images/performance.png) |
+| [![Favorite wallpapers](docs/images/favorites.png)](docs/images/favorites.png) | [![Playback modes and pause rules](docs/images/performance.png)](docs/images/performance.png) |
+| **Optimize video** | **About and updates** |
+| [![Create a smaller video copy](docs/images/optimize-video.png)](docs/images/optimize-video.png) | [![Diagnostics, reset and updates](docs/images/about.png)](docs/images/about.png) |
 
 For the Microsoft Store, use the gallery files and the library image above. The two widget menu captures are separate interaction examples. Exclude the older font specimen. Display examples use sample monitor details.
 

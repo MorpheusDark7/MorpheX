@@ -176,6 +176,7 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
                 SourcePath = Path.GetFileName(sample.SourcePath), Id = "Sample video", Tags = ["Motion", "Abstract"]
             };
             Save(window, "wallpaper-details", new WallpaperInfoDialog(details));
+            Save(window, "optimize-video", new OptimizeDialog(details, new VideoSize(1920, 1080, 24, 1), false));
             Save(window, "choose-display", MonitorPickerHelper.BuildMonitorPicker(
             [
                 new MonitorInfo { DisplayName = "Display 1", Bounds = new(0, 0, 2560, 1440), RefreshRate = 144, IsPrimary = true },
@@ -197,11 +198,16 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
                 new DisplayViewModel { DisplayName = "Display 2", SpecsString = "1920 × 1080  ·  60 Hz  ·  100%",
                     ActiveWallpaperString = "Violet Hour" }
             };
+            // Fit complete control groups into each 16:9 capture without altering the live layout.
+            window.Width = 1200;
+            window.Height = 675;
             Save(window, "displays");
             var widgets = app.SettingsService.Settings.Widgets;
             widgets.ClockEnabled = widgets.DayEnabled = widgets.CalendarEnabled = true;
             widgets.Enable(WidgetKind.Focus, true);
             window.NavigateTo(typeof(WidgetsPage));
+            window.Width = 1168;
+            window.Height = 657;
             Save(window, "widgets");
             var page = (WidgetsPage)window.CurrentPage!;
             widgets.Copies.Add(new WidgetCopy(WidgetKind.Clock, widgets.Snapshot(false)));
@@ -210,6 +216,8 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
             window.NavigateTo(typeof(WidgetsPage));
             Pump();
             page.FilterOn.IsChecked = true;
+            window.Width = 1200;
+            window.Height = 675;
             Save(window, "widgets-on");
             if (page.DesktopGallery.IsVisible || !page.CopiesPanel.IsVisible ||
                 page.ToolsGallery.Children.Cast<UIElement>().Count(c => c.IsVisible) != 1)
@@ -227,6 +235,8 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
             page.OpenEditor(WidgetKind.Clock);
             var choices = (UniformGrid)page.FindName("StyleChoices");
             ((Button)choices.Children[(int)ClockLayout.Stacked]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.Width = 1280;
+            window.Height = 720;
             Save(window, "clock");
             app.SettingsService.Settings.Widgets.DayFontMode = 18;
             app.SettingsService.Settings.Widgets.Design(WidgetKind.Day).Font = "system:Segoe Fluent Icons";
@@ -237,11 +247,15 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
             app.SettingsService.Settings.Widgets.Design(WidgetKind.Day).Font = "";
             page.OpenEditor(WidgetKind.Day);
             ((ComboBox)page.FindName("FontCategory")).SelectedItem = "Futuristic";
+            window.Width = 1152;
+            window.Height = 648;
             Save(window, "typefaces");
             var editorScroll = (ScrollViewer)page.FindName("Scroll");
             var typography = (FrameworkElement)page.FindName("Typography");
             editorScroll.ScrollToVerticalOffset(typography.TranslatePoint(new Point(), editorScroll).Y);
             Save(window, "lettering");
+            window.Width = 1280;
+            window.Height = 720;
             page.OpenEditor(WidgetKind.Focus);
             window.UpdateLayout();
             editorScroll.ScrollToEnd();
@@ -311,6 +325,11 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
             ThemeService.ApplyTheme("Light");
             window.NavigateTo(typeof(SettingsPage));
             Save(window, "settings");
+            var general = (SettingsPage)window.CurrentPage!;
+            ((ScrollViewer)general.Content).ScrollToEnd();
+            Save(window, "about");
+            window.Width = 1328;
+            window.Height = 747;
             window.NavigateTo(typeof(PerformancePage));
             Save(window, "performance");
             window.Width = 720;
