@@ -17,18 +17,15 @@ public partial class ClockWidget : Window
     private ClockFace? _face;
     private readonly WidgetSettings _settings;
 
-
     public ClockWidget(WidgetSettings settings)
     {
         InitializeComponent();
         _settings = settings;
-        WidgetFonts.PopulateMenu(FontMenu, WidgetFonts.Clock, FontPreset_Click);
 
         Left = settings.ClockX;
         Top  = settings.ClockY;
 
         ApplyAppearance();
-        UpdateLockState();
 
         _timer = new DispatcherTimer();
         _timer.Tick += (_, _) => Tick();
@@ -151,11 +148,8 @@ public partial class ClockWidget : Window
         Opacity = Math.Clamp(_settings.ClockOpacity > 0 ? _settings.ClockOpacity : 1.0, 0.2, 1.0);
 
         // Context menu headers
-        ToggleFormatMenu.Header  = _settings.ClockIs24Hour ? "Format: 24-Hour (click for 12h)" : "Format: 12-Hour (click for 24h)";
-        ToggleSecondsMenu.Header = _settings.ClockShowSeconds ? "Hide Seconds" : "Show Seconds";
-        ToggleDateMenu.Header    = _settings.ClockShowDate ? "Hide Date Line" : "Show Date Line";
-        ToggleCardMenu.Header    = _settings.ClockShowBackground ? "Hide Background Card" : "Show Background Card";
-        ToggleGlowMenu.Header    = _settings.ClockGlow ? "Hide Neon Glow" : "Show Neon Glow";
+        ToggleSecondsMenu.Header = _settings.ClockShowSeconds ? "Hide seconds" : "Show seconds";
+        ToggleCardMenu.Header    = _settings.ClockShowBackground ? "Hide background" : "Show background";
     }
 
     public void ApplyTheme()
@@ -166,7 +160,7 @@ public partial class ClockWidget : Window
 
     internal static (System.Windows.Media.Brush time, System.Windows.Media.Brush date) GetColorBrushes(WidgetSettings _settings)
     {
-        return _settings.ClockColorMode switch
+        var palette = _settings.ClockColorMode switch
         {
             1 => (
                 new SolidColorBrush(System.Windows.Media.Color.FromArgb(200, 203, 213, 225)), // Dim Slate
@@ -218,38 +212,10 @@ public partial class ClockWidget : Window
                     new SolidColorBrush(System.Windows.Media.Color.FromArgb(140, 255, 255, 255))
                 )
         };
-    }
-
-    private void Widget_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        if (_settings.WidgetsLocked || _settings.Design(WidgetKind.Clock).Locked) return;
-
-        if (e.ClickCount == 2)
-        {
-            _settings.ClockIs24Hour = !_settings.ClockIs24Hour;
-            ApplyAppearance();
-            Tick();
-            Save();
-            return;
-        }
-
-        DragMove();
-        Save();
-    }
-
-    private void ToggleFormat_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.ClockIs24Hour = !_settings.ClockIs24Hour;
-        ApplyAppearance();
-        Tick();
-        Save();
-    }
-
-    private void ToggleDate_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.ClockShowDate = !_settings.ClockShowDate;
-        ApplyAppearance();
-        Save();
+        if (_settings.WidgetTheme == 1 && _settings.ClockShowBackground)
+            return (_settings.ClockColorMode == 0 ? WidgetStyles.GetWidgetForeground(true)
+                : WidgetStyles.OnLightCard(palette.Item1), WidgetStyles.GetWidgetSubtleForeground(true));
+        return _settings.ClockShowBackground ? (palette.Item1, WidgetStyles.GetWidgetSubtleForeground(false)) : palette;
     }
 
     private void ToggleCard_Click(object sender, RoutedEventArgs e)
@@ -257,45 +223,6 @@ public partial class ClockWidget : Window
         _settings.ClockShowBackground = !_settings.ClockShowBackground;
         ApplyAppearance();
         Save();
-    }
-
-    private void SizePreset_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem item && int.TryParse(item.Tag?.ToString(), out int val))
-        {
-            _settings.ClockFontSize = val;
-            ApplyAppearance();
-            Save();
-        }
-    }
-
-    private void ColorPreset_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem item && int.TryParse(item.Tag?.ToString(), out int val))
-        {
-            _settings.ClockColorMode = val;
-            ApplyAppearance();
-            Save();
-        }
-    }
-
-    private void FontPreset_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem item && int.TryParse(item.Tag?.ToString(), out int val))
-        {
-            _settings.Design(WidgetKind.Clock).Font = "";
-            _settings.ClockFontMode = val;
-            ApplyAppearance();
-            Save();
-        }
-    }
-
-    private void LockPosition_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.Design(WidgetKind.Clock).Locked = !_settings.Design(WidgetKind.Clock).Locked;
-        UpdateLockState();
-        Save();
-        (Application.Current as App)?.WidgetService.RefreshLockState();
     }
 
     public void Reposition()
@@ -306,13 +233,6 @@ public partial class ClockWidget : Window
         Top = y;
         ApplyAppearance();
         Tick();
-        UpdateLockState();
-    }
-
-    public void UpdateLockState()
-    {
-        WidgetStyles.ApplyLockState(this, CardBorder, _settings.WidgetsLocked || _settings.Design(WidgetKind.Clock).Locked);
-        LockMenuItem.Header = _settings.Design(WidgetKind.Clock).Locked ? "Unlock Position" : "Lock Position";
     }
 
     private void ToggleSeconds_Click(object sender, RoutedEventArgs e)
@@ -321,46 +241,6 @@ public partial class ClockWidget : Window
         ApplyAppearance();
         Tick();
         Save();
-    }
-
-    private void ToggleGlow_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.ClockGlow = !_settings.ClockGlow;
-        ApplyAppearance();
-        Save();
-    }
-
-    private void Align_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem item && int.TryParse(item.Tag?.ToString(), out int a))
-        {
-            _settings.ClockTextAlignment = a;
-            ApplyAppearance();
-            Save();
-        }
-    }
-
-    private void Opacity_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem item && double.TryParse(item.Tag?.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double op))
-        {
-            _settings.ClockOpacity = op;
-            ApplyAppearance();
-            Save();
-        }
-    }
-
-    private void ReloadWidget_Click(object sender, RoutedEventArgs e)
-    {
-        var app = (App)Application.Current;
-        app?.WidgetService.ReloadWidget(this);
-    }
-
-    private void CloseWidget_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.ClockEnabled = false;
-        Save();
-        Close();
     }
 
     private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)

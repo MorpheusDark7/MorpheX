@@ -13,6 +13,8 @@ public sealed class WidgetService : IDisposable
     private readonly List<WidgetFrame> _frames = [];
     private bool _hidden, _disposed;
     public bool Editing { get; private set; }
+    private WidgetFrame? _editTarget;
+    internal bool IsEditing(WidgetFrame frame) => Editing && (_editTarget == null || _editTarget == frame);
     internal IReadOnlyList<WidgetFrame> Frames => _frames;
 
     public WidgetService(WidgetSettings settings)
@@ -42,6 +44,7 @@ public sealed class WidgetService : IDisposable
 
     internal void CloseForProfileChange()
     {
+        _editTarget = null;
         Editing = _hidden = false;
         CloseAll();
         _undo.Clear();
@@ -53,10 +56,41 @@ public sealed class WidgetService : IDisposable
         foreach (var frame in _frames.ToArray()) frame.Window.Close();
     }
 
-    public void SetEditing(bool editing)
+    public void SetEditing(bool editing) => SetEditing(editing, null);
+
+    internal void SetEditing(bool editing, WidgetFrame? target)
     {
+        _editTarget = editing ? target : null;
         Editing = editing;
         foreach (var f in _frames) f.Sync();
+        (Application.Current as App)?.NotifyWidgetEditing();
+    }
+
+    internal void SetLocked(WidgetKind kind, WidgetSettings options, bool locked)
+    {
+        // Turn a blanket lock into individual locks before freeing just one copy.
+        if (!locked && _settings.WidgetsLocked)
+        {
+            foreach (var other in Enum.GetValues<WidgetKind>())
+                if (_settings.Enabled(other)) _settings.Design(other).Locked = true;
+            foreach (var copy in _settings.Copies)
+                if (copy.Options.Enabled(copy.Kind)) copy.Options.Design(copy.Kind).Locked = true;
+            _settings.WidgetsLocked = false;
+        }
+        options.Design(kind).Locked = locked;
+        if (locked && _editTarget == Find(kind, options) && _editTarget != null) SetEditing(false);
+        RefreshLockState();
+    }
+
+    internal void LockAll(bool locked)
+    {
+        _settings.WidgetsLocked = locked;
+        if (!locked)
+        {
+            foreach (var design in _settings.Designs.Values) design.Locked = false;
+            foreach (var copy in _settings.Copies) copy.Options.Design(copy.Kind).Locked = false;
+        }
+        RefreshLockState();
     }
 
     public void RefreshLockState()
@@ -87,12 +121,6 @@ public sealed class WidgetService : IDisposable
         if (Application.Current is not App app) return;
         var metrics = _frames.Where(f => f.Kind == WidgetKind.SystemMonitor);
         app.SystemMetricsService.Configure(metrics.Any(f => f.Options.SysMonShowGpu), metrics.Any(f => f.Options.SysMonShowDisk));
-    }
-
-    internal void ReloadWidget(Window window)
-    {
-        window.Close();
-        ApplySettings();
     }
 
     public void ApplySettings()
@@ -141,6 +169,7 @@ public sealed class WidgetService : IDisposable
             window.Closed += (_, _) =>
             {
                 _frames.Remove(frame);
+                if (_editTarget == frame) SetEditing(false);
                 if (kind == WidgetKind.SystemMonitor) ConfigureMetrics();
                 if (kind == WidgetKind.SystemMonitor && !_frames.Any(f => f.Kind == kind) &&
                     Application.Current is App app) app.SystemMetricsService.Stop();
@@ -180,7 +209,7 @@ public sealed class WidgetService : IDisposable
         (redo ? _undo : _redo).Add(Capture());
         foreach (var p in from[^1])
         {
-            if (Find(p.Kind, p.Options) is not { } frame) continue;
+            if (Find(p.Kind, p.Options) is not { } frame || frame.Locked) continue;
             frame.Design.Scale = p.Scale;
             if (frame.Resizable) { frame.Window.Width = p.Width; frame.Window.Height = p.Height; }
             p.Options.Move(p.Kind, p.X, p.Y);

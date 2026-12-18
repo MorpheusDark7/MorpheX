@@ -1,11 +1,9 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using Brushes = System.Windows.Media.Brushes;
 using Color = System.Windows.Media.Color;
-using Cursors = System.Windows.Input.Cursors;
 
 namespace MorpheX.Widgets;
 
@@ -33,8 +31,8 @@ public static class WidgetStyles
                     EndPoint   = new System.Windows.Point(0, 1)
                 };
                 // High-alpha white so it reads on bright wallpapers too
-                bgBrush.GradientStops.Add(new GradientStop(Color.FromArgb(0xCC, 0xFF, 0xFD, 0xF7), 0.0)); // warm cream top
-                bgBrush.GradientStops.Add(new GradientStop(Color.FromArgb(0xBB, 0xF5, 0xF3, 0xEE), 1.0)); // soft ivory bottom
+                bgBrush.GradientStops.Add(new GradientStop(Color.FromArgb(0xEB, 0xFF, 0xFD, 0xF7), 0.0)); // warm cream top
+                bgBrush.GradientStops.Add(new GradientStop(Color.FromArgb(0xE6, 0xF5, 0xF3, 0xEE), 1.0)); // soft ivory bottom
 
                 borderBrush = new LinearGradientBrush
                 {
@@ -121,24 +119,18 @@ public static class WidgetStyles
     public static System.Windows.Media.Brush GetWidgetSubtleForeground(bool isLightTheme)
     {
         if (isLightTheme)
-            return new SolidColorBrush(Color.FromArgb(0x99, 0x44, 0x38, 0x28));
+            return new SolidColorBrush(Color.FromArgb(0xEA, 0x3C, 0x36, 0x30));
         return new SolidColorBrush(Color.FromArgb(0xB0, 0xFF, 0xFF, 0xFF));
     }
 
 
-    /// <summary>
-    /// Updates widget locking state: removes resize grips and switches cursors when locked.
-    /// </summary>
-    public static void ApplyLockState(Window window, FrameworkElement? dragHandle, bool isLocked, bool hasResizeGrip = false)
+    // Preserve the hue of a preset while giving it enough contrast on a pale card.
+    internal static SolidColorBrush OnLightCard(System.Windows.Media.Brush input)
     {
-        if (hasResizeGrip)
-        {
-            window.ResizeMode = isLocked ? ResizeMode.NoResize : ResizeMode.CanResizeWithGrip;
-        }
-
-        if (dragHandle != null)
-        {
-            dragHandle.Cursor = isLocked ? Cursors.Arrow : Cursors.SizeAll;
-        }
+        if (input is not SolidColorBrush brush) return new SolidColorBrush(Color.FromRgb(31, 35, 41));
+        var c = brush.Color;
+        double peak = Math.Max(c.R, Math.Max(c.G, c.B));
+        double factor = Math.Min(1, 92 / Math.Max(1, peak));
+        return new SolidColorBrush(Color.FromRgb((byte)(c.R * factor), (byte)(c.G * factor), (byte)(c.B * factor)));
     }
 }

@@ -48,13 +48,11 @@ public partial class QuoteWidget : Window
     {
         InitializeComponent();
         _settings = settings;
-        WidgetFonts.PopulateMenu(FontMenu, WidgetFonts.Quote, FontPreset_Click);
 
         Left = settings.QuoteX;
         Top  = settings.QuoteY;
 
         ApplyTheme();
-        UpdateLockState();
         _rotation.Tick += (_, _) => ShowQuote(_settings.QuoteIndex + 1);
         Closed += (_, _) => _rotation.Stop();
         RefreshDisplay();
@@ -114,6 +112,12 @@ public partial class QuoteWidget : Window
                   WidgetStyles.GetWidgetSubtleForeground(isLight))
         };
 
+        if (isLight && _settings.QuoteShowBackground && _settings.QuoteColorMode != 0)
+        {
+            textBrush = WidgetStyles.OnLightCard(textBrush);
+            authorBrush = WidgetStyles.GetWidgetSubtleForeground(true);
+            markBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(90, 34, 30, 24));
+        }
         QuoteMarkText.Foreground = markBrush;
         var style = _settings.Design(WidgetKind.Quote);
         QuoteText.FontFamily = WidgetFonts.Face(style.Font, QuoteText.FontFamily);
@@ -124,7 +128,7 @@ public partial class QuoteWidget : Window
         Opacity = Math.Clamp(_settings.QuoteOpacity > 0 ? _settings.QuoteOpacity : 1.0, 0.2, 1.0);
 
         if (ToggleCardMenu != null)
-            ToggleCardMenu.Header = _settings.QuoteShowBackground ? "Hide Background Card" : "Show Background Card";
+            ToggleCardMenu.Header = _settings.QuoteShowBackground ? "Hide background" : "Show background";
     }
 
     private void ShowQuote(int index)
@@ -135,26 +139,10 @@ public partial class QuoteWidget : Window
         AuthorText.Text = _lines == Quotes ? "MorpheX Live" : "";
     }
 
-    private void NextQuote_Click(object sender, RoutedEventArgs e)
+    internal void NextQuote_Click(object sender, RoutedEventArgs e)
     {
         ShowQuote(_settings.QuoteIndex + 1);
         Save();
-    }
-
-    private void Widget_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        if (_settings.WidgetsLocked || _settings.Design(WidgetKind.Quote).Locked) return;
-        if (e.ClickCount == 2) { ShowQuote(_settings.QuoteIndex + 1); Save(); return; }
-        DragMove();
-        Save();
-    }
-
-    private void LockPosition_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.Design(WidgetKind.Quote).Locked = !_settings.Design(WidgetKind.Quote).Locked;
-        UpdateLockState();
-        Save();
-        (Application.Current as App)?.WidgetService.RefreshLockState();
     }
 
     public void Reposition()
@@ -162,13 +150,6 @@ public partial class QuoteWidget : Window
         Left = _settings.QuoteX;
         Top = _settings.QuoteY;
         ApplyTheme();
-        UpdateLockState();
-    }
-
-    public void UpdateLockState()
-    {
-        WidgetStyles.ApplyLockState(this, CardBorder, _settings.WidgetsLocked || _settings.Design(WidgetKind.Quote).Locked);
-        LockMenuItem.Header = _settings.Design(WidgetKind.Quote).Locked ? "Unlock Position" : "Lock Position";
     }
 
     private void ToggleCard_Click(object sender, RoutedEventArgs e)
@@ -176,60 +157,6 @@ public partial class QuoteWidget : Window
         _settings.QuoteShowBackground = !_settings.QuoteShowBackground;
         ApplyTheme();
         Save();
-    }
-
-    private void ColorPreset_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is System.Windows.Controls.MenuItem item && int.TryParse(item.Tag?.ToString(), out int c))
-        {
-            _settings.QuoteColorMode = c;
-            ApplyTheme();
-            Save();
-        }
-    }
-
-    private void SizePreset_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is System.Windows.Controls.MenuItem item && int.TryParse(item.Tag?.ToString(), out int sz))
-        {
-            _settings.QuoteFontSize = sz;
-            ApplyTheme();
-            Save();
-        }
-    }
-
-    private void FontPreset_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is System.Windows.Controls.MenuItem item && int.TryParse(item.Tag?.ToString(), out int f))
-        {
-            _settings.Design(WidgetKind.Quote).Font = "";
-            _settings.QuoteFontMode = f;
-            ApplyTheme();
-            Save();
-        }
-    }
-
-    private void Opacity_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is System.Windows.Controls.MenuItem item && double.TryParse(item.Tag?.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double op))
-        {
-            _settings.QuoteOpacity = op;
-            ApplyTheme();
-            Save();
-        }
-    }
-
-    private void ReloadWidget_Click(object sender, RoutedEventArgs e)
-    {
-        var app = (App)Application.Current;
-        app?.WidgetService.ReloadWidget(this);
-    }
-
-    private void CloseWidget_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.QuoteEnabled = false;
-        Save();
-        Close();
     }
 
     private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)

@@ -35,17 +35,23 @@ public partial class WidgetsPage
     {
         var row = new DockPanel { Margin = new Thickness(0, 5, 8, 5) };
         var text = new TextBlock { Text = label, Width = 168, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+        text.SetResourceReference(StyleProperty, "SettingLabelStyle");
+        if (element is TextBlock value)
+            value.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
         row.Children.Add(text);
         row.Children.Add(element);
         System.Windows.Automation.AutomationProperties.SetName(element, label);
         panel.Children.Add(row);
     }
 
-    private void Toggle(Panel panel, string label, bool value, Action<bool> apply)
+    private Wpf.Ui.Controls.ToggleSwitch? _lockToggle;
+
+    private Wpf.Ui.Controls.ToggleSwitch Toggle(Panel panel, string label, bool value, Action<bool> apply)
     {
         var toggle = new Wpf.Ui.Controls.ToggleSwitch { IsChecked = value };
         toggle.Click += (_, _) => { apply(toggle.IsChecked == true); Changed(); };
         Field(panel, label, toggle);
+        return toggle;
     }
 
     private void Input(Panel panel, string label, string value, Action<string> apply, bool multi = false)
@@ -67,6 +73,7 @@ public partial class WidgetsPage
     {
         var box = new DockPanel();
         var number = new TextBlock { Width = 62, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Text = value.ToString("0.##") };
+        number.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
         DockPanel.SetDock(number, Dock.Right);
         box.Children.Add(number);
         var slider = new Slider
@@ -108,7 +115,7 @@ public partial class WidgetsPage
         d.Weight = name == "Minimal" ? 300 : 400;
         d.AutoContrast = false;
         d.Gradient = name == "Neon" ? "#AF89FF" : "";
-        d.Ink = name switch { "Neon" => "#64F6FF", "Editorial" => "#FFF2D8", _ => "#FFFFFF" };
+        d.Ink = name switch { "Neon" => "#64F6FF", "Editorial" => "#FFF2D8", _ => "" };
         d.Shadow = name == "Midnight" ? 12 : 0;
         d.PanelOpacity = name == "Frost" ? .65 : 1;
         d.Font = "";
@@ -216,8 +223,9 @@ public partial class WidgetsPage
         {
             Heading(Advanced, "Lettering");
             var styles = new[] { "Minimal", "Frost", "Midnight", "Editorial", "Neon", "Retro", "Monochrome" };
-            Choose(Advanced, "Apply preset", styles.Select(name => (name, name)), "", name =>
+            Choose(Advanced, "Apply preset", styles.Select(name => (name, name)).Prepend(("", "Choose a preset")), "", name =>
             {
+                if (name.Length == 0) return;
                 ApplyLook(name);
                 Dispatcher.InvokeAsync(() => { if (Editor.IsVisible) OpenEditor(_kind, _copy); });
             });
@@ -265,16 +273,21 @@ public partial class WidgetsPage
             });
         }
         else Range(Placement, "Scale (%)", Math.Round(d.Scale * 100), 35, 300, 1, v => d.Scale = v / 100);
-        Choose(Placement, "Move to display", Screen.AllScreens.Select((s, i) => (s.DeviceName, $"Display {i + 1}   ·   {s.Bounds.Width} × {s.Bounds.Height}")),
-            d.Monitor, v =>
+        var displays = Screen.AllScreens;
+        var current = displays.Any(s => s.DeviceName == d.Monitor) ? d.Monitor : "";
+        Choose(Placement, "Move to display", displays.Select((s, i) =>
+            (s.DeviceName, $"Display {i + 1}   ·   {s.Bounds.Width} × {s.Bounds.Height}"))
+            .Prepend(("", "Current position")), current, v =>
             {
+                if (v.Length == 0) { d.Monitor = ""; return; }
                 if (Screen.AllScreens.FirstOrDefault(s => s.DeviceName == v) is not { } screen) return;
                 d.Monitor = v;
                 if (Frame == null) { Selected.Enable(_kind, true); Host.WidgetService.ApplySettings(); PopulateControlsFromSettings(Selected); }
                 Frame?.CenterOn(screen);
             });
         Input(Placement, "Move together by group", d.Group, v => d.Group = v.Trim());
-        Toggle(Placement, "Lock position", d.Locked, v => d.Locked = v);
+        _lockToggle = Toggle(Placement, "Lock position", Root.WidgetsLocked || d.Locked,
+            v => Host.WidgetService.SetLocked(_kind, Selected, v));
         Toggle(Placement, "Click through", d.PassThrough, v => d.PassThrough = v);
     }
 }

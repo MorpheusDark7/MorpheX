@@ -24,11 +24,11 @@ internal sealed class WidgetFrame
     internal WidgetDesign Design => Options.Design(Kind);
     internal bool Resizable => Kind is WidgetKind.Media or WidgetKind.Notes;
     private readonly WidgetService _service;
-    private readonly Grid _root = new();
+    private readonly Grid _root = new() { Background = WidgetWindowHelper.MicroAlphaBrush };
     private readonly Border _content = new();
     private Grid? _handles;
     private readonly ScaleTransform _scale = new();
-    private bool Locked => Options.WidgetsLocked || Design.Locked;
+    internal bool Locked => Options.WidgetsLocked || Design.Locked;
 
     internal WidgetFrame(WidgetService service, Window window, WidgetSettings options, WidgetKind kind)
     {
@@ -39,11 +39,131 @@ internal sealed class WidgetFrame
         _content.LayoutTransform = _scale;
         _root.Children.Add(_content);
         window.Content = _root;
+        BuildMenu();
+        _root.MouseLeftButtonDown += BeginDrag;
+        _root.MouseMove += Drag;
+        _root.MouseLeftButtonUp += (_, _) => _root.ReleaseMouseCapture();
+        _root.LostMouseCapture += (_, _) =>
+        {
+            if (_moving) FinishMove();
+            _moving = false;
+        };
         if (kind is WidgetKind.Clock or WidgetKind.Day or WidgetKind.Quote && System.Windows.Application.Current is App app)
         {
             app.SettingsService.SettingsChanged += OnSaved;
             window.Closed += (_, _) => app.SettingsService.SettingsChanged -= OnSaved;
         }
+    }
+
+    private readonly MenuItem _lock = new();
+    private readonly MenuItem _edit = new();
+    private Point _origin, _start;
+    private bool _moving;
+
+    private void BuildMenu()
+    {
+        var menu = Window.ContextMenu ??= new ContextMenu();
+        menu.Opened += (_, _) => RefreshMenuColors();
+        var customize = new MenuItem { Header = "Customize…" };
+        customize.Click += (_, _) => (System.Windows.Application.Current as App)?.CustomizeWidget(this);
+        if (menu.Items.Count != 0) menu.Items.Insert(0, new Separator());
+        menu.Items.Insert(0, customize);
+        menu.Items.Insert(1, _edit);
+        menu.Items.Insert(2, _lock);
+        _edit.Click += (_, _) => _service.SetEditing(!_service.IsEditing(this), this);
+        _lock.Click += (_, _) =>
+        {
+            _service.SetLocked(Kind, Options, !Locked);
+            Save();
+        };
+        menu.Items.Add(new Separator());
+        var hide = new MenuItem { Header = "Hide widget" };
+        hide.Click += (_, _) =>
+        {
+            Options.Enable(Kind, false);
+            Window.Close();
+            Save();
+        };
+        menu.Items.Add(hide);
+    }
+
+    private void RefreshMenuColors()
+    {
+        // A closed popup is outside the window tree and may retain the old theme.
+        if (Window.ContextMenu is not { } menu || System.Windows.Application.Current is not App app) return;
+        menu.Background = (System.Windows.Media.Brush)app.FindResource("MxStatusBarBrush");
+        menu.Foreground = (System.Windows.Media.Brush)app.FindResource("TextFillColorPrimaryBrush");
+        menu.BorderBrush = (System.Windows.Media.Brush)app.FindResource("DividerStrokeColorDefaultBrush");
+        foreach (var item in menu.Items.OfType<MenuItem>()) item.Foreground = menu.Foreground;
+    }
+
+    private void Save()
+    {
+        if (System.Windows.Application.Current is App app) _ = app.SettingsService.SaveAsync();
+    }
+
+    // Handle only unconsumed presses. Buttons, text editing and resize thumbs own their input.
+    private void BeginDrag(object sender, MouseButtonEventArgs e)
+    {
+        if (Locked || _service.IsEditing(this) || e.ButtonState != MouseButtonState.Pressed) return;
+        if (e.ClickCount == 2 && Window is ClockWidget clock)
+        {
+            Options.ClockIs24Hour = !Options.ClockIs24Hour;
+            clock.RefreshFormat();
+            Save();
+        }
+        else if (e.ClickCount == 2 && Window is QuoteWidget quote)
+            quote.NextQuote_Click(sender, e);
+        else
+        {
+            _origin = new Point(Window.Left, Window.Top);
+            _start = Window.PointToScreen(e.GetPosition(Window));
+            _root.CaptureMouse();
+        }
+        e.Handled = true;
+    }
+
+    private void Drag(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (!_root.IsMouseCaptured) return;
+        if (Locked || _service.IsEditing(this) || e.LeftButton != MouseButtonState.Pressed)
+        {
+            _root.ReleaseMouseCapture();
+            return;
+        }
+        var delta = Window.PointToScreen(e.GetPosition(Window)) - _start;
+        var dpi = VisualTreeHelper.GetDpi(Window);
+        var dx = delta.X / dpi.DpiScaleX;
+        var dy = delta.Y / dpi.DpiScaleY;
+        if (!_moving)
+        {
+            if (Math.Abs(dx) < SystemParameters.MinimumHorizontalDragDistance &&
+                Math.Abs(dy) < SystemParameters.MinimumVerticalDragDistance) return;
+            _service.BeginMove();
+            _moving = true;
+        }
+        MoveTo(_origin.X + dx, _origin.Y + dy);
+    }
+
+    internal void MoveTo(double left, double top)
+    {
+        if (Locked) return;
+        if (!string.IsNullOrWhiteSpace(Design.Group))
+            foreach (var other in _service.Frames)
+                if (other != this && !other.Locked && other.Design.Group == Design.Group)
+                {
+                    other.Window.Left += left - Window.Left;
+                    other.Window.Top += top - Window.Top;
+                }
+        Window.Left = left;
+        Window.Top = top;
+    }
+
+    private void FinishMove()
+    {
+        Design.Monitor = Screen.FromHandle(new System.Windows.Interop.WindowInteropHelper(Window).Handle).DeviceName;
+        Options.Move(Kind, Window.Left, Window.Top);
+        WidgetWindowHelper.ScheduleWidgetPositionSave(Window);
     }
 
     private string? _samplePath;
@@ -120,13 +240,16 @@ internal sealed class WidgetFrame
 
     internal void Sync()
     {
-        if (Window.ContextMenu != null)
-            foreach (var item in Window.ContextMenu.Items.OfType<MenuItem>())
-                if (item.Name == "LockMenuItem") item.Header = Design.Locked ? "Unlock position" : "Lock position";
+        RefreshMenuColors();
+        _lock.Header = Locked ? "Unlock position" : "Lock position";
+        var editing = _service.IsEditing(this);
+        _edit.Header = editing ? "Finish editing" : "Move and resize";
+        _edit.IsEnabled = !Locked || editing;
+        _root.Cursor = Locked ? Cursors.Arrow : Cursors.SizeAll;
         _scale.ScaleX = _scale.ScaleY = Resizable ? 1 : Math.Clamp(Design.Scale, .35, 3);
-        WidgetWindowHelper.SetClickThrough(Window, !_service.Editing && Design.PassThrough);
-        if (Resizable) Window.ResizeMode = Locked || _service.Editing ? ResizeMode.NoResize : ResizeMode.CanResizeWithGrip;
-        bool visible = _service.Editing && !Locked;
+        if (Resizable) Window.ResizeMode = Locked || editing ? ResizeMode.NoResize : ResizeMode.CanResizeWithGrip;
+        WidgetWindowHelper.SetClickThrough(Window, !editing && Design.PassThrough);
+        bool visible = editing && !Locked;
         if (visible && _handles == null) _root.Children.Add(_handles = BuildHandles());
         if (_handles != null) _handles.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -212,15 +335,7 @@ internal sealed class WidgetFrame
                             left = Snap(left, width, b.Left / dpi.DpiScaleX, b.Right / dpi.DpiScaleX, true);
                             top = Snap(top, height, b.Top / dpi.DpiScaleY, b.Bottom / dpi.DpiScaleY, false);
                         }
-                        if (!string.IsNullOrWhiteSpace(Design.Group))
-                            foreach (var other in _service.Frames)
-                                if (other != this && !other.Locked && other.Design.Group == Design.Group)
-                                {
-                                    other.Window.Left += left - Window.Left;
-                                    other.Window.Top += top - Window.Top;
-                                }
-                        Window.Left = left;
-                        Window.Top = top;
+                        MoveTo(left, top);
                         dimensions.Text = $"{left:0}, {top:0}";
                         dimensions.Visibility = Visibility.Visible;
                         return;
@@ -246,8 +361,7 @@ internal sealed class WidgetFrame
                 thumb.DragCompleted += (_, _) =>
                 {
                     dimensions.Visibility = Visibility.Collapsed;
-                    Design.Monitor = Screen.FromHandle(new System.Windows.Interop.WindowInteropHelper(Window).Handle).DeviceName;
-                    WidgetWindowHelper.ScheduleWidgetPositionSave(Window);
+                    FinishMove();
                 };
                 if (!move) thumb.MouseDoubleClick += (_, e) =>
                 {

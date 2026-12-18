@@ -573,7 +573,7 @@ public partial class App : Application
         };
 
         var version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
-        string verStr = version != null ? $"v{version.Major}.{version.Minor}.{version.Build}" : "v0.1.76";
+        string verStr = version != null ? $"v{version.Major}.{version.Minor}.{version.Build}" : "v0.1.77";
         var header = new System.Windows.Forms.ToolStripMenuItem($"MorpheX Live  •  {verStr}")
         {
             Enabled = false,
@@ -690,7 +690,7 @@ public partial class App : Application
         {
             if (WidgetService == null) return;
             WidgetService.SetEditing(!WidgetService.Editing);
-            if (_mainWindow?.CurrentPage is WidgetsPage page) page.UpdateEditingState();
+
         };
         menu.Items.Add(editWidgets);
 
@@ -723,6 +723,25 @@ public partial class App : Application
         menu.Items.Add(exitItem);
 
         return menu;
+    }
+
+    internal void NotifyWidgetEditing()
+    {
+        if (_mainWindow?.CurrentPage is WidgetsPage page) page.UpdateEditingState();
+    }
+
+    internal void CustomizeWidget(WidgetFrame frame)
+    {
+        ShowMainWindow();
+        _mainWindow?.NavigateTo(typeof(WidgetsPage));
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (_mainWindow?.CurrentPage is WidgetsPage page && WidgetService.Frames.Contains(frame))
+            {
+                var copy = SettingsService.Settings.Widgets.Copies.Find(c => c.Options == frame.Options);
+                page.OpenEditor(frame.Kind, copy);
+            }
+        }, System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
     public void ShowMainWindow()

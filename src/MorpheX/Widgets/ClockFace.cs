@@ -58,7 +58,10 @@ internal sealed class ClockFace : StackPanel
         _rows.Orientation = stacked ? Orientation.Vertical : Orientation.Horizontal;
         var font = WidgetFonts.Face(s.Font, WidgetFonts.Resolve(WidgetFonts.Clock, settings.ClockFontMode));
         var weight = FontWeight.FromOpenTypeWeight(s.Weight is >= 100 and <= 950 ? s.Weight : 300);
+        bool lightCard = settings.WidgetTheme == 1 && settings.ClockShowBackground;
         var brush = WidgetFonts.Ink(s, ink);
+        if (flip && string.IsNullOrEmpty(s.Ink) && string.IsNullOrEmpty(s.Gradient))
+            brush = lightCard || settings.ClockColorMode == 0 ? Brushes.White : ink;
         double scale = ring ? size * .63 : size;
         _hours.Configure(font, weight, scale, brush, s, flip);
         _minutes.Configure(WidgetFonts.Face(s.MinuteFont, font), weight, scale, brush, s, flip);
@@ -66,7 +69,7 @@ internal sealed class ClockFace : StackPanel
             : new Thickness(flip ? size * .06 : 0, 0, 0, 0);
         _minutes.Opacity = Math.Clamp(s.MinuteOpacity, .05, 1);
         _minutes.OpacityMask = s.Layout == ClockLayout.Stacked
-            ? new LinearGradientBrush(Colors.White, Colors.Transparent, 90) : null;
+            ? new LinearGradientBrush(Colors.White, Color.FromArgb(lightCard ? (byte)130 : (byte)48, 255, 255, 255), 90) : null;
         if (ring && _track == null)
         {
             _track = new System.Windows.Shapes.Ellipse { Opacity = .22 };
@@ -78,7 +81,7 @@ internal sealed class ClockFace : StackPanel
         if (_track != null) _track.Visibility = _ring.Visibility;
         _ringMinute = -1;
         _ring.Width = _ring.Height = ring ? size * (settings.ClockShowSeconds ? 4.2 : 3.2) : 0;
-        _ring.Stroke = _arc.Stroke = string.IsNullOrEmpty(s.Ink) ? Brushes.Turquoise : brush;
+        _ring.Stroke = _arc.Stroke = string.IsNullOrEmpty(s.Ink) ? (lightCard ? Brushes.Teal : Brushes.Turquoise) : brush;
         _ring.StrokeThickness = _arc.StrokeThickness = Math.Max(1, size / 32);
         if (ring && _track != null)
         {

@@ -18,55 +18,10 @@
     </Window.Resources>
 
     <Window.ContextMenu>
-        <ContextMenu Background="#1A1A1E" BorderBrush="#30FFFFFF" Foreground="#FFFFFF" Padding="4">
-            <MenuItem x:Name="ToggleCardMenu" Header="Toggle Background Card" Click="ToggleCard_Click" Foreground="#FFFFFF" Icon="{x:Null}"/>
-            <Separator Background="#25FFFFFF" Margin="0,4"/>
-            <MenuItem x:Name="CustomTextMenu" Header="Set Custom Text..." Click="CustomText_Click" Foreground="#FFFFFF" Icon="{x:Null}"/>
-            <MenuItem x:Name="AutoDayMenu" Header="Use Weekday Name" Click="AutoDay_Click" Foreground="#AAFFFFFF" Icon="{x:Null}"/>
-            <Separator Background="#25FFFFFF" Margin="0,4"/>
-            <MenuItem Header="Size">
-                <MenuItem Header="Small (42px)" Click="SizePreset_Click" Tag="0"/>
-                <MenuItem Header="Medium (64px)" Click="SizePreset_Click" Tag="1"/>
-                <MenuItem Header="Large (86px)" Click="SizePreset_Click" Tag="2"/>
-                <MenuItem Header="Huge (110px)" Click="SizePreset_Click" Tag="3"/>
-                <MenuItem Header="Giant (140px)" Click="SizePreset_Click" Tag="4"/>
-                <MenuItem Header="Massive (180px)" Click="SizePreset_Click" Tag="5"/>
-            </MenuItem>
-            <MenuItem Header="Color">
-                <MenuItem Header="Pure White" Click="ColorPreset_Click" Tag="0"/>
-                <MenuItem Header="Dim Slate" Click="ColorPreset_Click" Tag="1"/>
-                <MenuItem Header="Electric Cyan" Click="ColorPreset_Click" Tag="2"/>
-                <MenuItem Header="Neon Mint" Click="ColorPreset_Click" Tag="3"/>
-                <MenuItem Header="Cyber Violet" Click="ColorPreset_Click" Tag="4"/>
-                <MenuItem Header="Sunset Orange" Click="ColorPreset_Click" Tag="5"/>
-                <MenuItem Header="Amber Gold" Click="ColorPreset_Click" Tag="6"/>
-                <MenuItem Header="Rose Pink" Click="ColorPreset_Click" Tag="7"/>
-                <MenuItem Header="Crimson Red" Click="ColorPreset_Click" Tag="8"/>
-            </MenuItem>
-            <MenuItem x:Name="FontMenu" Header="Font style" />
-            <MenuItem Header="Letter Spacing">
-                <MenuItem Header="Compact" Click="SpacingPreset_Click" Tag="0"/>
-                <MenuItem Header="Wide" Click="SpacingPreset_Click" Tag="1"/>
-                <MenuItem Header="Ultra Wide (Cinematic)" Click="SpacingPreset_Click" Tag="2"/>
-            </MenuItem>
-            <MenuItem Header="Letter Casing">
-                <MenuItem Header="Uppercase" Click="CasePreset_Click" Tag="0"/>
-                <MenuItem Header="Title Case" Click="CasePreset_Click" Tag="1"/>
-                <MenuItem Header="lowercase" Click="CasePreset_Click" Tag="2"/>
-            </MenuItem>
-            <Separator Background="#25FFFFFF" Margin="0,4"/>
-            <MenuItem x:Name="ToggleGlowMenu" Header="Toggle Neon Glow" Click="ToggleGlow_Click" Foreground="#FFFFFF" Icon="{x:Null}"/>
-            <MenuItem Header="Opacity" Icon="{x:Null}">
-                <MenuItem Header="100%" Click="Opacity_Click" Tag="1.0" Icon="{x:Null}"/>
-                <MenuItem Header="85%" Click="Opacity_Click" Tag="0.85" Icon="{x:Null}"/>
-                <MenuItem Header="70%" Click="Opacity_Click" Tag="0.70" Icon="{x:Null}"/>
-                <MenuItem Header="50%" Click="Opacity_Click" Tag="0.50" Icon="{x:Null}"/>
-            </MenuItem>
-            <Separator Background="#25FFFFFF" Margin="0,4"/>
-            <MenuItem Header="Reload Widget" Click="ReloadWidget_Click" Foreground="#38BDF8" Icon="{x:Null}"/>
-            <MenuItem x:Name="LockMenuItem" Header="Lock Position" Click="LockPosition_Click" Foreground="#FFD700"/>
-            <Separator Background="#25FFFFFF" Margin="0,4"/>
-            <MenuItem Header="Close Widget" Click="CloseWidget_Click" Foreground="#FF8888"/>
+        <ContextMenu Padding="4">
+            <MenuItem x:Name="ToggleCardMenu" Header="Toggle background" Click="ToggleCard_Click"/>
+            <MenuItem x:Name="CustomTextMenu" Header="Set custom text…" Click="CustomText_Click"/>
+            <MenuItem x:Name="AutoDayMenu" Header="Use weekday name" Click="AutoDay_Click"/>
         </ContextMenu>
     </Window.ContextMenu>
 
@@ -76,9 +31,7 @@
         Background="Transparent"
         BorderThickness="0"
         CornerRadius="16"
-        Padding="6,4"
-        MouseLeftButtonDown="Widget_MouseLeftButtonDown"
-        Cursor="SizeAll">
+        Padding="6,4">
 
         <StackPanel
             x:Name="DayLettersPanel"

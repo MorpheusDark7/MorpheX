@@ -229,7 +229,6 @@ public partial class WidgetsPage
     {
         var service = Host.WidgetService;
         service.SetEditing(!service.Editing);
-        UpdateEditingState();
     }
 
     internal void UpdateEditingState()

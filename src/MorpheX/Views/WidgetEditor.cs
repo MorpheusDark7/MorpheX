@@ -113,7 +113,10 @@ public partial class WidgetsPage
         {
             int id = _kind == K.Day ? Selected.DayFontMode : _kind == K.Quote ? Selected.QuoteFontMode : Selected.ClockFontMode;
             string key = Design.Font.Length > 0 ? Design.Font : "preset:" + id;
-            FontStatus.Text = "Selected    " + (_fonts.Find(f => f.Key == key)?.Name ?? "System fallback");
+            var selected = _fonts.Find(f => f.Key == key);
+            var fallback = _fonts.Find(f => f.Key == "preset:" + id) ?? _fonts[0];
+            FontStatus.Text = selected != null ? "Selected    " + selected.Name
+                : $"Font unavailable for text. Using {fallback.Name}.";
         }
     }
 
@@ -202,6 +205,8 @@ public partial class WidgetsPage
             options.WeatherLat = options.WeatherLon = 0;
         }
         options.Designs = new() { [_kind] = Design.Copy() };
+        options.Design(_kind).Locked = options.Design(_kind).PassThrough = false;
+        options.Design(_kind).Group = "";
         options.FavoriteFonts.Clear();
         var (x, y) = options.Position(_kind);
         options.Move(_kind, x + 48, y + 48);

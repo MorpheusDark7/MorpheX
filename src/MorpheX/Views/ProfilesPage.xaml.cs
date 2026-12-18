@@ -7,7 +7,6 @@ using Serilog;
 using Wpf.Ui.Controls;
 using Application = System.Windows.Application;
 using Brush = System.Windows.Media.Brush;
-using Brushes = System.Windows.Media.Brushes;
 using Color = System.Windows.Media.Color;
 using Orientation = System.Windows.Controls.Orientation;
 
@@ -128,29 +127,8 @@ public partial class ProfilesPage : Page
             VerticalAlignment = VerticalAlignment.Center
         };
 
-
         if (isActive)
-        {
-            var badge = new Border
-            {
-                Background = (Brush)Application.Current.FindResource("MxActiveBadgeBrush"),
-                CornerRadius = new CornerRadius(4),
-                Padding = new Thickness(6, 2.5, 6, 2),
-                Margin = new Thickness(10, 0, 0, 0),
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            badge.Child = new System.Windows.Controls.TextBlock
-            {
-                Text = "Active",
-                FontSize = 11,
-                FontWeight = FontWeights.Bold,
-                Foreground = Brushes.White,
-                VerticalAlignment = VerticalAlignment.Center,
-                HorizontalAlignment = System.Windows.HorizontalAlignment.Center
-            };
-            DockPanel.SetDock(badge, Dock.Right);
-            nameRow.Children.Add(badge);
-        }
+            nameRow.Children.Add((Border)FindResource("ActiveProfileBadge"));
 
         nameRow.Children.Add(nameBlock);
         leftPanel.Children.Add(nameRow);

@@ -49,8 +49,6 @@ public partial class MediaWidget : Window
         Width = Math.Max(240, settings.MediaWidth);
         Height = Math.Max(110, settings.MediaHeight);
 
-        UpdateLockState();
-
         // Precompute frequency weights across bars (slight curve emphasizing bass/mids)
         for (int i = 0; i < BarCount; i++)
         {
@@ -171,6 +169,7 @@ public partial class MediaWidget : Window
         TrackArtistText.Foreground = WidgetStyles.GetWidgetSubtleForeground(isLight);
 
         // Media controls buttons background and foreground
+        _activeBrush.Color = isLight ? System.Windows.Media.Colors.DarkGreen : System.Windows.Media.Colors.White;
         var btnBg = isLight
             ? new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x18, 0x22, 0x1E, 0x18))
             : new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF));
@@ -211,9 +210,8 @@ public partial class MediaWidget : Window
             MinHeight = 35;
         }
 
-        ToggleCardMenu.Header = _settings.MediaShowBackground ? "Hide Background Card" : "Show Background Card";
-        ToggleDetailsMenu.Header = _settings.MediaShowTrackDetails ? "Hide Track Details" : "Show Track Details";
-        ToggleGlowMenu.Header = _settings.VisualizerGlow ? "Hide Glow Effect" : "Show Glow Effect";
+        ToggleCardMenu.Header = _settings.MediaShowBackground ? "Hide background" : "Show background";
+        ToggleDetailsMenu.Header = _settings.MediaShowTrackDetails ? "Hide track details" : "Show track details";
         Opacity = Math.Clamp(_settings.VisualizerOpacity > 0 ? _settings.VisualizerOpacity : 1.0, 0.2, 1.0);
     }
 
@@ -443,34 +441,6 @@ public partial class MediaWidget : Window
         await RefreshMediaInfoAsync();
     }
 
-    private void Widget_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        if (_settings.WidgetsLocked || _settings.Design(WidgetKind.Media).Locked) return;
-        DragMove();
-        ScheduleDebouncedSave();
-    }
-
-    private void StyleBars_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.VisualizerStyle = 0;
-        RefreshVisualizerStyle();
-        ScheduleDebouncedSave();
-    }
-
-    private void StyleMirrored_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.VisualizerStyle = 1;
-        RefreshVisualizerStyle();
-        ScheduleDebouncedSave();
-    }
-
-    private void StyleWaveform_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.VisualizerStyle = 2;
-        RefreshVisualizerStyle();
-        ScheduleDebouncedSave();
-    }
-
     private void ToggleCard_Click(object sender, RoutedEventArgs e)
     {
         _settings.MediaShowBackground = !_settings.MediaShowBackground;
@@ -485,71 +455,6 @@ public partial class MediaWidget : Window
         ScheduleDebouncedSave();
     }
 
-    private void ToggleGlow_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.VisualizerGlow = !_settings.VisualizerGlow;
-        RefreshVisualizerStyle();
-        ScheduleDebouncedSave();
-    }
-
-    private void ColorWhite_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.VisualizerColorMode = 0;
-        RefreshVisualizerStyle();
-        ScheduleDebouncedSave();
-    }
-
-    private void ColorCyan_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.VisualizerColorMode = 1;
-        RefreshVisualizerStyle();
-        ScheduleDebouncedSave();
-    }
-
-    private void ColorViolet_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.VisualizerColorMode = 2;
-        RefreshVisualizerStyle();
-        ScheduleDebouncedSave();
-    }
-
-    private void ColorMint_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.VisualizerColorMode = 3;
-        RefreshVisualizerStyle();
-        ScheduleDebouncedSave();
-    }
-
-    private void ColorAmber_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.VisualizerColorMode = 4;
-        RefreshVisualizerStyle();
-        ScheduleDebouncedSave();
-    }
-
-    private void ColorLavender_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.VisualizerColorMode = 5;
-        RefreshVisualizerStyle();
-        ScheduleDebouncedSave();
-    }
-
-    private void ColorRose_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.VisualizerColorMode = 6;
-        RefreshVisualizerStyle();
-        ScheduleDebouncedSave();
-    }
-
-    private void LockPosition_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.Design(WidgetKind.Media).Locked = !_settings.Design(WidgetKind.Media).Locked;
-        UpdateLockState();
-        var app = (App)Application.Current;
-        _ = app.SettingsService.SaveAsync();
-        app.WidgetService.RefreshLockState();
-    }
-
     public void Reposition()
     {
         Left = _settings.MediaX;
@@ -557,63 +462,6 @@ public partial class MediaWidget : Window
         if (_settings.MediaWidth > 50) Width = _settings.MediaWidth;
         if (_settings.MediaHeight > 50) Height = _settings.MediaHeight;
         RefreshVisualizerStyle();
-        UpdateLockState();
-    }
-
-    public void UpdateLockState()
-    {
-        WidgetStyles.ApplyLockState(this, MainCardBorder, _settings.WidgetsLocked || _settings.Design(WidgetKind.Media).Locked, hasResizeGrip: true);
-        UpdateLockMenuHeader();
-    }
-
-    private void ResetSize_Click(object sender, RoutedEventArgs e)
-    {
-        Width = 300;
-        Height = 130;
-        _settings.MediaWidth = Width;
-        _settings.MediaHeight = Height;
-        var app = (App)Application.Current;
-        _ = app.SettingsService.SaveAsync();
-    }
-
-    private void UpdateLockMenuHeader()
-    {
-        LockMenuItem.Header = _settings.Design(WidgetKind.Media).Locked ? "Unlock Position" : "Lock Position";
-    }
-
-    private void Sensitivity_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem item && double.TryParse(item.Tag?.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double s))
-        {
-            _settings.VisualizerSensitivity = s;
-            var app = (App)Application.Current;
-            _ = app.SettingsService.SaveAsync();
-        }
-    }
-
-    private void Opacity_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem item && double.TryParse(item.Tag?.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double op))
-        {
-            _settings.VisualizerOpacity = op;
-            ApplyAppearance();
-            var app = (App)Application.Current;
-            _ = app.SettingsService.SaveAsync();
-        }
-    }
-
-    private void ReloadWidget_Click(object sender, RoutedEventArgs e)
-    {
-        var app = (App)Application.Current;
-        app?.WidgetService.ReloadWidget(this);
-    }
-
-    private void CloseWidget_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.MediaEnabled = false;
-        var app = (App)Application.Current;
-        _ = app.SettingsService.SaveAsync();
-        Close();
     }
 
     private void OnSizeChanged(object sender, SizeChangedEventArgs e)

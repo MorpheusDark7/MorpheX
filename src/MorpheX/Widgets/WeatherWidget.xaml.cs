@@ -1,4 +1,3 @@
-using MenuItem = System.Windows.Controls.MenuItem;
 using MorpheX.Services;
 using System.Net.Http;
 using System.Text.Json;
@@ -89,7 +88,6 @@ public partial class WeatherWidget : Window
             Top  = settings.WeatherY;
         }
 
-        UpdateLockState();
         ApplyCustomizations();
 
         _refreshTimer = new DispatcherTimer
@@ -407,12 +405,6 @@ public partial class WeatherWidget : Window
     };
 
     // ── Input & Context Menu ───────────────────────────────────────────────
-    private void Widget_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        if (_settings.WidgetsLocked || _settings.Design(WidgetKind.Weather).Locked) return;
-        DragMove();
-        Save();
-    }
 
     private async void RefreshNow_Click(object sender, RoutedEventArgs e)
     {
@@ -421,6 +413,7 @@ public partial class WeatherWidget : Window
 
     private async void LocationText_Click(object sender, MouseButtonEventArgs e)
     {
+        e.Handled = true;
         await PromptSetLocationAsync();
     }
 
@@ -454,15 +447,6 @@ public partial class WeatherWidget : Window
         }
     }
 
-    private async void AutoDetectLocation_Click(object sender, RoutedEventArgs e)
-    {
-        if (!await SetLocationAsync(null, this) && IsLoaded)
-        {
-            ErrorText.Text = "Location unchanged. You can enter a city instead.";
-            ErrorText.Visibility = Visibility.Visible;
-        }
-    }
-
     private void WeatherCredit_Click(object sender, RoutedEventArgs e)
     {
         try
@@ -486,68 +470,6 @@ public partial class WeatherWidget : Window
         Save();
     }
 
-    private void ToggleHiLo_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.WeatherShowHiLo = !_settings.WeatherShowHiLo;
-        ApplyCustomizations();
-        Save();
-    }
-
-    private void ToggleHumidity_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.WeatherShowHumidity = !_settings.WeatherShowHumidity;
-        ApplyCustomizations();
-        Save();
-    }
-
-    private void ToggleWind_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.WeatherShowWind = !_settings.WeatherShowWind;
-        ApplyCustomizations();
-        Save();
-    }
-
-    private void LockPosition_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.Design(WidgetKind.Weather).Locked = !_settings.Design(WidgetKind.Weather).Locked;
-        UpdateLockState();
-        Save();
-        ((App)Application.Current).WidgetService.RefreshLockState();
-    }
-
-    private void ColorPreset_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem item && int.TryParse(item.Tag?.ToString(), out int col))
-        {
-            _settings.WeatherColorMode = col;
-            ApplyCustomizations();
-            Save();
-        }
-    }
-
-    private void Opacity_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem item && double.TryParse(item.Tag?.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double op))
-        {
-            _settings.WeatherOpacity = op;
-            ApplyCustomizations();
-            Save();
-        }
-    }
-
-    private void ReloadWidget_Click(object sender, RoutedEventArgs e)
-    {
-        var app = (App)Application.Current;
-        app?.WidgetService.ReloadWidget(this);
-    }
-
-    private void CloseWidget_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.WeatherEnabled = false;
-        Save();
-        Close();
-    }
-
     // ── Appearance & Customization ─────────────────────────────────────────
     public void Reposition()
     {
@@ -556,13 +478,6 @@ public partial class WeatherWidget : Window
         ApplyCustomizations();
         if (_forecastLocation != (Latitude, Longitude))
             _ = FetchWeatherAsync();
-        UpdateLockState();
-    }
-
-    public void UpdateLockState()
-    {
-        WidgetStyles.ApplyLockState(this, CardBorder, _settings.WidgetsLocked || _settings.Design(WidgetKind.Weather).Locked);
-        LockMenuItem.Header = _settings.Design(WidgetKind.Weather).Locked ? "Unlock Position" : "Lock Position";
     }
 
     public void ApplyCustomizations()
@@ -586,10 +501,7 @@ public partial class WeatherWidget : Window
         // 3. Theme & Card styling
         ApplyTheme();
 
-        // 4. Update Context Menu checkboxes & headers
-        if (HiLoMenuItem != null) HiLoMenuItem.IsChecked = _settings.WeatherShowHiLo;
-        if (HumidityMenuItem != null) HumidityMenuItem.IsChecked = _settings.WeatherShowHumidity;
-        if (WindMenuItem != null) WindMenuItem.IsChecked = _settings.WeatherShowWind;
+        // Update the unit shortcut.
         if (UnitsMenuItem != null) UnitsMenuItem.Header = UseFahrenheit ? "Switch to °C" : "Switch to °F";
         LocationText.Text = LocationName;
 
@@ -611,7 +523,7 @@ public partial class WeatherWidget : Window
             CardBorder.BorderBrush = new SolidColorBrush(WpfColor.FromArgb(40, 255, 255, 255));
             CardBorder.BorderThickness = new Thickness(1);
             CardBorder.Padding = new Thickness(16, 14, 16, 14);
-            // Background gradient is managed by ApplyConditionTint — don't override it here
+            ApplyConditionTint(_lastCode ?? -1);
         }
         else
         {
@@ -621,12 +533,13 @@ public partial class WeatherWidget : Window
         }
 
         if (CardBgMenuItem != null)
-            CardBgMenuItem.Header = showBg ? "Disable Frosted Card" : "Enable Frosted Card";
+            CardBgMenuItem.Header = showBg ? "Hide background" : "Show background";
 
         // Adjust text colours for light / dark theme
         var primary   = isLight ? "#CC000000" : "#FFFFFFFF";
-        var secondary = isLight ? "#99000000" : "#DDFFFFFF";
-        var tertiary  = isLight ? "#88000000" : "#B0FFFFFF";
+        var secondary = isLight ? "#D9000000" : "#DDFFFFFF";
+        var tertiary  = isLight ? "#C4000000" : "#B0FFFFFF";
+        ErrorText.Foreground = isLight ? Brushes.DarkRed : Brushes.LightPink;
         var brushConv = new BrushConverter();
 
         TempText.Foreground      = brushConv.ConvertFromString(primary)   as Brush;

@@ -46,9 +46,11 @@ Open **Widgets**, select a preview and choose **Add to desktop**. Use **Duplicat
 | Desktop | Weather, daily quote, slideshow, media player with audio visualizer |
 | System | Battery, network speed, system monitor |
 
+**Move one widget.** Drag the widget by its background or header. Right-click and choose **Move and resize** for handles on that widget alone. Choose **Lock position** when you finish. **Unlock position** frees only that widget, even after **Lock all widgets**. **Customize** opens the editor for that exact copy. See the right-click menu in [light mode](docs/images/menu-light.png) and [dark mode](docs/images/menu-dark.png).
+
 **Arrange the desktop.** Choose a size preset or use **Edit desktop** from Widgets or the tray. Drag the center to move, an edge or corner to resize. Hold Alt to bypass snapping. Notes and the media player can resize freely. Hold Shift to keep their proportions. Double-click a resize handle to reset size. Give widgets the same group name to move them together. Finish from the tray or choose **Done**.
 
-**Style a clock.** Try Classic, Stacked, Minimal, Editorial, Horizon, Flip, Ring or Digital. A stacked clock can use bright hours, softer minutes and a separate date face. For a spaced weekday, try Bruno Ace or Megrim. For a pixel clock, try Doto, VT323 or Silkscreen. The font picker includes bundled fonts, Windows fonts, favorites and local TTF or OTF imports. Use trusted fonts with permission for your intended use.
+**Style a clock.** Try Classic, Stacked, Minimal, Editorial, Horizon, Flip, Ring or Digital. A stacked clock can use bright hours, softer minutes and a separate date face. For a spaced weekday, try Bruno Ace or Megrim. For a pixel clock, try Doto, VT323 or Silkscreen. The font picker includes bundled fonts, Windows fonts, favorites and local TTF or OTF imports. The picker checks Windows and imported fonts for A–Z, digits and a colon. An older profile that selected an icon font uses its last built-in typeface instead. Use trusted fonts with permission for your intended use.
 
 **Switch layouts.** Profiles save the widgets, copies, positions, styles and content. A widgets-only profile leaves the current wallpaper in place. Lock a position to keep a widget interactive or enable click-through to reach the desktop underneath it. Return to **Edit desktop** to move a click-through widget.
 
@@ -63,6 +65,8 @@ These 1920 × 1080 captures show the current source tree. The latest downloadabl
 | [![Weekday font picker](docs/images/typefaces.png)](docs/images/typefaces.png) | [![Desktop profiles](docs/images/profiles.png)](docs/images/profiles.png) |
 | **Wallpaper effects** | **Settings** |
 | [![Wallpaper effects](docs/images/effects.png)](docs/images/effects.png) | [![Settings in light mode](docs/images/settings.png)](docs/images/settings.png) |
+
+[Position and size controls](docs/images/placement.png) show the widget scale, display, group, lock and click-through settings. Labels and slider values follow the app theme.
 
 Every visible change includes fresh captures of the affected areas and a README update. See the [screenshot workflow](CONTRIBUTING.md#screenshots-and-readme).
 

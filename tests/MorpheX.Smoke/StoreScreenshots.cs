@@ -22,7 +22,7 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
     private static void Pump() =>
         System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
 
-    public static void Capture()
+    public static void Capture(string? reviewFolder = null)
     {
         if (!File.Exists("MorpheX.slnx")) throw new InvalidOperationException("Run from the project root.");
         var folder = Directory.CreateTempSubdirectory("MorpheX-Captures-");
@@ -44,6 +44,14 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
             app.WallpaperService = new WallpaperService(app.MonitorService, app.SettingsService,
                 new WallpaperProviderFactory(), app.LibraryService);
             Task.Run(() => app.LibraryService.LoadAsync()).GetAwaiter().GetResult();
+            if (reviewFolder != null)
+            {
+                using var defer = app.SettingsService.DeferSavesForProfileTransition();
+                WidgetChecks.Run(app, reviewFolder);
+                app.WidgetService.Dispose();
+                Pump();
+                return;
+            }
             app.LibraryService.Wallpapers[0].IsFavorite = true;
             var profile = app.ProfileService.Profiles.First();
             profile.Name = "Evening";
@@ -75,9 +83,25 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
             ((Button)choices.Children[(int)ClockLayout.Stacked]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Save(window, "clock");
             app.SettingsService.Settings.Widgets.DayFontMode = 18;
+            app.SettingsService.Settings.Widgets.Design(WidgetKind.Day).Font = "system:Segoe Fluent Icons";
+            page.OpenEditor(WidgetKind.Day);
+            var fontStatus = (TextBlock)page.FindName("FontStatus");
+            if (!fontStatus.Text.Contains("Using Bruno Ace"))
+                throw new InvalidOperationException("Saved icon font did not fall back to the selected preset.");
+            app.SettingsService.Settings.Widgets.Design(WidgetKind.Day).Font = "";
             page.OpenEditor(WidgetKind.Day);
             ((ComboBox)page.FindName("FontCategory")).SelectedItem = "Futuristic";
             Save(window, "typefaces");
+            page.OpenEditor(WidgetKind.Focus);
+            var editorScroll = (ScrollViewer)page.FindName("Scroll");
+            window.UpdateLayout();
+            editorScroll.ScrollToEnd();
+            Save(window, "placement");
+            CheckEditorText(page, dark: true);
+            ThemeService.ApplyTheme("Light");
+            Pump();
+            CheckEditorText(page, dark: false);
+            ThemeService.ApplyTheme("Dark");
             // Exercise every editor at the smallest supported window size as well.
             window.Width = 720;
             window.Height = 560;
@@ -85,6 +109,7 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
             {
                 page.OpenEditor(kind);
                 window.UpdateLayout();
+                CheckEditorText(page, dark: true);
                 if (page.FindName("Scroll") is not ScrollViewer scroll ||
                     scroll.ExtentWidth > scroll.ViewportWidth + 1)
                     throw new InvalidOperationException($"Unexpected editor overflow for {kind}.");
@@ -111,6 +136,31 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
             Pump();
         }
         finally { folder.Delete(recursive: true); }
+    }
+
+    private static void CheckEditorText(WidgetsPage page, bool dark)
+    {
+        // Plain WPF TextBlocks can inherit black even under a dark WPF UI theme.
+        static IEnumerable<TextBlock> Labels(Panel panel)
+        {
+            foreach (UIElement element in panel.Children)
+            {
+                if (element is TextBlock block) yield return block;
+                if (element is Panel child)
+                    foreach (var label in Labels(child)) yield return label;
+            }
+        }
+
+        var labels = new[] { "ToolOptions", "Advanced", "Placement" }
+            .SelectMany(name => Labels((Panel)page.FindName(name))).ToArray();
+        if (!labels.Any(t => t.Text == "Lock position"))
+            throw new InvalidOperationException("Missing position controls.");
+        foreach (var label in labels)
+        {
+            if (label.Foreground is not SolidColorBrush brush || brush.Color.A < 160 ||
+                (brush.Color.R + brush.Color.G + brush.Color.B > 3 * 128) != dark)
+                throw new InvalidOperationException($"Unreadable editor text: {label.Text} ({label.Foreground}).");
+        }
     }
 
     private static void Save(Window window, string name)

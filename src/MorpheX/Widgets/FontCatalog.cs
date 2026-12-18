@@ -15,9 +15,37 @@ internal static partial class WidgetFonts
     private static readonly string Folder = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MorpheX", "Typefaces");
     private static readonly Dictionary<string, FontFamily> Resolved = new();
+    // Resolve a single saved face at login. The full list is only checked when the picker opens.
+    private static readonly Lazy<Dictionary<string, FontFamily>> Installed = new(() =>
+        Fonts.SystemFontFamilies.DistinctBy(f => f.Source).ToDictionary(f => f.Source));
     private static readonly Lazy<List<FontChoice>> SystemFaces = new(() =>
-        Fonts.SystemFontFamilies.OrderBy(f => f.Source)
+        Installed.Value.Values.Where(IsTextFamily).OrderBy(f => f.Source)
             .Select(f => new FontChoice("system:" + f.Source, f.Source, f, "Windows")).ToList());
+
+    private static bool SupportsText(GlyphTypeface face)
+    {
+        if (face.Symbol) return false;
+        // Icon fonts may advertise Unicode but map only private-use characters.
+        var map = face.CharacterToGlyphMap;
+        foreach (char c in "0123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+            if (!map.TryGetValue(c, out ushort glyph) || glyph == 0) return false;
+        return true;
+    }
+
+    private static bool IsTextFamily(FontFamily family)
+    {
+        try
+        {
+            var face = new Typeface(family, System.Windows.FontStyles.Normal, System.Windows.FontWeights.Normal,
+                System.Windows.FontStretches.Normal);
+            return face.TryGetGlyphTypeface(out var glyphs) && SupportsText(glyphs);
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Debug(ex, "Skipping unreadable typeface");
+            return false;
+        }
+    }
 
     public static WidgetFont[] Choices(WidgetKind kind) => kind switch
     {
@@ -49,7 +77,7 @@ internal static partial class WidgetFonts
         {
             var dir = new Uri(Path.Combine(Folder, id) + Path.DirectorySeparatorChar);
             var face = Fonts.GetFontFamilies(dir).FirstOrDefault();
-            if (face == null) return null;
+            if (face == null || !IsTextFamily(face)) return null;
             return new("local:" + id, face.FamilyNames.Values.FirstOrDefault() ?? "Imported", face, "Imported");
         }
         catch (Exception ex) { Serilog.Log.Debug(ex, "Cannot load imported font"); return null; }
@@ -62,6 +90,8 @@ internal static partial class WidgetFonts
         if (ext is not (".otf" or ".ttf") || file.Length is <= 0 or > 32 * 1024 * 1024)
             throw new InvalidDataException("Choose a TTF or OTF font up to 32 MB.");
         using var input = file.OpenRead();
+        if (!SupportsText(new GlyphTypeface(new Uri(file.FullName))))
+            throw new InvalidDataException("Choose a text font with A–Z, digits and a colon.");
         string id = Convert.ToHexString(SHA256.HashData(input));
         var folder = Directory.CreateDirectory(Path.Combine(Folder, id));
         string output = Path.Combine(folder.FullName, "face" + ext);
@@ -80,7 +110,8 @@ internal static partial class WidgetFonts
         if (Resolved.TryGetValue(key, out var cached)) return cached;
         FontFamily? family = null;
         if (key.StartsWith("local:")) family = Imported(key[6..])?.Family;
-        if (key.StartsWith("system:")) family = SystemFaces.Value.Find(f => f.Key == key)?.Family;
+        if (key.StartsWith("system:") && Installed.Value.TryGetValue(key[7..], out var installed) && IsTextFamily(installed))
+            family = installed;
         if (key.StartsWith("preset:") && int.TryParse(key[7..], out int id)) family = Resolve(Clock, id);
         return family == null ? fallback : Resolved[key] = family;
     }

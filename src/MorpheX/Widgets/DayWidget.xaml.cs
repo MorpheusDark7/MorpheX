@@ -14,17 +14,14 @@ public partial class DayWidget : Window
     private readonly WidgetSettings _settings;
     private readonly DispatcherTimer _timer;
 
-
     public DayWidget(WidgetSettings settings)
     {
         InitializeComponent();
         _settings = settings;
-        WidgetFonts.PopulateMenu(FontMenu, WidgetFonts.Day, FontPreset_Click);
 
         Left = settings.DayX;
         Top  = settings.DayY;
 
-        UpdateLockState();
         UpdateDayDisplay();
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
@@ -60,7 +57,13 @@ public partial class DayWidget : Window
         };
 
         var design = settings.Design(WidgetKind.Day);
-        var brush = WidgetFonts.Ink(design, GetColorBrush(settings));
+        var preset = GetColorBrush(settings);
+        if (settings.WidgetTheme == 1)
+        {
+            if (settings.DayColorMode == 0) preset = WidgetStyles.GetWidgetForeground(true);
+            else if (settings.DayShowBackground) preset = WidgetStyles.OnLightCard(preset);
+        }
+        var brush = WidgetFonts.Ink(design, preset);
         letters.Orientation = design.Vertical ? System.Windows.Controls.Orientation.Vertical : System.Windows.Controls.Orientation.Horizontal;
         var fontFamily = WidgetFonts.Resolve(WidgetFonts.Day, settings.DayFontMode);
 
@@ -130,7 +133,7 @@ public partial class DayWidget : Window
         DrawLetters(DayLettersPanel, _settings);
 
         WidgetStyles.ApplyFrostedGlass(CardBorder, _settings.DayShowBackground, 16, new Thickness(14, 6, 14, 6), _settings.WidgetTheme == 1);
-        ToggleCardMenu.Header = _settings.DayShowBackground ? "Hide Background Card" : "Show Background Card";
+        ToggleCardMenu.Header = _settings.DayShowBackground ? "Hide background" : "Show background";
 
         if (_settings.DayGlow)
         {
@@ -153,7 +156,6 @@ public partial class DayWidget : Window
         }
 
         Opacity = Math.Clamp(_settings.DayOpacity > 0 ? _settings.DayOpacity : 1.0, 0.2, 1.0);
-        ToggleGlowMenu.Header = _settings.DayGlow ? "Hide Neon Glow" : "Show Neon Glow";
     }
 
     public void ApplyTheme() => UpdateDayDisplay();
@@ -175,13 +177,6 @@ public partial class DayWidget : Window
             10 => new SolidColorBrush(System.Windows.Media.Color.FromRgb(137, 180, 250)),      // Frost Sky (#89B4FA)
             _ => new SolidColorBrush(System.Windows.Media.Color.FromArgb(235, 255, 255, 255))
         };
-    }
-
-    private void Widget_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        if (_settings.WidgetsLocked || _settings.Design(WidgetKind.Day).Locked) return;
-        DragMove();
-        Save();
     }
 
     private void ToggleCard_Click(object sender, RoutedEventArgs e)
@@ -214,108 +209,11 @@ public partial class DayWidget : Window
         Save();
     }
 
-    private void SpacingPreset_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem item && int.TryParse(item.Tag?.ToString(), out int val))
-        {
-            _settings.Design(WidgetKind.Day).Tracking = null;
-            _settings.DaySpacingMode = val;
-            UpdateDayDisplay();
-            Save();
-        }
-    }
-
-    private void SizePreset_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem item && int.TryParse(item.Tag?.ToString(), out int val))
-        {
-            _settings.DayFontSize = val;
-            UpdateDayDisplay();
-            Save();
-        }
-    }
-
-    private void ColorPreset_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem item && int.TryParse(item.Tag?.ToString(), out int val))
-        {
-            _settings.DayColorMode = val;
-            UpdateDayDisplay();
-            Save();
-        }
-    }
-
-    private void FontPreset_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem item && int.TryParse(item.Tag?.ToString(), out int val))
-        {
-            _settings.Design(WidgetKind.Day).Font = "";
-            _settings.DayFontMode = val;
-            UpdateDayDisplay();
-            Save();
-        }
-    }
-
-    private void CasePreset_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem item && int.TryParse(item.Tag?.ToString(), out int val))
-        {
-            _settings.DayCaseMode = val;
-            UpdateDayDisplay();
-            Save();
-        }
-    }
-
-    private void LockPosition_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.Design(WidgetKind.Day).Locked = !_settings.Design(WidgetKind.Day).Locked;
-        UpdateLockState();
-        Save();
-        (Application.Current as App)?.WidgetService.RefreshLockState();
-    }
-
     public void Reposition()
     {
         Left = _settings.DayX;
         Top = _settings.DayY;
         UpdateDayDisplay();
-        UpdateLockState();
-    }
-
-    public void UpdateLockState()
-    {
-        WidgetStyles.ApplyLockState(this, CardBorder, _settings.WidgetsLocked || _settings.Design(WidgetKind.Day).Locked);
-        LockMenuItem.Header = _settings.Design(WidgetKind.Day).Locked ? "Unlock Position" : "Lock Position";
-    }
-
-    private void ToggleGlow_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.DayGlow = !_settings.DayGlow;
-        UpdateDayDisplay();
-        Save();
-    }
-
-    private void Opacity_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem item && double.TryParse(item.Tag?.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double op))
-        {
-            _settings.DayOpacity = op;
-            UpdateDayDisplay();
-            Save();
-        }
-    }
-
-    private void ReloadWidget_Click(object sender, RoutedEventArgs e)
-    {
-        var app = (App)Application.Current;
-        app?.WidgetService.ReloadWidget(this);
-    }
-
-    private void CloseWidget_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.DayEnabled = false;
-        Save();
-        Close();
     }
 
     private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)

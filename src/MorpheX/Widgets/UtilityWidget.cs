@@ -46,16 +46,7 @@ internal sealed class UtilityWidget : Window
         (Left, Top) = settings.Position(kind);
         _card.Child = _body;
         Content = _card;
-        _card.MouseLeftButtonDown += (_, e) =>
-        {
-            if (_settings.WidgetsLocked || StyleData.Locked || e.Handled) return;
-            DragMove();
-            Save();
-        };
-        var menu = ContextMenu = new ContextMenu();
-        var close = new MenuItem { Header = "Hide widget" };
-        close.Click += (_, _) => { settings.Enable(kind, false); Close(); Save(); };
-        menu.Items.Add(close);
+        ContextMenu = new ContextMenu();
         LocationChanged += (_, _) =>
         {
             settings.Move(kind, Left, Top);
@@ -153,6 +144,7 @@ internal sealed class UtilityWidget : Window
             case WidgetKind.Battery: Schedule(60); break;
             case WidgetKind.Network: Schedule(2); break;
             case WidgetKind.Photos:
+                _value.Visibility = Visibility.Collapsed;
                 _body.Children.Add(_photo);
                 _index = 0;
                 Schedule(Math.Clamp(d.PhotoSeconds, 10, 3600));
@@ -234,6 +226,8 @@ internal sealed class UtilityWidget : Window
             case WidgetKind.Photos:
                 var files = d.Items.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
                 _photo.Source = null;
+                _photo.Visibility = Visibility.Collapsed;
+                _value.Visibility = Visibility.Visible;
                 if (files.Length == 0) { _timer.Stop(); _value.Text = "Choose photos"; break; }
                 try
                 {
@@ -248,6 +242,8 @@ internal sealed class UtilityWidget : Window
                     image.EndInit();
                     image.Freeze();
                     _photo.Source = image;
+                    _photo.Visibility = Visibility.Visible;
+                    _value.Visibility = Visibility.Collapsed;
                     _value.Text = "";
                 }
                 catch { _value.Text = "Photo unavailable"; }

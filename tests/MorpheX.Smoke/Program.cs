@@ -18,6 +18,11 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        if (args is ["--widget-check"])
+        {
+            StoreScreenshots.Capture(Path.GetFullPath("dist/widget-review"));
+            return;
+        }
         if (args is ["--screenshots"])
         {
             StoreScreenshots.Capture();
@@ -111,6 +116,15 @@ internal static class Program
                 foreach (var child in group.Children)
                     foreach (var item in Runs(child)) yield return item;
         }
+
+        var fallback = new FontFamily("Segoe UI");
+        foreach (string icon in new[] { "Segoe Fluent Icons", "Segoe MDL2 Assets", "Wingdings", "Webdings" })
+        {
+            if (!ReferenceEquals(WidgetFonts.Face("system:" + icon, fallback), fallback))
+                throw new InvalidOperationException($"Saved icon font did not fall back: {icon}.");
+        }
+        if (WidgetFonts.Face("system:Segoe UI", new FontFamily("Arial")).Source != "Segoe UI")
+            throw new InvalidOperationException("A normal Windows text font was rejected.");
 
         foreach (var font in WidgetFonts.Clock.Where(f => f.Id >= 4))
         {

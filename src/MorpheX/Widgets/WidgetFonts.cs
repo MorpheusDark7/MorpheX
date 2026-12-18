@@ -1,6 +1,4 @@
-using System.Windows;
 using FontFamily = System.Windows.Media.FontFamily;
-using MenuItem = System.Windows.Controls.MenuItem;
 
 namespace MorpheX.Widgets;
 
@@ -89,21 +87,4 @@ internal static partial class WidgetFonts
         return choices[0].Family;
     }
 
-    public static void PopulateMenu(MenuItem menu, WidgetFont[] choices, RoutedEventHandler onClick)
-    {
-        // The desktop need not create or measure a menu of typefaces at login.
-        menu.Items.Add(new MenuItem { Header = "Fonts", IsEnabled = false });
-        menu.SubmenuOpened += Populate;
-        void Populate(object sender, RoutedEventArgs args)
-        {
-            menu.SubmenuOpened -= Populate;
-            menu.Items.Clear();
-            foreach (var choice in choices)
-            {
-                var item = new MenuItem { Header = choice.Name, Tag = choice.Id, FontFamily = choice.Family };
-                item.Click += onClick;
-                menu.Items.Add(item);
-            }
-        }
-    }
 }

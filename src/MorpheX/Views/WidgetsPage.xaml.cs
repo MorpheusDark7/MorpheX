@@ -52,7 +52,7 @@ public partial class WidgetsPage : Page
         _isInitializing = true;
         try
         {
-            LockWidgetsToggle.IsChecked = w.WidgetsLocked;
+            LockWidgetsToggle.IsChecked = Root.WidgetsLocked;
             SelectComboItem(WidgetThemeCombo, w.WidgetTheme);
 
             // Clock
@@ -188,8 +188,7 @@ public partial class WidgetsPage : Page
     {
         if (_isInitializing) return;
         var app = (App)Application.Current;
-        app.SettingsService.Settings.Widgets.WidgetsLocked = LockWidgetsToggle.IsChecked == true;
-        app.WidgetService.RefreshLockState();
+        app.WidgetService.LockAll(LockWidgetsToggle.IsChecked == true);
         QueueSave();
     }
 
@@ -581,7 +580,13 @@ public partial class WidgetsPage : Page
         {
             if (!IsLoaded || _isInitializing) return;
             if (_profile != Host.ProfileService.ActiveProfileId) { ShowGallery(); return; }
-            if (Gallery.Visibility == Visibility.Visible) { UpdateBadges(); return; }
+            if (Gallery.Visibility == Visibility.Visible)
+            {
+                if (LockWidgetsToggle.IsChecked != Root.WidgetsLocked) PopulateControlsFromSettings(Root);
+                UpdateBadges();
+                return;
+            }
+            if (_lockToggle != null) _lockToggle.IsChecked = Root.WidgetsLocked || Design.Locked;
             PopulateControlsFromSettings(Selected);
             VisibilityButton.Content = Selected.Enabled(_kind) ? "Hide widget" : "Add to desktop";
         });

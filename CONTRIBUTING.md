@@ -18,7 +18,7 @@ Every visible UI change includes updated screenshots of the affected parts of th
 dotnet run --project tests/MorpheX.Smoke -c Release -- --screenshots
 ```
 
-The capture command uses an isolated settings folder, the shipped library and a WPF window outside the visible desktop. It overwrites the seven 1920 × 1080 PNGs in the [gallery](README.md#screenshots). Inspect each image for legibility and sensitive data. Add a capture to [StoreScreenshots.cs](tests/MorpheX.Smoke/StoreScreenshots.cs) for a new important view and update the gallery. Use a clean test desktop for interactions that require the desktop itself. Exclude the earlier font specimen from Store uploads.
+The capture command uses an isolated settings folder, the shipped library and a WPF window outside the visible desktop. It overwrites the eight 1920 × 1080 PNGs in the [gallery](README.md#screenshots). Inspect each image for legibility and sensitive data. Add a capture to [StoreScreenshots.cs](tests/MorpheX.Smoke/StoreScreenshots.cs) for a new important view and update the gallery. Use a clean test desktop for interactions that require the desktop itself. Exclude the earlier font specimen from Store uploads.
 
 ## Verify changes
 
@@ -30,6 +30,8 @@ Run `dotnet run --project tests/MorpheX.Smoke -c Release` from the repository ro
 4. Resize with each edge, move grouped widgets, undo and redo, and test two displays with different scaling. Switch between a layout with two clocks and an empty one. Confirm the correct fonts, notes, positions and time zones return.
 5. Check that Weather waits for a location, handles denied permission, and clears saved coordinates. Check the media visualizer through sound, silence and resumed playback.
 6. Run `dotnet list src/MorpheX/MorpheX.csproj package --vulnerable --include-transitive` and `git diff --check`.
+
+Use `dotnet run --project tests/MorpheX.Smoke -c Release -- --widget-check` on a Windows desktop to check both themes, the right-click menus and individual locks. Inspect the generated review sheets in `dist/widget-review/`. These use test data and local system readings. Keep them separate from the Store images. For menu changes, copy only the two reviewed menu PNGs to `docs/images/` and update the README.
 
 ## Package for Windows
 

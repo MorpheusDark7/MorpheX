@@ -27,7 +27,6 @@ public partial class CalendarWidget : Window
         Top  = settings.CalendarY;
 
         ApplyTheme();
-        UpdateLockState();
 
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
         timer.Tick += (_, _) => { var n = DateTime.Now; if (n.Date != _lastRenderedDay) ApplyTheme(); };
@@ -49,8 +48,8 @@ public partial class CalendarWidget : Window
 
         Opacity = Math.Clamp(_settings.CalendarOpacity > 0 ? _settings.CalendarOpacity : 1.0, 0.2, 1.0);
 
-        ToggleCardMenu.Header = _settings.CalendarShowBackground ? "Hide Background Card" : "Show Background Card";
-        ToggleWeekStartMenu.Header = _settings.CalendarStartOnMonday ? "Start Week on Sunday" : "Start Week on Monday";
+        ToggleCardMenu.Header = _settings.CalendarShowBackground ? "Hide background" : "Show background";
+        ToggleWeekStartMenu.Header = _settings.CalendarStartOnMonday ? "Start week on Sunday" : "Start week on Monday";
 
         BuildDayHeaders();
         RenderMonth(DateTime.Now);
@@ -69,7 +68,7 @@ public partial class CalendarWidget : Window
         bool isLight = _settings.WidgetTheme == 1;
         DayHeaders.Children.Clear();
         var headerBrush = isLight
-            ? new SolidColorBrush(Color.FromArgb(160, 60, 50, 40))
+            ? new SolidColorBrush(Color.FromArgb(230, 60, 50, 40))
             : new SolidColorBrush(Color.FromArgb(180, 255, 255, 255));
 
         var days = _settings.CalendarStartOnMonday
@@ -118,7 +117,7 @@ public partial class CalendarWidget : Window
             ? new SolidColorBrush(Color.FromArgb(235, 34, 30, 24))
             : new SolidColorBrush(Color.FromArgb(240, 255, 255, 255));
         var weekendFg = isLight
-            ? new SolidColorBrush(Color.FromArgb(150, 80, 70, 60))
+            ? new SolidColorBrush(Color.FromArgb(225, 67, 61, 54))
             : new SolidColorBrush(Color.FromArgb(170, 255, 255, 255));
 
         double pillSize = _settings.CalendarFontSize switch { 0 => 18, 2 => 26, _ => 22 };
@@ -189,69 +188,12 @@ public partial class CalendarWidget : Window
         Save();
     }
 
-    private void ColorPreset_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem item && int.TryParse(item.Tag?.ToString(), out int col))
-        {
-            _settings.CalendarColorMode = col;
-            ApplyTheme();
-            Save();
-        }
-    }
-
-    private void SizePreset_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem item && int.TryParse(item.Tag?.ToString(), out int sz))
-        {
-            _settings.CalendarFontSize = sz;
-            ApplyTheme();
-            Save();
-        }
-    }
-
-    private void Opacity_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem item && double.TryParse(item.Tag?.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double op))
-        {
-            _settings.CalendarOpacity = op;
-            ApplyTheme();
-            Save();
-        }
-    }
-
-    private void ReloadWidget_Click(object sender, RoutedEventArgs e)
-    {
-        var app = (App)Application.Current;
-        app?.WidgetService.ReloadWidget(this);
-    }
-
-    private void Widget_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    { if (_settings.WidgetsLocked || _settings.Design(WidgetKind.Calendar).Locked) return; DragMove(); Save(); }
-
-    private void LockPosition_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.Design(WidgetKind.Calendar).Locked = !_settings.Design(WidgetKind.Calendar).Locked;
-        UpdateLockState();
-        Save();
-        (Application.Current as App)?.WidgetService.RefreshLockState();
-    }
-
     public void Reposition()
     {
         Left = _settings.CalendarX;
         Top = _settings.CalendarY;
         ApplyTheme();
-        UpdateLockState();
     }
-
-    public void UpdateLockState()
-    {
-        WidgetStyles.ApplyLockState(this, CardBorder, _settings.WidgetsLocked || _settings.Design(WidgetKind.Calendar).Locked);
-        LockMenuItem.Header = _settings.Design(WidgetKind.Calendar).Locked ? "Unlock Position" : "Lock Position";
-    }
-
-    private void CloseWidget_Click(object sender, RoutedEventArgs e)
-    { _settings.CalendarEnabled = false; Save(); Close(); }
 
     private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     { _settings.CalendarX = Left; _settings.CalendarY = Top; Save(); }

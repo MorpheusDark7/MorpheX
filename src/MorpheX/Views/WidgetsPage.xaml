@@ -63,9 +63,9 @@
                     <StackPanel Grid.Column="0" Margin="0,0,12,0">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <ui:SymbolIcon Symbol="LockClosed24" Margin="0,0,8,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
-                            <TextBlock Text="Lock Widget Positions" Style="{StaticResource SettingLabelStyle}"/>
+                            <TextBlock Text="Lock all widgets" Style="{StaticResource SettingLabelStyle}"/>
                         </StackPanel>
-                        <TextBlock Text="Pin all widgets in place so they cannot be accidentally moved." Style="{StaticResource SettingDescriptionStyle}"/>
+                        <TextBlock Text="Unlock one widget from its right-click menu. Turning this switch off clears all position locks." Style="{StaticResource SettingDescriptionStyle}"/>
                     </StackPanel>
                     <ui:ToggleSwitch
                         x:Name="LockWidgetsToggle"
@@ -101,7 +101,8 @@
             </Border>
             </StackPanel>
 
-            <StackPanel x:Name="Editor" Visibility="Collapsed">
+            <StackPanel x:Name="Editor" Visibility="Collapsed"
+                        TextElement.Foreground="{DynamicResource TextFillColorPrimaryBrush}">
                 <Border x:Name="Backdrop" Height="230" CornerRadius="10" Margin="0,20,0,14" Padding="16">
                     <Viewbox Stretch="Uniform" StretchDirection="DownOnly">
                         <ContentControl x:Name="Preview" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>

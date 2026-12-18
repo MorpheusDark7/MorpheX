@@ -30,7 +30,6 @@ public partial class SystemMonitorWidget : Window
         Top  = settings.SystemMonitorY;
 
         ApplyStylingAndLayout();
-        UpdateLockState();
 
         Loaded  += OnLoaded;
         Closing += OnClosing;
@@ -121,6 +120,13 @@ public partial class SystemMonitorWidget : Window
         double thickness = _settings.SysMonSize switch { 0 => 2.8, 1 => 3.5, 2 => 4.2, 3 => 5.0, _ => 3.5 };
 
         var (arcBrush, trackBrush, textBrush, labelBrush, glow) = GetColorScheme();
+        if (_settings.WidgetTheme == 1 && _settings.SysMonShowBackground)
+        {
+            arcBrush = WidgetStyles.OnLightCard(arcBrush);
+            trackBrush = WidgetStyles.GetWidgetForeground(true, .14);
+            textBrush = WidgetStyles.GetWidgetForeground(true);
+            labelBrush = WidgetStyles.GetWidgetForeground(true);
+        }
 
         // 1. Rebuild CirclesHost panel layout
         Panel newHost = _settings.SysMonOrientation switch
@@ -181,13 +187,8 @@ public partial class SystemMonitorWidget : Window
         WidgetStyles.ApplyFrostedGlass(CardBorder, _settings.SysMonShowBackground, 16, _settings.SysMonShowBackground ? new Thickness(10) : new Thickness(4), _settings.WidgetTheme == 1);
 
         // Update menu checkmarks
-        ToggleCardMenu.Header = _settings.SysMonShowBackground ? "Hide Background Card" : "Show Background Card";
-        ToggleLabelsMenu.Header = _settings.SysMonShowLabels ? "Hide Meter Labels" : "Show Meter Labels";
-        ToggleGlowMenu.Header = _settings.SysMonGlow ? "Hide Neon Glow" : "Show Neon Glow";
-        ToggleCpuMenu.IsChecked  = _settings.SysMonShowCpu;
-        ToggleRamMenu.IsChecked  = _settings.SysMonShowRam;
-        ToggleGpuMenu.IsChecked  = _settings.SysMonShowGpu;
-        ToggleDiskMenu.IsChecked = _settings.SysMonShowDisk;
+        ToggleCardMenu.Header = _settings.SysMonShowBackground ? "Hide background" : "Show background";
+        ToggleLabelsMenu.Header = _settings.SysMonShowLabels ? "Hide meter labels" : "Show meter labels";
 
         // Force arc redraw with current metrics
         if (_metricsService?.CurrentMetrics != null)
@@ -260,43 +261,6 @@ public partial class SystemMonitorWidget : Window
         };
     }
 
-    private void Widget_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
-    {
-        if (_settings.WidgetsLocked || _settings.Design(WidgetKind.SystemMonitor).Locked) return;
-        DragMove();
-        Save();
-    }
-
-    private void SizePreset_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem item && int.TryParse(item.Tag?.ToString(), out int val))
-        {
-            _settings.SysMonSize = val;
-            ApplyStylingAndLayout();
-            Save();
-        }
-    }
-
-    private void ColorPreset_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem item && int.TryParse(item.Tag?.ToString(), out int val))
-        {
-            _settings.SysMonColorMode = val;
-            ApplyStylingAndLayout();
-            Save();
-        }
-    }
-
-    private void LayoutPreset_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem item && int.TryParse(item.Tag?.ToString(), out int val))
-        {
-            _settings.SysMonOrientation = val;
-            ApplyStylingAndLayout();
-            Save();
-        }
-    }
-
     private void ToggleCard_Click(object sender, RoutedEventArgs e)
     {
         _settings.SysMonShowBackground = !_settings.SysMonShowBackground;
@@ -304,54 +268,11 @@ public partial class SystemMonitorWidget : Window
         Save();
     }
 
-    private void ToggleCpu_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.SysMonShowCpu = !_settings.SysMonShowCpu;
-        ApplyStylingAndLayout();
-        Save();
-    }
-
-    private void ToggleRam_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.SysMonShowRam = !_settings.SysMonShowRam;
-        ApplyStylingAndLayout();
-        Save();
-    }
-
-    private void ToggleGpu_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.SysMonShowGpu = !_settings.SysMonShowGpu;
-        ApplyStylingAndLayout();
-        Save();
-    }
-
-    private void ToggleDisk_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.SysMonShowDisk = !_settings.SysMonShowDisk;
-        ApplyStylingAndLayout();
-        Save();
-    }
-
-    private void LockPosition_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.Design(WidgetKind.SystemMonitor).Locked = !_settings.Design(WidgetKind.SystemMonitor).Locked;
-        UpdateLockState();
-        Save();
-        (Application.Current as App)?.WidgetService.RefreshLockState();
-    }
-
     public void Reposition()
     {
         Left = _settings.SystemMonitorX;
         Top = _settings.SystemMonitorY;
         ApplyStylingAndLayout();
-        UpdateLockState();
-    }
-
-    public void UpdateLockState()
-    {
-        WidgetStyles.ApplyLockState(this, CardBorder, _settings.WidgetsLocked || _settings.Design(WidgetKind.SystemMonitor).Locked);
-        LockMenuItem.Header = _settings.Design(WidgetKind.SystemMonitor).Locked ? "Unlock Position" : "Lock Position";
     }
 
     private void ToggleLabels_Click(object sender, RoutedEventArgs e)
@@ -359,36 +280,6 @@ public partial class SystemMonitorWidget : Window
         _settings.SysMonShowLabels = !_settings.SysMonShowLabels;
         ApplyStylingAndLayout();
         Save();
-    }
-
-    private void ToggleGlow_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.SysMonGlow = !_settings.SysMonGlow;
-        ApplyStylingAndLayout();
-        Save();
-    }
-
-    private void Opacity_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem item && double.TryParse(item.Tag?.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double op))
-        {
-            _settings.SysMonOpacity = op;
-            ApplyStylingAndLayout();
-            Save();
-        }
-    }
-
-    private void ReloadWidget_Click(object sender, RoutedEventArgs e)
-    {
-        var app = (App)Application.Current;
-        app?.WidgetService.ReloadWidget(this);
-    }
-
-    private void CloseWidget_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.SystemMonitorEnabled = false;
-        Save();
-        Close();
     }
 
     private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)

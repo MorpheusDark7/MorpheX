@@ -23,7 +23,6 @@ public partial class NotesWidget : Window
         Height = Math.Max(100, settings.NotesHeight);
 
         ApplyTheme();
-        UpdateLockState();
 
         Loaded  += OnLoaded;
         Closing += OnClosing;
@@ -55,6 +54,11 @@ public partial class NotesWidget : Window
             _ => (WidgetStyles.GetWidgetForeground(isLight), WidgetStyles.GetWidgetSubtleForeground(isLight))
         };
 
+        if (isLight && _settings.NotesShowBackground && _settings.NotesColorMode != 0)
+        {
+            textBrush = WidgetStyles.OnLightCard(textBrush);
+            headerBrush = WidgetStyles.GetWidgetSubtleForeground(true);
+        }
         HeaderTitleText.Foreground = headerBrush;
         NoteText.Foreground = textBrush;
         NoteText.CaretBrush = textBrush;
@@ -62,7 +66,7 @@ public partial class NotesWidget : Window
         Opacity = Math.Clamp(_settings.NotesOpacity > 0 ? _settings.NotesOpacity : 1.0, 0.2, 1.0);
 
         if (ToggleCardMenu != null)
-            ToggleCardMenu.Header = _settings.NotesShowBackground ? "Hide Background Card" : "Show Background Card";
+            ToggleCardMenu.Header = _settings.NotesShowBackground ? "Hide background" : "Show background";
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -71,29 +75,11 @@ public partial class NotesWidget : Window
         _loading = false;
     }
 
-    private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        if (_settings.WidgetsLocked || _settings.Design(WidgetKind.Notes).Locked) return;
-        if (e.LeftButton == MouseButtonState.Pressed)
-        {
-            DragMove();
-            Save();
-        }
-    }
-
     private void NoteText_Changed(object sender, System.Windows.Controls.TextChangedEventArgs e)
     {
         if (_loading) return;
         _settings.NotesText = NoteText.Text;
         DebouncedSave();
-    }
-
-    private void LockPosition_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.Design(WidgetKind.Notes).Locked = !_settings.Design(WidgetKind.Notes).Locked;
-        UpdateLockState();
-        Save();
-        (Application.Current as App)?.WidgetService.RefreshLockState();
     }
 
     public void Reposition()
@@ -104,13 +90,6 @@ public partial class NotesWidget : Window
         if (_settings.NotesHeight > 50) Height = _settings.NotesHeight;
         NoteText.Text = _settings.NotesText ?? string.Empty;
         ApplyTheme();
-        UpdateLockState();
-    }
-
-    public void UpdateLockState()
-    {
-        WidgetStyles.ApplyLockState(this, HeaderPanel, _settings.WidgetsLocked || _settings.Design(WidgetKind.Notes).Locked, hasResizeGrip: true);
-        LockMenuItem.Header = _settings.Design(WidgetKind.Notes).Locked ? "Unlock Position" : "Lock Position";
     }
 
     private void ToggleCard_Click(object sender, RoutedEventArgs e)
@@ -118,58 +97,6 @@ public partial class NotesWidget : Window
         _settings.NotesShowBackground = !_settings.NotesShowBackground;
         ApplyTheme();
         Save();
-    }
-
-    private void ColorPreset_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is System.Windows.Controls.MenuItem item && int.TryParse(item.Tag?.ToString(), out int c))
-        {
-            _settings.NotesColorMode = c;
-            ApplyTheme();
-            Save();
-        }
-    }
-
-    private void SizePreset_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is System.Windows.Controls.MenuItem item && int.TryParse(item.Tag?.ToString(), out int sz))
-        {
-            _settings.NotesFontSize = sz;
-            ApplyTheme();
-            Save();
-        }
-    }
-
-    private void Opacity_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is System.Windows.Controls.MenuItem item && double.TryParse(item.Tag?.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double op))
-        {
-            _settings.NotesOpacity = op;
-            ApplyTheme();
-            Save();
-        }
-    }
-
-    private void ReloadWidget_Click(object sender, RoutedEventArgs e)
-    {
-        var app = (App)Application.Current;
-        app?.WidgetService.ReloadWidget(this);
-    }
-
-    private void ResetSize_Click(object sender, RoutedEventArgs e)
-    {
-        Width  = 220;
-        Height = 160;
-        _settings.NotesWidth  = Width;
-        _settings.NotesHeight = Height;
-        Save();
-    }
-
-    private void CloseWidget_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.NotesEnabled = false;
-        Save();
-        Close();
     }
 
     private void OnSizeChanged(object sender, SizeChangedEventArgs e)

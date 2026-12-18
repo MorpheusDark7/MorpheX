@@ -19,9 +19,8 @@ public partial class CustomTextInputDialog : Window
     {
         int len = InputBox.Text.Length;
         CharCounter.Text = len + " / 20";
-        CharCounter.Foreground = len >= 18
-            ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(251, 146, 60))
-            : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(96, 96, 128));
+        CharCounter.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty,
+            len >= 18 ? "TextFillColorPrimaryBrush" : "TextFillColorSecondaryBrush");
     }
 
     private void InputBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
