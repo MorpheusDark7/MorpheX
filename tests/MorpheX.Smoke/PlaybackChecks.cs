@@ -106,7 +106,12 @@ internal static class PlaybackChecks
                 if (players.Any(p => p.State != WallpaperState.Paused)) throw new InvalidOperationException("Short pause unloaded a player.");
                 Measure("Paused");
                 var since = (Dictionary<string, DateTime>)typeof(PlaybackService).GetField("_pausedSince", flags)!.GetValue(playback)!;
-                since["left"] = DateTime.UtcNow.AddMinutes(-2);
+                since["left"] = DateTime.UtcNow.AddHours(-2);
+                playback.PollNow();
+                Wait(250);
+                if (players.Any(p => p.State != WallpaperState.Paused))
+                    throw new InvalidOperationException("The default must retain the paused video indefinitely.");
+                settings.Settings.Performance.UnloadPausedAfter = UnloadDelay.ThirtySeconds;
                 playback.PollNow();
                 Wait(250);
                 if (players[0].State != WallpaperState.Unloaded || players[1].State != WallpaperState.Paused)
@@ -116,6 +121,7 @@ internal static class PlaybackChecks
                 Wait(800);
                 if (players.Any(p => p.State != WallpaperState.Unloaded)) throw new InvalidOperationException("Video memory was not released.");
                 Measure("Unloaded");
+                settings.Settings.Performance.UnloadPausedAfter = UnloadDelay.Never;
                 var positions = players.Select(p => p.PlaybackPosition).ToArray();
                 playback.Resume();
                 Wait(1400);

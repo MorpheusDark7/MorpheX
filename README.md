@@ -110,7 +110,7 @@ The gallery is refreshed for major redesigns. See the [screenshot workflow](CONT
 
 For lower resource use during games, select a fullscreen pause rule. **When completely covered** also recognizes windows snapped side by side. A still image avoids continuous video decoding. The system monitor and visualizer each do extra work while enabled.
 
-Pausing stops video playback and keeps the decoder ready for a fast resume. To free video buffers during long pauses, open **Settings → Performance → Release paused video memory**. Choose a delay from 30 seconds to one hour. The Windows background appears when the player unloads, and restarting the video can take a moment. **Never** keeps the paused frame available. New profiles default to 30 seconds. Existing profiles keep their saved delay, including **Never**. Hardware acceleration controls which processor decodes video. Memory use also depends on the resolution, codec and number of players.
+New installations and new profiles default to **Never** under **Settings → Performance → Release paused video memory**. This keeps the paused wallpaper visible and ready to resume. Existing profiles keep their saved setting. If you choose a delay from 30 seconds to one hour, MorpheX frees video buffers after that delay. The Windows background then appears until playback resumes. Hardware acceleration controls which processor decodes video. Memory use also depends on the resolution, codec and number of players.
 
 ## Data and privacy
 

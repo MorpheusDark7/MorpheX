@@ -171,7 +171,7 @@ internal static class WidgetChecks
         if (widgets.Copies.Count != 0 || Enum.GetValues<WidgetKind>().Any(widgets.Enabled) ||
             settings.MonitorAssignments.Count != 0 || app.WidgetService.Frames.Count != 0 ||
             widgets.NotesText == "Weekend plans" || settings.Playback.PlaybackRate != 1 ||
-            settings.Performance.UnloadPausedAfter != Core.Models.UnloadDelay.ThirtySeconds)
+            settings.Performance.UnloadPausedAfter != Core.Models.UnloadDelay.Never)
             throw new InvalidOperationException("New profile inherited the outgoing scene.");
         widgets.NotesText = "Empty desktop";
         Switch(original);
