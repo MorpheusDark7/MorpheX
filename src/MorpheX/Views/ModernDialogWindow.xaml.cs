@@ -1,8 +1,5 @@
 using System.Windows;
-using System.Windows.Input;
-using System.Windows.Media;
-using WpfColor = System.Windows.Media.Color;
-using WpfColorConverter = System.Windows.Media.ColorConverter;
+using Wpf.Ui.Controls;
 using WpfApplication = System.Windows.Application;
 
 namespace MorpheX.Views;
@@ -16,7 +13,7 @@ public enum ModernDialogIcon
     Success
 }
 
-public partial class ModernDialogWindow : Window
+public partial class ModernDialogWindow : DialogWindow
 {
     public bool Result { get; private set; }
 
@@ -46,100 +43,36 @@ public partial class ModernDialogWindow : Window
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
         }
 
-        WindowTitleText.Text  = title;
-        HeadingText.Text      = heading;
-        MessageText.Text      = message;
+        Title = heading;
+        System.Windows.Automation.AutomationProperties.SetName(this, $"{title} — {heading}");
+        Tag = icon switch
+        {
+            ModernDialogIcon.Success => SymbolRegular.CheckmarkCircle24,
+            ModernDialogIcon.Question => SymbolRegular.QuestionCircle24,
+            ModernDialogIcon.Error => SymbolRegular.ErrorCircle24,
+            ModernDialogIcon.Warning => SymbolRegular.Warning24,
+            _ => SymbolRegular.Info24
+        };
+        MessageText.Text = message;
         PrimaryButton.Content = primaryText;
-
-        if (string.IsNullOrWhiteSpace(secondaryText))
-            SecondaryButton.Visibility = Visibility.Collapsed;
-        else
+        SecondaryButton.Content = secondaryText;
+        bool choice = !string.IsNullOrWhiteSpace(secondaryText);
+        SecondaryButton.Visibility = choice ? Visibility.Visible : Visibility.Collapsed;
+        PrimaryButton.IsDefault = !choice;
+        if (choice && icon == ModernDialogIcon.Warning) PrimaryButton.Appearance = ControlAppearance.Danger;
+        Loaded += (_, _) =>
         {
-            SecondaryButton.Visibility = Visibility.Visible;
-            SecondaryButton.Content    = secondaryText;
-        }
-
-        ApplyIconStyle(icon);
-    }
-
-    private static SolidColorBrush Brush(string hex) =>
-        new((WpfColor)WpfColorConverter.ConvertFromString(hex));
-
-    private void ApplyIconStyle(ModernDialogIcon icon)
-    {
-        // Colour the heading and primary button to match the severity
-        switch (icon)
-        {
-            case ModernDialogIcon.Info:
-                HeadingText.Foreground   = Brush("#C0CCFF");
-                PrimaryButton.Background = Brush("#2952CC");
-                break;
-
-            case ModernDialogIcon.Warning:
-                HeadingText.Foreground   = Brush("#FBBF24");
-                PrimaryButton.Background = Brush("#7C4B00");
-                break;
-
-            case ModernDialogIcon.Error:
-                HeadingText.Foreground   = Brush("#F87171");
-                PrimaryButton.Background = Brush("#8B1A1A");
-                break;
-
-            case ModernDialogIcon.Question:
-                HeadingText.Foreground   = Brush("#C4B5FD");
-                PrimaryButton.Background = Brush("#3B3BCC");
-                break;
-
-            case ModernDialogIcon.Success:
-                HeadingText.Foreground   = Brush("#34D399");
-                PrimaryButton.Background = Brush("#065F46");
-                break;
-        }
-    }
-
-    private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        if (e.LeftButton == MouseButtonState.Pressed) DragMove();
+            if (InputTextBox.IsVisible) return;
+            if (choice) SecondaryButton.Focus();
+            else PrimaryButton.Focus();
+        };
     }
 
     private void PrimaryButton_Click(object sender, RoutedEventArgs e)
     {
         Result = true;
         DialogResult = true;
-        Close();
     }
-
-    private void SecondaryButton_Click(object sender, RoutedEventArgs e)
-    {
-        Result = false;
-        DialogResult = false;
-        Close();
-    }
-
-    private void CloseButton_Click(object sender, RoutedEventArgs e)
-    {
-        Result = false;
-        DialogResult = false;
-        Close();
-    }
-
-    private void InputTextBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
-    {
-        if (e.Key == Key.Enter)
-        {
-            Result = true;
-            DialogResult = true;
-            Close();
-        }
-        else if (e.Key == Key.Escape)
-        {
-            Result = false;
-            DialogResult = false;
-            Close();
-        }
-    }
-
-    // ─── Static Convenience API ──────────────────────────────────────────────
 
     public static string? Prompt(
         string title,
@@ -154,6 +87,8 @@ public partial class ModernDialogWindow : Window
         var dlg = new ModernDialogWindow(title, heading, message, primaryText, secondaryText, icon, owner);
         dlg.InputTextBox.Visibility = Visibility.Visible;
         dlg.InputTextBox.Text = defaultText;
+        dlg.PrimaryButton.IsDefault = true;
+        System.Windows.Automation.AutomationProperties.SetName(dlg.InputTextBox, heading);
         dlg.Loaded += (_, _) =>
         {
             dlg.InputTextBox.Focus();

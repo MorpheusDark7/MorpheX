@@ -1,65 +1,39 @@
 using System.Windows;
-using System.Windows.Input;
-using System.Windows.Media;
+using Wpf.Ui.Controls;
 
 namespace MorpheX.Views;
 
-public partial class ProfileNameDialog : Window
+public enum ProfileAction { Create, Rename, Copy }
+
+public partial class ProfileNameDialog : DialogWindow
 {
     public string ProfileName { get; private set; } = string.Empty;
-    public bool IncludeWallpaper => IncludeWallpaperCheck.IsChecked == true;
 
-    public ProfileNameDialog(string currentName = "", string title = "Desktop Profile", string heading = "Name your profile", bool showWallpaperCheck = true)
+    public ProfileNameDialog(string currentName, ProfileAction action = ProfileAction.Create)
     {
         InitializeComponent();
-        TitleLabel.Text = title;
-        HeadingLabel.Text = heading;
+        (Title, Tag, DescriptionLabel.Text, OkButton.Content) = action switch
+        {
+            ProfileAction.Rename => ("Rename profile", SymbolRegular.Edit24,
+                "Only the name will change. Your desktop layout stays the same.", "Rename"),
+            ProfileAction.Copy => ("Save as copy", SymbolRegular.Copy24,
+                "Copy the current widgets, wallpapers and settings into a separate profile.", "Save copy"),
+            _ => ("New profile", SymbolRegular.Layer24,
+                "Start with no widgets or wallpapers. Your current desktop will be saved before you switch.", "Create profile")
+        };
         InputBox.Text = currentName;
-        InputBox.SelectAll();
-
-        IncludeWallpaperCheck.Visibility = showWallpaperCheck ? Visibility.Visible : Visibility.Collapsed;
-
-        Loaded += (_, _) => InputBox.Focus();
+        Loaded += (_, _) => { InputBox.Focus(); InputBox.SelectAll(); };
     }
 
     private void InputBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
     {
-        int len = InputBox.Text.Length;
-        CharCounter.Text = $"{len} / 28";
-        CharCounter.Foreground = len >= 26
-            ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(251, 146, 60))
-            : new SolidColorBrush(System.Windows.Media.Color.FromRgb(96, 96, 128));
-    }
-
-    private void InputBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
-    {
-        if (e.Key == System.Windows.Input.Key.Enter)
-        {
-            e.Handled = true;
-            Ok_Click(sender, e);
-        }
+        CharCounter.Text = $"{InputBox.Text.Length} / {InputBox.MaxLength}";
+        if (OkButton != null) OkButton.IsEnabled = !string.IsNullOrWhiteSpace(InputBox.Text);
     }
 
     private void Ok_Click(object sender, RoutedEventArgs e)
     {
-        var text = InputBox.Text.Trim();
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            text = "Profile " + DateTime.Now.ToString("MMM d");
-        }
-        ProfileName = text;
-        DialogResult = true;
-        Close();
-    }
-
-    private void Cancel_Click(object sender, RoutedEventArgs e)
-    {
-        DialogResult = false;
-        Close();
-    }
-
-    private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        if (e.LeftButton == MouseButtonState.Pressed) DragMove();
+        ProfileName = InputBox.Text.Trim();
+        if (ProfileName.Length > 0) DialogResult = true;
     }
 }

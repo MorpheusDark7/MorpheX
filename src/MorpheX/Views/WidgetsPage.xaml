@@ -7,6 +7,32 @@
     Title="Widgets">
 
     <Page.Resources>
+        <Style x:Key="GalleryFilter" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Tab" Background="Transparent" Padding="13,8" CornerRadius="6"
+                                BorderBrush="Transparent" BorderThickness="1">
+                            <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" FontWeight="SemiBold"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Tab" Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Tab" Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
+                                <Setter TargetName="Tab" Property="BorderBrush" Value="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Tab" Property="BorderBrush" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="EditorHeading" TargetType="Label">
             <Setter Property="Margin" Value="0,28,0,12"/>
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
@@ -56,17 +82,27 @@
             </StackPanel>
 
             <StackPanel x:Name="Gallery">
-                <TextBlock Text="Time and date" Style="{StaticResource SectionHeaderStyle}"/>
+                <DockPanel Margin="0,20,10,0">
+                    <ui:Button x:Name="ClearWidgets" DockPanel.Dock="Right" Icon="{ui:SymbolIcon Dismiss24}"
+                               Content="Clear all" Click="ClearAll_Click" ToolTip="Turn off every widget in this profile"/>
+                    <WrapPanel KeyboardNavigation.DirectionalNavigation="Cycle">
+                        <RadioButton x:Name="FilterAll" Style="{StaticResource GalleryFilter}" GroupName="Status" IsChecked="True" Checked="Filter_Checked"/>
+                        <RadioButton x:Name="FilterOn" Style="{StaticResource GalleryFilter}" GroupName="Status" Margin="5,0" Checked="Filter_Checked"/>
+                        <RadioButton x:Name="FilterOff" Style="{StaticResource GalleryFilter}" GroupName="Status" Checked="Filter_Checked"/>
+                    </WrapPanel>
+                </DockPanel>
+                <TextBlock x:Name="NoMatches" Margin="0,26,0,8" Style="{StaticResource PageSubtitleStyle}" TextWrapping="Wrap"/>
+                <TextBlock x:Name="TimeHeading" Text="Time and date" Style="{StaticResource SectionHeaderStyle}"/>
                 <UniformGrid x:Name="TimeGallery" Columns="3"/>
                 <StackPanel x:Name="CopiesPanel">
                     <TextBlock Text="Your copies" Style="{StaticResource SectionHeaderStyle}"/>
                     <UniformGrid x:Name="CopiesGallery" Columns="3"/>
                 </StackPanel>
-                <TextBlock Text="On your desktop" Style="{StaticResource SectionHeaderStyle}"/>
+                <TextBlock x:Name="DesktopHeading" Text="Desktop" Style="{StaticResource SectionHeaderStyle}"/>
                 <UniformGrid x:Name="DesktopGallery" Columns="3"/>
-                <TextBlock Text="Tools" Style="{StaticResource SectionHeaderStyle}"/>
+                <TextBlock x:Name="ToolsHeading" Text="Tools" Style="{StaticResource SectionHeaderStyle}"/>
                 <UniformGrid x:Name="ToolsGallery" Columns="3"/>
-                <TextBlock Text="All widgets" Style="{StaticResource SectionHeaderStyle}"/>
+                <TextBlock Text="Widget settings" Style="{StaticResource SectionHeaderStyle}"/>
                             <!-- Lock All Widgets ─────────────────────────────────── -->
             <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"

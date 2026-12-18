@@ -9,6 +9,7 @@ using System.Windows.Threading;
 using MorpheX.Core.Configuration;
 using MorpheX.Services;
 using MorpheX.Widgets;
+using MorpheX.Views;
 using Application = System.Windows.Application;
 using Button = System.Windows.Controls.Button;
 using Brush = System.Windows.Media.Brush;
@@ -33,7 +34,7 @@ public partial class WidgetsPage
     private WidgetDesign Design => Selected.Design(_kind);
     private readonly DispatcherTimer _save = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private readonly Dictionary<string, ImageBrush> _images = [];
-    private readonly List<(TextBlock Badge, WidgetKind Kind, WidgetSettings Options)> _badges = [];
+    private readonly List<(TextBlock Badge, WidgetKind Kind, WidgetSettings Options, Button Tile)> _badges = [];
 
     private void SetupGallery()
     {
@@ -83,6 +84,7 @@ public partial class WidgetsPage
     {
         Preview.Content = null;
         _copy = null;
+        if (_profile != Host.ProfileService.ActiveProfileId) FilterAll.IsChecked = true;
         _profile = Host.ProfileService.ActiveProfileId;
         PageHeading.Text = "Widgets";
         Editor.Visibility = BackButton.Visibility = Visibility.Collapsed;
@@ -102,16 +104,52 @@ public partial class WidgetsPage
         Reveal(Gallery);
     }
 
+    private void Filter_Checked(object sender, RoutedEventArgs e)
+    {
+        if (IsLoaded && _badges.Count > 0) UpdateBadges();
+    }
+
+    private async void ClearAll_Click(object sender, RoutedEventArgs e)
+    {
+        var id = _profile;
+        var profile = Host.ProfileService.Profiles.FirstOrDefault(p => p.Id == id);
+        if (profile == null || !ModernDialogWindow.Confirm("Widgets", "Clear all widgets?",
+            $"Turn off every widget and copy in “{profile.Name}”? Your notes, positions and styles will be kept.",
+            "Clear all", "Cancel", ModernDialogIcon.Warning) || id != Host.ProfileService.ActiveProfileId) return;
+
+        _save.Stop();
+        Host.WidgetService.ClearAll();
+        FilterAll.IsChecked = true;
+        UpdateBadges();
+        await Host.SettingsService.SaveAsync();
+    }
+
     private void UpdateBadges()
     {
         int count = Enum.GetValues<K>().Count(Root.Enabled) + Root.Copies.Count(c => c.Options.Enabled(c.Kind));
-        foreach (var (badge, kind, options) in _badges)
+        FilterAll.Content = $"All  {_badges.Count}";
+        FilterOn.Content = $"On desktop  {count}";
+        FilterOff.Content = $"Off  {_badges.Count - count}";
+        ClearWidgets.IsEnabled = count > 0;
+        int visible = 0;
+        foreach (var (badge, kind, options, tile) in _badges)
         {
             bool enabled = options.Enabled(kind);
-            badge.Text = enabled ? "On" : "Add";
+            bool show = FilterAll.IsChecked == true || (FilterOn.IsChecked == true) == enabled;
+            tile.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            if (show) visible++;
+            badge.Text = enabled ? "On" : "Off";
             badge.SetResourceReference(TextBlock.ForegroundProperty,
                 enabled ? "AccentTextFillColorPrimaryBrush" : "TextFillColorSecondaryBrush");
         }
+        static Visibility Group(Panel panel) => panel.Children.Cast<UIElement>().Any(t => t.Visibility == Visibility.Visible)
+            ? Visibility.Visible : Visibility.Collapsed;
+        TimeHeading.Visibility = TimeGallery.Visibility = Group(TimeGallery);
+        DesktopHeading.Visibility = DesktopGallery.Visibility = Group(DesktopGallery);
+        ToolsHeading.Visibility = ToolsGallery.Visibility = Group(ToolsGallery);
+        CopiesPanel.Visibility = Group(CopiesGallery);
+        NoMatches.Visibility = visible == 0 ? Visibility.Visible : Visibility.Collapsed;
+        NoMatches.Text = count == 0 ? "No widgets on this desktop. Choose All to add one." : "All widgets are on your desktop.";
         string title = Host.ProfileService.Profiles.FirstOrDefault(p => p.Id == _profile)?.Name ?? "Desktop";
         ProfileLabel.Text = $"{title}   ·   {count} on desktop";
         ProfileLabel.MaxWidth = Math.Max(155, ActualWidth - 365);
@@ -212,7 +250,7 @@ public partial class WidgetsPage
         var badge = new TextBlock { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(badge, Dock.Right);
         row.Children.Add(badge);
-        _badges.Add((badge, kind, copy?.Options ?? Root));
+        _badges.Add((badge, kind, copy?.Options ?? Root, button));
         string label = NameOf(kind);
         if (copy != null) label += " " + (Root.Copies.TakeWhile(c => c != copy).Count(c => c.Kind == kind) + 2);
         row.Children.Add(new TextBlock { Text = label, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });

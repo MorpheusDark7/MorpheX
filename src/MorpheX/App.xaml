@@ -11,6 +11,7 @@
             <ResourceDictionary.MergedDictionaries>
                 <ui:ThemesDictionary Theme="Dark" />
                 <ui:ControlsDictionary />
+                <ResourceDictionary Source="pack://application:,,,/MorpheX;component/Views/DialogStyles.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
             <!-- Dynamic System Accent Brushes with Opacity & Contrast Variants -->

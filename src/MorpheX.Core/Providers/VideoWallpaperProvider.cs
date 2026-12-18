@@ -6,8 +6,10 @@ namespace MorpheX.Core.Providers;
 
 public sealed class VideoWallpaperProvider : IWallpaperProvider
 {
-    private static LibVLC? _sharedLibVLC;
-    private static readonly object _libVlcLock = new();
+    // Decoder options belong to the VLC instance. Share one engine per mode
+    // across all displays, creating the second only when the user switches.
+    private static readonly Lazy<LibVLC> Hardware = new(() => CreateEngine(true));
+    private static readonly Lazy<LibVLC> Software = new(() => CreateEngine(false));
 
     public WallpaperType Type => WallpaperType.Video;
 
@@ -56,29 +58,16 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
 
         try
         {
-            EnsureLibVLCInitialized();
+            var engine = HardwareAccelerationEnabled ? Hardware.Value : Software.Value;
             ct.ThrowIfCancellationRequested();
 
-            _media = new Media(_sharedLibVLC!, wallpaper.EffectivePath, FromType.FromPath);
+            _media = new Media(engine, wallpaper.EffectivePath, FromType.FromPath);
             _media.AddOption(":no-video-title-show");
             _media.AddOption(":input-repeat=65535");
             _media.AddOption(":no-mouse-events");
             _media.AddOption(":file-caching=300");
             _media.AddOption(":clock-jitter=0");
             _media.AddOption(":clock-synchro=0");
-
-            if (HardwareAccelerationEnabled)
-            {
-                _media.AddOption(":avcodec-hw=any");
-                _media.AddOption(":vout=direct3d11");
-                _media.AddOption(":directx-hw-yuv");
-                _media.AddOption(":direct3d11-hw-blending");
-            }
-            else
-            {
-                _media.AddOption(":avcodec-hw=none");
-                _media.AddOption(":vout=any");
-            }
 
             _mediaPlayer = new MediaPlayer(_media)
             {
@@ -114,11 +103,14 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
                 });
             };
 
-            _mediaPlayer.Play();
+            if (!_mediaPlayer.Play()) throw new InvalidOperationException("VLC could not start video playback.");
+            State = WallpaperState.Playing;
 
             if (_resumePosition > TimeSpan.Zero)
             {
+                var player = _mediaPlayer;
                 await Task.Delay(200, ct);
+                if (_mediaPlayer != player || State != WallpaperState.Playing) return;
                 if (_mediaPlayer.IsPlaying && _mediaPlayer.IsSeekable)
                 {
                     _mediaPlayer.Time = (long)_resumePosition.TotalMilliseconds;
@@ -127,7 +119,6 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
                 _resumePosition = TimeSpan.Zero;
             }
 
-            State = WallpaperState.Playing;
             Log.Information("VideoProvider loaded: {Path}", wallpaper.EffectivePath);
 
             // Fade-in: ramp VLC brightness from 0 → 1 over 500 ms
@@ -174,7 +165,7 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
             if (_mediaPlayer.IsPlaying)
                 _resumePosition = TimeSpan.FromMilliseconds(_mediaPlayer.Time);
 
-            _mediaPlayer.Pause();
+            _mediaPlayer.SetPause(true);
         }
 
         State = WallpaperState.Paused;
@@ -185,13 +176,13 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
     {
         if (State != WallpaperState.Paused) return;
 
-        if (_mediaPlayer != null && !_mediaPlayer.IsPlaying)
+        if (_mediaPlayer != null)
         {
             if (_resumePosition == TimeSpan.Zero && _mediaPlayer.IsSeekable)
             {
                 _mediaPlayer.Time = 0;
             }
-            _mediaPlayer.Play();
+            _mediaPlayer.SetPause(false);
         }
 
         State = WallpaperState.Playing;
@@ -352,23 +343,16 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
         return Task.CompletedTask;
     }
 
-    internal static LibVLC GetSharedLibVLC()
+    internal Task ReloadAsync(WallpaperInfo wallpaper, IntPtr host) =>
+        LoadAsync(wallpaper, host, _lastWidth, _lastHeight, _scaling);
+
+    internal static LibVLC GetSharedLibVLC() => Hardware.Value;
+
+    private static LibVLC CreateEngine(bool hardware)
     {
-        EnsureLibVLCInitialized();
-        return _sharedLibVLC!;
-    }
-
-    private static void EnsureLibVLCInitialized()
-    {
-        if (_sharedLibVLC != null) return;
-
-        lock (_libVlcLock)
-        {
-            if (_sharedLibVLC != null) return;
-
-            LibVLCSharp.Shared.Core.Initialize();
-
-            _sharedLibVLC = new LibVLC(
+        LibVLCSharp.Shared.Core.Initialize();
+        List<string> options =
+        [
                 "--quiet",
                 "--no-osd",
                 "--no-snapshot-preview",
@@ -376,10 +360,6 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
                 "--no-sub-autodetect-file",
                 "--no-disable-screensaver",
                 "--no-video-title-show",
-                "--avcodec-hw=any",
-                "--vout=direct3d11",
-                "--directx-hw-yuv",
-                "--direct3d11-hw-blending",
                 "--file-caching=300",
                 "--live-caching=0",
                 "--disc-caching=0",
@@ -387,10 +367,12 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
                 "--clock-jitter=0",
                 "--clock-synchro=0",
                 "--no-spu"
-            );
-
-            Log.Information("LibVLC initialized with GPU hardware acceleration. Version: {Version}", _sharedLibVLC.Version);
-        }
+        ];
+        if (hardware)
+            options.AddRange(["--avcodec-hw=any", "--vout=direct3d11", "--directx-hw-yuv", "--direct3d11-hw-blending"]);
+        else
+            options.AddRange(["--avcodec-hw=none", "--avcodec-threads=2"]);
+        return new LibVLC(options.ToArray());
     }
 
     /// <summary>

@@ -1,138 +1,65 @@
-<Page
-    x:Class="MorpheX.ProfilesPage"
-    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
-
-    <Page.Resources>
-        <Border x:Key="ActiveProfileBadge" x:Shared="False"
-                Background="{DynamicResource MxActiveBadgeBrush}"
-                CornerRadius="4" Padding="7,2" Margin="0,0,10,0"
-                VerticalAlignment="Center" UseLayoutRounding="True">
-            <TextBlock Text="Active" FontSize="11" FontWeight="SemiBold"
-                       Foreground="White" VerticalAlignment="Center"/>
-        </Border>
-    </Page.Resources>
-
+<Page x:Class="MorpheX.ProfilesPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="28,20,28,32">
-        <StackPanel MaxWidth="860">
-
-            <!-- ── Header ──────────────────────────────────────── -->
-            <Grid Margin="0,0,0,24">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-
-                <StackPanel Grid.Column="0">
-                    <TextBlock
-                        Text="Desktop Profiles"
-                        Style="{StaticResource PageTitleStyle}"
-                        Margin="0,0,0,2" />
-                    <TextBlock
-                        Text="Save a widget layout with or without wallpapers."
-                        Style="{StaticResource PageSubtitleStyle}" />
+        <StackPanel MaxWidth="920">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <ui:Button Content="Save as copy" Icon="{ui:SymbolIcon Copy24}" Margin="0,0,10,0" Click="Copy_Click"/>
+                    <ui:Button Content="New profile" Icon="{ui:SymbolIcon Add24}" Appearance="Primary" Click="New_Click"/>
                 </StackPanel>
-
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <ui:Button
-                        x:Name="SaveCurrentSetupBtn"
-                        Content="Save Current Setup"
-                        Icon="{ui:SymbolIcon Save24}"
-                        Appearance="Secondary"
-                        Click="SaveCurrentSetupBtn_Click"
-                        Margin="0,0,8,0" />
-                    <ui:Button
-                        x:Name="NewProfileBtn"
-                        Content="New Profile"
-                        Icon="{ui:SymbolIcon Add24}"
-                        Appearance="Primary"
-                        Click="NewProfileBtn_Click" />
-                </StackPanel>
-            </Grid>
-
-            <!-- ── Active Profile Hero Card ────────────────────── -->
-            <Border
-                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1"
-                CornerRadius="12"
-                Padding="20,16"
-                Margin="0,0,0,24">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-
-                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                        <DockPanel VerticalAlignment="Center" Margin="0,0,8,6">
-                            <StaticResource ResourceKey="ActiveProfileBadge"/>
-                            <TextBlock
-                                x:Name="ActiveProfileNameText"
-                                Text="Default Setup" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                                FontSize="18"
-                                FontWeight="SemiBold"
-                                Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                        </DockPanel>
-                        <TextBlock
-                            x:Name="ActiveProfileSummaryText"
-                            TextWrapping="Wrap"
-                            FontSize="12"
-                            Margin="0,0,8,0"
-                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                    </StackPanel>
-
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <ui:Button
-                            x:Name="QuickRenameBtn"
-                            Content="Rename"
-                            Icon="{ui:SymbolIcon Edit24}"
-                            Appearance="Secondary"
-                            Click="QuickRenameBtn_Click"
-                            Margin="0,0,8,0" />
-                        <ui:Button
-                            x:Name="QuickUpdateBtn"
-                            Content="Save changes"
-                            Icon="{ui:SymbolIcon ArrowSync24}"
-                            Appearance="Primary"
-                            Click="QuickUpdateBtn_Click" />
-                    </StackPanel>
-                </Grid>
-            </Border>
-
-            <!-- ── Profiles List Header ────────────────────────── -->
-            <Grid Margin="0,0,0,12">
-                <TextBlock Text="Saved profiles" Margin="0" Style="{StaticResource SectionHeaderStyle}" VerticalAlignment="Center" />
-                <TextBlock
-                    x:Name="ProfileCountText"
-                    Text="1 profile"
-                    FontSize="12"
-                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                    Opacity="0.85"
-                    HorizontalAlignment="Right"
-                    VerticalAlignment="Center" />
-            </Grid>
-
-            <!-- ── Profiles Cards Container ────────────────────── -->
-            <StackPanel x:Name="ProfilesContainer" Margin="0,0,0,24" />
-
-            <!-- ── Tips & Help Card ────────────────────────────── -->
-            <Border
-                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1"
-                CornerRadius="10"
-                Padding="16,14">
-                <StackPanel>
-                    <TextBlock Text="Switching profiles" Style="{StaticResource SettingLabelStyle}" Margin="0,0,0,4" />
-                    <TextBlock
-                        Text="Right-click the tray icon to switch profiles. If a wallpaper is missing, the display keeps its current wallpaper."
-                        Style="{StaticResource SettingDescriptionStyle}"
-                        LineHeight="18" />
-                </StackPanel>
-            </Border>
-
+                <TextBlock Text="Desktop Profiles" TextWrapping="Wrap" Style="{StaticResource PageTitleStyle}"/>
+            </DockPanel>
+            <TextBlock Text="Each profile saves its own wallpapers, widgets and settings automatically."
+                       TextWrapping="Wrap" Margin="0,6,0,24" Style="{StaticResource PageSubtitleStyle}"/>
+            <ItemsControl x:Name="ProfilesContainer">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border x:Name="Card" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                                Padding="18,17" CornerRadius="10" Margin="0,0,0,10">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <ui:Button x:Name="Switch" Content="Activate" Icon="{ui:SymbolIcon Play24}" Click="Switch_Click"/>
+                                    <ui:Button x:Name="Save" Content="Save changes" Icon="{ui:SymbolIcon Save24}" Click="Save_Click" Visibility="Collapsed"/>
+                                    <ui:Button Padding="9" Margin="8,0,6,0" Click="Rename_Click" ToolTip="Rename profile"
+                                               AutomationProperties.Name="{Binding Name, StringFormat='Rename {0}'}">
+                                        <ui:SymbolIcon Symbol="Edit24"/>
+                                    </ui:Button>
+                                    <ui:Button Padding="9" Click="Delete_Click" ToolTip="Delete profile" IsEnabled="{Binding CanDelete}"
+                                               AutomationProperties.Name="{Binding Name, StringFormat='Delete {0}'}">
+                                        <ui:SymbolIcon Symbol="Delete24"/>
+                                    </ui:Button>
+                                </StackPanel>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <DockPanel>
+                                        <Border x:Name="Badge" Visibility="Collapsed" Background="{DynamicResource MxActiveBadgeBrush}"
+                                                CornerRadius="5" Padding="8,3" Margin="0,0,10,0" VerticalAlignment="Center">
+                                            <TextBlock Text="Active" FontSize="12" FontWeight="SemiBold" Foreground="White"/>
+                                        </Border>
+                                        <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" FontSize="17" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding Active}" Value="True">
+                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource MxActiveBadgeBrush}"/>
+                                <Setter TargetName="Badge" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="Save" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="Switch" Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="Right-click the tray icon to switch profiles. A new profile starts with the Windows background and no widgets."
+                       TextWrapping="Wrap" Margin="2,10,0,0" Style="{StaticResource SettingDescriptionStyle}"/>
         </StackPanel>
     </ScrollViewer>
 </Page>

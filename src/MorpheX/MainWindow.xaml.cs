@@ -133,6 +133,20 @@ public partial class MainWindow : FluentWindow
         _allowClose = true;
     }
 
+    internal void RefreshProfilePage()
+    {
+        if (!IsVisible || CurrentPage is not { } page) return;
+        // A tray switch can leave an editor open on the previous profile's controls.
+        if (page is SettingsPage or EffectsPage or DisplaysPage)
+        {
+            var type = page.GetType();
+            var refreshed = (Page)Activator.CreateInstance(type)!;
+            _pageCache[type] = refreshed;
+            ContentFrame.Navigate(refreshed);
+        }
+        else if (page is LibraryPage or FavoritesPage) NavigateTo(page.GetType());
+    }
+
     public void NavigateTo(Type pageType)
     {
         try

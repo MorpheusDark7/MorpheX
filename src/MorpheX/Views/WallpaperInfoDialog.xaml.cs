@@ -9,7 +9,7 @@ using Serilog;
 
 namespace MorpheX;
 
-public partial class WallpaperInfoDialog : Window
+public partial class WallpaperInfoDialog : DialogWindow
 {
     private readonly WallpaperInfo _wallpaper;
     private Action? _onChanged;
@@ -38,6 +38,7 @@ public partial class WallpaperInfoDialog : Window
             {
                 var bmp = new System.Windows.Media.Imaging.BitmapImage();
                 bmp.BeginInit();
+                bmp.DecodePixelWidth = 320;
                 bmp.UriSource = new Uri(w.PreviewImagePath, UriKind.Absolute);
                 bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
                 bmp.CreateOptions = System.Windows.Media.Imaging.BitmapCreateOptions.IgnoreImageCache;
@@ -78,7 +79,7 @@ public partial class WallpaperInfoDialog : Window
             ModernDialogWindow.Warning(
                 title:   "Rename",
                 heading: "Name cannot be empty",
-                message: "Please enter a valid name for this wallpaper.");
+                message: "Please enter a valid name for this wallpaper.", owner: this);
             return;
         }
 
@@ -117,7 +118,7 @@ public partial class WallpaperInfoDialog : Window
             ModernDialogWindow.Warning(
                 title:   "File Not Found",
                 heading: "Wallpaper file missing",
-                message: $"The wallpaper file could not be found on disk:\n{path}\n\nIt may have been moved, renamed, or deleted.");
+                message: $"The wallpaper file could not be found on disk:\n{path}\n\nIt may have been moved, renamed, or deleted.", owner: this);
         }
     }
 

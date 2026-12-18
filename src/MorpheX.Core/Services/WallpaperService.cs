@@ -45,6 +45,7 @@ public interface IWallpaperService : IDisposable
     bool IsMonitorMuted(string monitorDeviceId);
 
     bool IsAnyPlaying { get; }
+    bool IsPlaying(string deviceId);
 
     bool IsWallpaperActive(string wallpaperId);
 
@@ -86,6 +87,8 @@ public sealed class WallpaperService : IWallpaperService
     private bool _disposed;
 
     public bool IsAnyPlaying => _monitorStates.Values.Any(s => s.Provider?.State == WallpaperState.Playing);
+    public bool IsPlaying(string deviceId) =>
+        _monitorStates.TryGetValue(deviceId, out var state) && state.Provider?.State == WallpaperState.Playing;
 
     public WallpaperService(IMonitorService monitorService, ISettingsService settingsService,
                              WallpaperProviderFactory providerFactory, ILibraryService? libraryService = null)
@@ -236,6 +239,15 @@ public sealed class WallpaperService : IWallpaperService
         Utilities.MemoryOptimizer.TrimWorkingSet();
     }
 
+    public IEnumerable<(string DeviceId, string WallpaperId)> RestoreTargets() =>
+        DisplayLayout.RestoreTargets(_monitorService.Monitors, _settingsService.Settings);
+
+    public async Task ClearActiveWallpapersAsync()
+    {
+        foreach (var deviceId in _monitorStates.Keys.ToArray())
+            await RemoveWallpaperAsync(deviceId);
+    }
+
     public async Task RemoveWallpaperAsync(string monitorDeviceId)
     {
         if (_monitorStates.TryGetValue(monitorDeviceId, out var state))
@@ -275,26 +287,7 @@ public sealed class WallpaperService : IWallpaperService
 
     public void ResumeAll()
     {
-        bool resumeFromPos = _settingsService.Settings.Playback.ResumeFromPreviousPosition;
-        foreach (var (deviceId, state) in _monitorStates)
-        {
-            if (state.Provider == null || state.Provider.State == WallpaperState.Unloaded)
-            {
-                if (state.Wallpaper != null)
-                {
-                    Log.Information("Reloading auto-unloaded wallpaper '{Name}' on monitor {DeviceId}",
-                        state.Wallpaper.Name, deviceId);
-                    _ = SetWallpaperAsync(deviceId, state.Wallpaper);
-                }
-                continue;
-            }
-
-            if (!resumeFromPos)
-            {
-                state.Provider.SetResumePosition(TimeSpan.Zero);
-            }
-            state.Provider.Resume();
-        }
+        foreach (var deviceId in _monitorStates.Keys.ToArray()) ResumeMonitor(deviceId);
         Log.Debug("Resumed all wallpapers");
     }
 
@@ -314,14 +307,10 @@ public sealed class WallpaperService : IWallpaperService
     {
         if (_monitorStates.TryGetValue(monitorDeviceId, out var state))
         {
-            if (state.Provider == null || state.Provider.State == WallpaperState.Unloaded)
+            if (state.Provider == null) return;
+            if (state.Provider is VideoWallpaperProvider video && video.State == WallpaperState.Unloaded)
             {
-                if (state.Wallpaper != null)
-                {
-                    Log.Information("Reloading auto-unloaded wallpaper '{Name}' on monitor {DeviceId}",
-                        state.Wallpaper.Name, monitorDeviceId);
-                    _ = SetWallpaperAsync(monitorDeviceId, state.Wallpaper);
-                }
+                _ = ResumeUnloadedAsync(state, video);
                 return;
             }
 
@@ -333,27 +322,36 @@ public sealed class WallpaperService : IWallpaperService
         }
     }
 
+    private async Task ResumeUnloadedAsync(MonitorWallpaperState state, VideoWallpaperProvider video)
+    {
+        if (state.Host is not { IsCreated: true } host) return;
+        var playback = _settingsService.Settings.Playback;
+        if (!playback.ResumeFromPreviousPosition) video.SetResumePosition(TimeSpan.Zero);
+        video.HardwareAccelerationEnabled = playback.HardwareAcceleration;
+        try
+        {
+            // Keep the original HWND, placement and display scaling across decoder lifetimes.
+            NativeMethods.ShowWindow(host.Handle, 4); // SW_SHOWNOACTIVATE
+            await video.ReloadAsync(state.Wallpaper, host.Handle);
+            if (_monitorStates.GetValueOrDefault(state.MonitorDeviceId) != state) return;
+            ApplyAudioToMonitor(state.MonitorDeviceId, video);
+            video.SetPlaybackRate(playback.PlaybackRate);
+            ApplyEffectsToMonitor(state.MonitorDeviceId);
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Failed to resume video on {DeviceId}", state.MonitorDeviceId);
+        }
+    }
+
     public void UnloadMonitorResources(string monitorDeviceId)
     {
-        if (_monitorStates.TryGetValue(monitorDeviceId, out var state) && state.Provider != null)
-        {
-            SaveProviderPosition(monitorDeviceId, state.Provider);
-            try
-            {
-                state.Provider.UnloadAsync().GetAwaiter().GetResult();
-            }
-            catch (Exception ex)
-            {
-                Log.Warning(ex, "Error unloading resources for monitor {DeviceId}", monitorDeviceId);
-            }
-
-            if (state.Host != null && state.Host.IsCreated)
-            {
-                NativeMethods.ShowWindow(state.Host.Handle, NativeMethods.SW_HIDE);
-            }
-
-            Log.Debug("Unloaded resources for monitor {DeviceId}", monitorDeviceId);
-        }
+        if (!_monitorStates.TryGetValue(monitorDeviceId, out var state) ||
+            state.Provider is not VideoWallpaperProvider { State: WallpaperState.Paused } video) return;
+        SaveProviderPosition(monitorDeviceId, video);
+        if (state.Host is { IsCreated: true } host)
+            NativeMethods.ShowWindow(host.Handle, NativeMethods.SW_HIDE);
+        video.UnloadAsync().GetAwaiter().GetResult();
     }
 
     public async Task SetWallpaperOnAllMonitorsAsync(WallpaperInfo wallpaper, CancellationToken ct = default)
@@ -395,11 +393,7 @@ public sealed class WallpaperService : IWallpaperService
         }
 
         // Clean up any existing wallpapers across all monitors
-        var existingKeys = _monitorStates.Keys.ToList();
-        foreach (var key in existingKeys)
-        {
-            await RemoveWallpaperAsync(key);
-        }
+        await ClearActiveWallpapersAsync();
 
         if (!_workerW.IsAttached)
         {
@@ -845,7 +839,7 @@ public sealed class WallpaperService : IWallpaperService
     {
         Log.Information("Reloading active wallpapers across all monitors");
         var activeEntries = _monitorStates
-            .Where(kv => kv.Value.Wallpaper != null)
+            .Where(kv => kv.Value.Provider?.State != WallpaperState.Unloaded)
             .Select(kv => (DeviceId: kv.Key, Wallpaper: kv.Value.Wallpaper!))
             .ToList();
 

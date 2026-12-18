@@ -127,25 +127,22 @@ public sealed class ProfileService
 
         foreach (var profile in Settings.Profiles)
         {
+            // Older widgets-only profiles keep their last saved scene, if any.
+            if (!profile.IncludeWallpaper)
+            {
+                profile.IncludeWallpaper = true;
+                changed = true;
+            }
+
             if (profile.SchemaVersion >= DesktopProfile.CurrentSchemaVersion && profile.WallpaperSettings != null)
                 continue;
 
-            var migrated = DesktopProfile.CloneWallpaperSettings(currentWallpaperSettings);
+            var migrated = profile.Id == Settings.ActiveProfileId ? currentWallpaperSettings : new ProfileWallpaperSettings();
             if (profile.Id != Settings.ActiveProfileId)
             {
                 migrated.Display.PlacementMode = NormalizePlacementMode(profile.PlacementMode, profile.MonitorWallpapers);
-                foreach (var assignment in migrated.MonitorAssignments.Values)
-                    assignment.WallpaperId = null;
-
                 foreach (var entry in profile.MonitorWallpapers)
-                {
-                    if (!migrated.MonitorAssignments.TryGetValue(entry.Key, out var assignment))
-                    {
-                        assignment = new MonitorAssignment();
-                        migrated.MonitorAssignments[entry.Key] = assignment;
-                    }
-                    assignment.WallpaperId = entry.Value;
-                }
+                    migrated.MonitorAssignments[entry.Key] = new MonitorAssignment { WallpaperId = entry.Value };
             }
 
             profile.WallpaperSettings = migrated;
@@ -162,45 +159,25 @@ public sealed class ProfileService
         }
     }
 
-    public async Task<DesktopProfile> CreateProfileAsync(string name, bool includeWallpaper = true)
+    public Task<bool> CreateProfileAsync(string name, App app, bool copyCurrent = false)
     {
-        Settings.Profiles ??= new List<DesktopProfile>();
-
         var profile = new DesktopProfile
         {
-            Name = string.IsNullOrWhiteSpace(name) ? $"Profile {Settings.Profiles.Count + 1}" : name.Trim(),
-            Widgets = DesktopProfile.CloneWidgetSettings(Settings.Widgets),
-            IncludeWallpaper = includeWallpaper,
+            Name = string.IsNullOrWhiteSpace(name) ? $"Profile {Profiles.Count + 1}" : name.Trim(),
             SchemaVersion = DesktopProfile.CurrentSchemaVersion,
-            CreatedAt = DateTimeOffset.UtcNow,
-            UpdatedAt = DateTimeOffset.UtcNow
+            WallpaperSettings = new()
         };
-
-        if (includeWallpaper)
-        {
-            PopulateProfileWallpapers(profile);
-        }
-
-        // Capture edits still waiting on the editor's debounce timer.
-        if (Settings.Profiles.FirstOrDefault(p => p.Id == Settings.ActiveProfileId) is { } outgoing)
-            CaptureProfileFromCurrentSetup(outgoing);
-        Settings.Profiles.Add(profile);
-        Settings.ActiveProfileId = profile.Id;
-
-        await _settingsService.SaveAsync();
-        ProfilesChanged?.Invoke(this, EventArgs.Empty);
-        Log.Information("Created desktop profile: {Name} ({Id})", profile.Name, profile.Id);
-        return profile;
+        return ApplyProfileAsync(profile.Id, app.WallpaperService, app.LibraryService, app.WidgetService,
+            playbackService: app.PlaybackService, playlistService: app.PlaylistService,
+            ambientDimService: app.AmbientDimService, newProfile: profile, copyCurrent: copyCurrent);
     }
 
-    public async Task<bool> UpdateProfileWithCurrentSetupAsync(string profileId)
+    public async Task<bool> SaveActiveProfileAsync(string profileId)
     {
         var profile = Settings.Profiles?.FirstOrDefault(p => p.Id == profileId);
-        if (profile == null) return false;
+        if (profile == null || profileId != ActiveProfileId) return false;
 
         CaptureProfileFromCurrentSetup(profile);
-
-        Settings.ActiveProfileId = profile.Id;
         await _settingsService.SaveAsync();
         ProfilesChanged?.Invoke(this, EventArgs.Empty);
         Log.Information("Updated desktop profile: {Name} ({Id})", profile.Name, profile.Id);
@@ -255,57 +232,48 @@ public sealed class ProfileService
         Action<string>? onNotice = null,
         PlaybackService? playbackService = null,
         PlaylistService? playlistService = null,
-        AmbientDimService? ambientDimService = null)
+        AmbientDimService? ambientDimService = null,
+        DesktopProfile? newProfile = null, bool copyCurrent = false)
     {
         await _applyLock.WaitAsync();
         try
         {
-            var profile = Settings.Profiles?.FirstOrDefault(p => p.Id == profileId);
+            var profile = newProfile ?? Profiles.FirstOrDefault(p => p.Id == profileId);
             if (profile == null) return false;
 
             Log.Information("Applying desktop profile: {Name} ({Id})", profile.Name, profile.Id);
 
             using (_settingsService.DeferSavesForProfileTransition())
             {
-                // Snapshot the outgoing live scene before target settings enter the shared
-                // Settings object used by all widget windows.
-                if (!string.IsNullOrEmpty(Settings.ActiveProfileId) && Settings.Profiles != null)
+                // Closing the outgoing frames flushes pending note edits and positions.
+                playlistService?.ResetForProfileChange();
+                widgetService.CloseForProfileChange();
+                if (Profiles.FirstOrDefault(p => p.Id == ActiveProfileId) is { } outgoing)
+                    CaptureProfileFromCurrentSetup(outgoing);
+
+                if (newProfile != null)
                 {
-                    var currentActive = Settings.Profiles.FirstOrDefault(p => p.Id == Settings.ActiveProfileId);
-                    if (currentActive != null)
-                        CaptureProfileFromCurrentSetup(currentActive);
+                    if (copyCurrent) CaptureProfileFromCurrentSetup(profile);
+                    Settings.Profiles.Add(profile);
                 }
 
-                var targetWidgets = DesktopProfile.CloneWidgetSettings(profile.Widgets);
-                // Closing a widget can flush its position and notes synchronously.
-                // Finish all outgoing writes before replacing the instance collection.
-                widgetService.CloseForProfileChange();
-                Settings.Widgets.CopyFrom(targetWidgets);
-                widgetService.ApplySettings();
-
-                if (profile.IncludeWallpaper)
+                Settings.Widgets.CopyFrom(profile.Widgets);
+                RestoreWallpaperSettings(DesktopProfile.CloneWallpaperSettings(profile.WallpaperSettings));
+                Settings.ActiveProfileId = profile.Id;
+                if (!copyCurrent)
                 {
-                    var targetWallpaperSettings = DesktopProfile.CloneWallpaperSettings(profile.WallpaperSettings);
-                    RestoreWallpaperSettings(targetWallpaperSettings);
-                    profile.WallpaperSettings = DesktopProfile.CloneWallpaperSettings(targetWallpaperSettings);
-                    profile.SchemaVersion = DesktopProfile.CurrentSchemaVersion;
-                    DesktopProfile.SyncLegacyWallpaperFields(profile);
-
-                    bool anyMissing = await ApplyProfileWallpapersAsync(
-                        profile, targetWallpaperSettings, wallpaperService, libraryService);
-
+                    bool missing = await ApplyProfileWallpapersAsync(wallpaperService, libraryService);
                     wallpaperService.ApplyEffectsToAll();
                     wallpaperService.SetPlaybackRate(Settings.Playback.PlaybackRate);
                     wallpaperService.SetVolume(Settings.Audio.Enabled ? Settings.Audio.Volume / 100f : -1f);
-                    playbackService?.PollNow();
-                    playlistService?.UpdateSettings(triggerChangeOnStartup: false);
+                    playbackService?.RefreshAfterProfileChange();
                     ambientDimService?.RefreshAfterProfileChange();
-
-                    if (anyMissing)
-                        onNotice?.Invoke($"Switched to '{profile.Name}'. Some saved wallpaper files were deleted or moved, so current wallpapers were preserved.");
+                    if (missing)
+                        onNotice?.Invoke($"Some wallpapers in “{profile.Name}” could not be loaded. Those displays will show the Windows background.");
                 }
 
-                Settings.ActiveProfileId = profile.Id;
+                widgetService.ApplySettings();
+                playlistService?.UpdateSettings(triggerChangeOnStartup: false);
                 profile.UpdatedAt = DateTimeOffset.UtcNow;
             }
 
@@ -321,7 +289,6 @@ public sealed class ProfileService
 
     private void RestoreWallpaperSettings(ProfileWallpaperSettings target)
     {
-        var currentAssignments = Settings.MonitorAssignments;
         Settings.Display = target.Display;
         Settings.Playback = target.Playback;
         Settings.Audio = target.Audio;
@@ -330,108 +297,34 @@ public sealed class ProfileService
         Settings.AmbientDim = target.AmbientDim;
         Settings.Playlist = target.Playlist;
 
-        foreach (var assignment in currentAssignments)
-        {
-            if (!target.MonitorAssignments.ContainsKey(assignment.Key))
-                target.MonitorAssignments[assignment.Key] = assignment.Value;
-        }
         Settings.MonitorAssignments = target.MonitorAssignments;
     }
 
-    private async Task<bool> ApplyProfileWallpapersAsync(
-        DesktopProfile profile,
-        ProfileWallpaperSettings wallpaperSettings,
-        WallpaperService wallpaperService,
-        LibraryService libraryService)
+    private static async Task<bool> ApplyProfileWallpapersAsync(
+        WallpaperService wallpaperService, LibraryService libraryService)
     {
-        var savedWallpapers = new Dictionary<string, string>(profile.MonitorWallpapers);
-        foreach (var entry in wallpaperSettings.MonitorAssignments)
+        // An empty assignment must release the previous player, including a span.
+        await wallpaperService.ClearActiveWallpapersAsync();
+        bool missing = false;
+        foreach (var (deviceId, wallpaperId) in wallpaperService.RestoreTargets().ToArray())
         {
-            if (!string.IsNullOrWhiteSpace(entry.Value.WallpaperId))
-                savedWallpapers[entry.Key] = entry.Value.WallpaperId;
-        }
-
-        if (savedWallpapers.Count == 0) return false;
-
-        string placement = NormalizePlacementMode(wallpaperSettings.Display.PlacementMode, savedWallpapers);
-        wallpaperSettings.Display.PlacementMode = placement;
-        bool anyMissing = false;
-
-        if (string.Equals(placement, "Span", StringComparison.OrdinalIgnoreCase))
-        {
-            string? wallpaperId = savedWallpapers.GetValueOrDefault(WallpaperService.SpanDeviceId)
-                ?? savedWallpapers.Values.FirstOrDefault();
             var wallpaper = ResolveWallpaper(libraryService, wallpaperId);
-            if (IsWallpaperAvailable(wallpaper))
+            if (!IsWallpaperAvailable(wallpaper))
             {
-                try
-                {
-                    await wallpaperService.SetSpannedWallpaperAsync(wallpaper!, skipSave: true);
-                }
-                catch (Exception ex)
-                {
-                    Log.Warning(ex, "Failed to apply spanned wallpaper for profile {Profile}", profile.Name);
-                    anyMissing = true;
-                }
+                missing = true;
+                continue;
             }
-            else
+            try
             {
-                anyMissing = true;
+                await wallpaperService.SetWallpaperAsync(deviceId, wallpaper!, skipSave: true);
+            }
+            catch (Exception ex)
+            {
+                missing = true;
+                Log.Warning(ex, "Could not restore wallpaper on {Monitor}", deviceId);
             }
         }
-        else
-        {
-            if (wallpaperService.GetActiveWallpaper(WallpaperService.SpanDeviceId) != null)
-                await wallpaperService.RemoveWallpaperAsync(WallpaperService.SpanDeviceId);
-
-            IEnumerable<KeyValuePair<string, string>> entries;
-            if (string.Equals(placement, "Duplicate", StringComparison.OrdinalIgnoreCase))
-            {
-                string? sharedId = wallpaperSettings.Display.MirroredWallpaperId ??
-                    savedWallpapers.FirstOrDefault(entry => entry.Key != WallpaperService.SpanDeviceId).Value;
-                if (string.IsNullOrEmpty(sharedId)) return false;
-                var shared = ResolveWallpaper(libraryService, sharedId);
-                if (!IsWallpaperAvailable(shared)) return true;
-                try
-                {
-                    await wallpaperService.SetWallpaperOnAllMonitorsAsync(shared!);
-                    return false;
-                }
-                catch (Exception ex)
-                {
-                    Log.Warning(ex, "Could not mirror the profile wallpaper");
-                    return true;
-                }
-            }
-            else
-            {
-                entries = savedWallpapers.Where(entry => entry.Key != WallpaperService.SpanDeviceId);
-            }
-
-            foreach (var entry in entries)
-            {
-                var wallpaper = ResolveWallpaper(libraryService, entry.Value);
-                if (!IsWallpaperAvailable(wallpaper))
-                {
-                    anyMissing = true;
-                    Log.Information("Profile wallpaper '{Id}' is unavailable; keeping the current wallpaper on {Monitor}.", entry.Value, entry.Key);
-                    continue;
-                }
-
-                try
-                {
-                    await wallpaperService.SetWallpaperAsync(entry.Key, wallpaper!, skipSave: true);
-                }
-                catch (Exception ex)
-                {
-                    anyMissing = true;
-                    Log.Warning(ex, "Failed to apply wallpaper for monitor {Monitor}", entry.Key);
-                }
-            }
-        }
-
-        Settings.Display.PlacementMode = placement;
-        return anyMissing;
+        return missing;
     }
 
     private static MorpheX.Core.Models.WallpaperInfo? ResolveWallpaper(LibraryService libraryService, string? wallpaperIdOrPath)

@@ -49,7 +49,7 @@ Choose a placement in [Displays](docs/images/displays.png). Library and Favorite
 
 ## Set up your widgets
 
-Open **Widgets**, select a preview and choose **Add to desktop**. Use **Duplicate** for a second clock in another time zone or a separate list of tasks. Each copy has its own settings.
+Open **Widgets**, select a preview and choose **Add to desktop**. Use **Duplicate** for a second clock in another time zone or a separate list of tasks. Each copy has its own settings. **All**, **On desktop** and **Off** filter the gallery and count copies separately. **Clear all** turns off every widget in the active profile after confirmation. Add a widget again to bring back its content, position and style.
 
 | Group | Widgets |
 | --- | --- |
@@ -64,7 +64,9 @@ Open **Widgets**, select a preview and choose **Add to desktop**. Use **Duplicat
 
 **Style a clock.** Try Classic, Stacked, Minimal, Editorial, Horizon, Flip, Ring or Digital. A stacked clock can use bright hours, softer minutes and a separate date face. For a spaced weekday, try Bruno Ace or Megrim. For a pixel clock, try Doto, VT323 or Silkscreen. The font picker includes bundled fonts, Windows fonts, favorites and local TTF or OTF imports. The picker checks Windows and imported fonts for A–Z, digits and a colon. An older profile that selected an icon font uses its last built-in typeface instead. Use trusted fonts with permission for your intended use.
 
-**Switch layouts.** Profiles save the widgets, copies, positions, styles and content. A widgets-only profile leaves the current wallpaper in place. Lock a position to keep a widget interactive or enable click-through to reach the desktop underneath it. Return to **Edit desktop** to move a click-through widget.
+**Switch layouts.** Choose **New profile** to start with the Windows background, no widgets and default desktop settings. Choose **Save as copy** to start from your current setup. MorpheX saves changes to the active profile automatically. You can switch from **Profiles** or the tray menu.
+
+Each profile remembers its widgets and copies, positions, sizes, fonts, shapes, locks, notes, display assignments, scaling, effects, playback, audio and playlist settings. The library, app theme, startup preferences and shortcuts are shared. Former widgets-only profiles use their last saved wallpaper assignments when available. An unassigned display or missing file shows the Windows background. Switching profiles never deletes the underlying wallpaper files.
 
 **Updating from 0.x.** Existing widget sizes, spacing, copies and locks carry over. The first upgrade saves a local copy of your old settings in `%APPDATA%\MorpheX\settings.json.v0.bak`. Keep that file private because it can include notes, file paths and location preferences.
 
@@ -85,8 +87,16 @@ These 1920 × 1080 captures show the current source tree. The latest downloadabl
 | [![Typeface and lettering](docs/images/lettering.png)](docs/images/lettering.png) | [![Size and position controls](docs/images/placement.png)](docs/images/placement.png) |
 | **Display placement and scaling** | **Keyboard shortcuts** |
 | [![Display settings with sample hardware](docs/images/displays.png)](docs/images/displays.png) | [![Keyboard shortcuts](docs/images/keybinds.png)](docs/images/keybinds.png) |
+| **On desktop filter** | **Clear widgets** |
+| [![Enabled widgets and copies](docs/images/widgets-on.png)](docs/images/widgets-on.png) | [![Clear widgets confirmation](docs/images/clear-widgets.png)](docs/images/clear-widgets.png) |
+| **New profile** | **Saved profile** |
+| [![Start an empty profile](docs/images/new-profile.png)](docs/images/new-profile.png) | [![Save confirmation in light mode](docs/images/profile-saved.png)](docs/images/profile-saved.png) |
+| **Wallpaper details** | **Choose a display** |
+| [![Wallpaper details](docs/images/wallpaper-details.png)](docs/images/wallpaper-details.png) | [![Choose a display](docs/images/choose-display.png)](docs/images/choose-display.png) |
+| **Favorites** | **Performance** |
+| [![Favorite wallpapers](docs/images/favorites.png)](docs/images/favorites.png) | [![Video and memory controls](docs/images/performance.png)](docs/images/performance.png) |
 
-The [Favorites page](docs/images/favorites.png) shows saved wallpapers and the active placement. Display examples use sample monitor details.
+For the Microsoft Store, use the gallery files and the library image above. The two widget menu captures are separate interaction examples. Exclude the older font specimen. Display examples use sample monitor details.
 
 Every visible change includes fresh captures of the affected areas and a README update. See the [screenshot workflow](CONTRIBUTING.md#screenshots-and-readme).
 
@@ -96,7 +106,9 @@ Every visible change includes fresh captures of the affected areas and a README 
 - **Effects** adjusts color, playback speed, sound and idle dimming. A display can override the global picture settings.
 - **Keybinds** assigns shortcuts that work while the app is in the tray.
 
-For lower resource use during games, select a fullscreen pause rule. A still image avoids continuous video decoding. The system monitor and visualizer each do extra work while enabled.
+For lower resource use during games, select a fullscreen pause rule. **When completely covered** also recognizes windows snapped side by side. A still image avoids continuous video decoding. The system monitor and visualizer each do extra work while enabled.
+
+Pausing stops video playback and keeps the decoder ready for a fast resume. To free video buffers during long pauses, open **Settings → Performance → Release paused video memory**. Choose a delay from 30 seconds to one hour. The Windows background appears when the player unloads, and restarting the video can take a moment. **Never** keeps the paused frame available. New profiles default to 30 seconds. Existing profiles keep their saved delay, including **Never**. Hardware acceleration controls which processor decodes video. Memory use also depends on the resolution, codec and number of players.
 
 ## Data and privacy
 

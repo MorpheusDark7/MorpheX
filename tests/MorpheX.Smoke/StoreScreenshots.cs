@@ -11,6 +11,7 @@ using MorpheX.Core.Models;
 using MorpheX.Core.Services;
 using MorpheX.Services;
 using MorpheX.Widgets;
+using MorpheX.Views;
 
 namespace MorpheX.Smoke;
 
@@ -55,7 +56,6 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
             app.LibraryService.Wallpapers[0].IsFavorite = true;
             var profile = app.ProfileService.Profiles.First();
             profile.Name = "Evening";
-            profile.IncludeWallpaper = false;
             ThemeService.ApplyTheme("Dark");
             var window = new MainWindow
             {
@@ -73,6 +73,19 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
             window.Height = 810;
             ThemeService.ApplyTheme("Dark");
             Save(window, "library");
+            var sample = app.LibraryService.Wallpapers.First(w => w.Type == WallpaperType.Video);
+            var details = new WallpaperInfo
+            {
+                Name = sample.Name, Width = sample.Width, Height = sample.Height, Type = sample.Type,
+                Duration = sample.Duration, ThumbnailPath = sample.ThumbnailPath, FileSize = sample.FileSize,
+                SourcePath = Path.GetFileName(sample.SourcePath), Id = "Sample video", Tags = ["Motion", "Abstract"]
+            };
+            Save(window, "wallpaper-details", new WallpaperInfoDialog(details));
+            Save(window, "choose-display", MonitorPickerHelper.BuildMonitorPicker(
+            [
+                new MonitorInfo { DisplayName = "Display 1", Bounds = new(0, 0, 2560, 1440), RefreshRate = 144, IsPrimary = true },
+                new MonitorInfo { DisplayName = "Display 2", Bounds = new(2560, 0, 1920, 1080) }
+            ], details));
             window.Width = 1280;
             window.Height = 720;
             window.NavigateTo(typeof(FavoritesPage));
@@ -90,9 +103,32 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
                     ActiveWallpaperString = "Violet Hour" }
             };
             Save(window, "displays");
+            var widgets = app.SettingsService.Settings.Widgets;
+            widgets.ClockEnabled = widgets.DayEnabled = widgets.CalendarEnabled = true;
+            widgets.Enable(WidgetKind.Focus, true);
             window.NavigateTo(typeof(WidgetsPage));
             Save(window, "widgets");
             var page = (WidgetsPage)window.CurrentPage!;
+            widgets.Copies.Add(new WidgetCopy(WidgetKind.Clock, widgets.Snapshot(false)));
+            window.NavigateTo(typeof(FavoritesPage));
+            Pump();
+            window.NavigateTo(typeof(WidgetsPage));
+            Pump();
+            page.FilterOn.IsChecked = true;
+            Save(window, "widgets-on");
+            if (page.DesktopGallery.IsVisible || !page.CopiesPanel.IsVisible ||
+                page.ToolsGallery.Children.Cast<UIElement>().Count(c => c.IsVisible) != 1)
+                throw new InvalidOperationException("Enabled filter mixed widget states.");
+            Save(window, "clear-widgets", new ModernDialogWindow("Widgets", "Clear all widgets?",
+                "Turn off every widget and copy in “Evening”? Your notes, positions and styles will be kept.",
+                "Clear all", "Cancel", ModernDialogIcon.Warning));
+            page.FilterOff.IsChecked = true;
+            Pump();
+            if (page.TimeGallery.IsVisible || page.CopiesPanel.IsVisible || !page.DesktopGallery.IsVisible)
+                throw new InvalidOperationException("Off filter mixed widget states.");
+            page.FilterAll.IsChecked = true;
+            app.WidgetService.ClearAll();
+            widgets.Copies.Clear();
             page.OpenEditor(WidgetKind.Clock);
             var choices = (UniformGrid)page.FindName("StyleChoices");
             ((Button)choices.Children[(int)ClockLayout.Stacked]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -155,16 +191,24 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
             ThemeService.ApplyTheme("Dark");
             window.Width = 1280;
             window.Height = 720;
+            using var holdFixture = app.SettingsService.DeferSavesForProfileTransition();
             profile.Widgets.ClockEnabled = true;
             profile.Widgets.Design(WidgetKind.Clock).Layout = ClockLayout.Stacked;
             profile.Widgets.DayEnabled = true;
-            var work = new DesktopProfile { Name = "Deep work", IncludeWallpaper = false };
+            profile.MonitorWallpapers = new() { ["sample1"] = "silk", ["sample2"] = "violet" };
+            var work = new DesktopProfile { Name = "Deep work" };
             work.Widgets.Enable(WidgetKind.Tasks, true);
             work.Widgets.Enable(WidgetKind.Focus, true);
             work.Widgets.CalendarEnabled = true;
             app.SettingsService.Settings.Profiles.Add(work);
+            app.SettingsService.Settings.Profiles.Add(new DesktopProfile { Name = "Weekend" });
             window.NavigateTo(typeof(ProfilesPage));
             Save(window, "profiles");
+            Save(window, "new-profile", new ProfileNameDialog("Studio"));
+            ThemeService.ApplyTheme("Light");
+            Save(window, "profile-saved", new ModernDialogWindow("Desktop profiles", "Profile saved",
+                "Your widgets, wallpapers and settings were saved to “Evening”.", icon: ModernDialogIcon.Success));
+            ThemeService.ApplyTheme("Dark");
             window.NavigateTo(typeof(EffectsPage));
             Save(window, "effects");
             window.NavigateTo(typeof(KeybindsPage));
@@ -172,6 +216,41 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
             ThemeService.ApplyTheme("Light");
             window.NavigateTo(typeof(SettingsPage));
             Save(window, "settings");
+            var settings = (SettingsPage)window.CurrentPage!;
+            var settingsScroll = (ScrollViewer)settings.Content;
+            settingsScroll.ScrollToVerticalOffset(settings.HardwareAccelerationToggle.TranslatePoint(new Point(0, 0), settingsScroll).Y - 86);
+            Save(window, "performance");
+            window.Width = 720;
+            window.Height = 560;
+            foreach (var theme in new[] { "Dark", "Light" })
+            {
+                ThemeService.ApplyTheme(theme);
+                foreach (var type in new[] { typeof(WidgetsPage), typeof(SettingsPage), typeof(ProfilesPage) })
+                {
+                    window.NavigateTo(type);
+                    Pump();
+                    window.UpdateLayout();
+                    if (window.CurrentPage!.Content is ScrollViewer view && view.ExtentWidth > view.ViewportWidth + 1)
+                        throw new InvalidOperationException($"Compact layout overflow in {type}.");
+                }
+                foreach (var dialog in new DialogWindow[] { new ProfileNameDialog("Test"), new ProfileNameDialog("Test", ProfileAction.Copy),
+                    new ProfileNameDialog("Test", ProfileAction.Rename), new CustomTextInputDialog("Friday"), new WallpaperInfoDialog(details) })
+                {
+                    dialog.Owner = window;
+                    dialog.WindowStartupLocation = WindowStartupLocation.Manual;
+                    dialog.Left = dialog.Top = -8000;
+                    dialog.ShowActivated = false;
+                    dialog.Show();
+                    Pump();
+                    if (dialog.ActualHeight > window.ActualHeight || dialog.ActualWidth > window.ActualWidth ||
+                        dialog.ActualHeight < 100 || !SystemCommands.CloseWindowCommand.CanExecute(null, dialog))
+                        throw new InvalidOperationException($"Check sizing or keyboard dismissal of {dialog.Title}.");
+                    SystemCommands.CloseWindowCommand.Execute(null, dialog);
+                    Pump();
+                    if (dialog.IsVisible || window.DialogShade.IsVisible)
+                        throw new InvalidOperationException($"Failed to dismiss {dialog.Title}.");
+                }
+            }
             window.ReleaseUiResources();
             app.WidgetService.Dispose();
             Pump();
@@ -204,8 +283,16 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
         }
     }
 
-    private static void Save(Window window, string name)
+    private static void Save(Window window, string name, Window? dialog = null)
     {
+        if (dialog != null)
+        {
+            dialog.Owner = window;
+            dialog.WindowStartupLocation = WindowStartupLocation.Manual;
+            dialog.Left = dialog.Top = -8000;
+            dialog.ShowActivated = false;
+            dialog.Show();
+        }
         // Allow navigation, image decode and the entrance transition to finish.
         for (int i = 0; i < 30; i++) { Pump(); Thread.Sleep(12); }
         window.UpdateLayout();
@@ -215,6 +302,20 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
         double dpi = 96 * 1920 / window.ActualWidth;
         var image = new RenderTargetBitmap(1920, 1080, dpi, dpi, PixelFormats.Pbgra32);
         image.Render(window);
+        if (dialog != null)
+        {
+            var overlay = new DrawingVisual();
+            using (var context = overlay.RenderOpen())
+            {
+                var bounds = new Rect(0, 0, dialog.ActualWidth, dialog.ActualHeight);
+                var brush = new VisualBrush(dialog) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = bounds };
+                bounds.Offset(Math.Round((window.ActualWidth - bounds.Width) / 2), Math.Round((window.ActualHeight - bounds.Height) / 2));
+                context.DrawRectangle(brush, null, bounds);
+            }
+            image.Render(overlay);
+            dialog.Close();
+            Pump();
+        }
         var png = new PngBitmapEncoder();
         png.Frames.Add(BitmapFrame.Create(image));
         Directory.CreateDirectory("docs/images");

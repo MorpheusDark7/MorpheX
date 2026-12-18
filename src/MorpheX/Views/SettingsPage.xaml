@@ -92,7 +92,7 @@
                 <ui:CardControl.Header>
                     <StackPanel>
                         <TextBlock Text="Direct3D 11 hardware acceleration" Style="{StaticResource SettingLabelStyle}" />
-                        <TextBlock Text="Offload video decoding to the GPU. Disable only if you experience driver issues." Style="{StaticResource SettingDescriptionStyle}" />
+                        <TextBlock Text="Use the GPU for video decoding. Turning this off moves decoding to the CPU." Style="{StaticResource SettingDescriptionStyle}" />
                     </StackPanel>
                 </ui:CardControl.Header>
                 <ui:ToggleSwitch x:Name="HardwareAccelerationToggle"
@@ -114,6 +114,26 @@
                     <ComboBoxItem Content="On maximized window" Tag="OnMaximized" />
                     <ComboBoxItem Content="On any focused window" Tag="OnAnyFocused" />
                     <ComboBoxItem Content="When completely covered" Tag="OnCompletelyCovered" />
+                </ComboBox>
+            </ui:CardControl>
+
+            <ui:CardControl Margin="0,0,0,5">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="Release paused video memory" Style="{StaticResource SettingLabelStyle}"/>
+                        <TextBlock Text="Show the Windows background until playback resumes. Videos may take a moment to restart."
+                                   TextWrapping="Wrap" Style="{StaticResource SettingDescriptionStyle}"/>
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ComboBox x:Name="UnloadCombo" Width="210" AutomationProperties.Name="Release paused video memory"
+                          SelectedValuePath="Tag" SelectionChanged="UnloadCombo_SelectionChanged">
+                    <ComboBoxItem Content="Never" Tag="Never"/>
+                    <ComboBoxItem Content="After 30 seconds" Tag="ThirtySeconds"/>
+                    <ComboBoxItem Content="After 1 minute" Tag="OneMinute"/>
+                    <ComboBoxItem Content="After 5 minutes" Tag="FiveMinutes"/>
+                    <ComboBoxItem Content="After 15 minutes" Tag="FifteenMinutes"/>
+                    <ComboBoxItem Content="After 30 minutes" Tag="ThirtyMinutes"/>
+                    <ComboBoxItem Content="After 1 hour" Tag="OneHour"/>
                 </ComboBox>
             </ui:CardControl>
 

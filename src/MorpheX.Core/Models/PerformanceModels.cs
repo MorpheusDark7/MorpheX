@@ -28,5 +28,7 @@ public enum UnloadDelay
     FiveMinutes,
     FifteenMinutes,
     ThirtyMinutes,
-    OneHour
+    OneHour,
+    ThirtySeconds,
+    OneMinute
 }

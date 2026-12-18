@@ -353,7 +353,7 @@ public sealed class PerformanceSettings
     public bool ReduceFpsWhenPartiallyCovered { get; set; } = true;
     public int ReducedFps { get; set; } = 10;
     public int FpsLimit { get; set; } = 0;
-    public UnloadDelay UnloadPausedAfter { get; set; } = UnloadDelay.Never;
+    public UnloadDelay UnloadPausedAfter { get; set; } = UnloadDelay.ThirtySeconds;
 }
 
 public sealed class DisplaySettings

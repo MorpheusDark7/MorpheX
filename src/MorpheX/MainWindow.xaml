@@ -190,5 +190,6 @@
                 <Frame x:Name="ContentFrame" NavigationUIVisibility="Hidden" JournalOwnership="OwnsJournal" />
             </Border>
         </Grid>
+        <Border x:Name="DialogShade" Grid.RowSpan="2" Background="#72000000" Visibility="Collapsed"/>
     </Grid>
 </ui:FluentWindow>

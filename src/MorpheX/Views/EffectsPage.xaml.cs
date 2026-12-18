@@ -82,11 +82,13 @@ public partial class EffectsPage : Page
         if (_effectsThrottling) return;
         _effectsThrottling = true;
 
+        var fx = ((App)Application.Current).SettingsService.Settings.Effects;
         Dispatcher.BeginInvoke(async () =>
         {
             await Task.Delay(80);
             var app = (App)Application.Current;
-            var fx = app.SettingsService.Settings.Effects;
+            _effectsThrottling = false;
+            if (app.SettingsService.Settings.Effects != fx) return;
             fx.Brightness       = (float)(BrightnessSlider.Value / 100.0);
             fx.Contrast         = (float)(ContrastSlider.Value   / 100.0);
             fx.Saturation       = (float)(SaturationSlider.Value / 100.0);
@@ -94,7 +96,6 @@ public partial class EffectsPage : Page
             UpdateEffectsLabels();
             app.WallpaperService.ApplyEffectsToAll();
             await app.SettingsService.SaveAsync();
-            _effectsThrottling = false;
         });
     }
 

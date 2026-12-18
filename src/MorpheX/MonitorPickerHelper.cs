@@ -1,13 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using Application = System.Windows.Application;
-using Brushes = System.Windows.Media.Brushes;
-using Button = System.Windows.Controls.Button;
-using Color = System.Windows.Media.Color;
 using HorizontalAlignment = System.Windows.HorizontalAlignment;
 using MorpheX.Core.Models;
-using MorpheX.Core.Services;
 using Serilog;
 
 namespace MorpheX;
@@ -64,7 +59,7 @@ public static class MonitorPickerHelper
             return;
         }
 
-        ShowMonitorPicker(monitors, wallpaper, onComplete);
+        BuildMonitorPicker(monitors, wallpaper, onComplete).ShowDialog();
     }
 
     public static async Task ApplyToMonitorAsync(string monitorDeviceId, WallpaperInfo wallpaper)
@@ -87,208 +82,72 @@ public static class MonitorPickerHelper
         }
     }
 
-    private static System.Windows.Media.Brush ThemeBrush(string key) =>
-        Application.Current.TryFindResource(key) as System.Windows.Media.Brush ?? System.Windows.SystemColors.WindowBrush;
-
-    private static void ShowMonitorPicker(IReadOnlyList<MonitorInfo> monitors,
-                                          WallpaperInfo wallpaper,
-                                          Action? onComplete)
+    internal static Views.DialogWindow BuildMonitorPicker(IReadOnlyList<MonitorInfo> monitors,
+        WallpaperInfo wallpaper, Action? onComplete = null)
     {
-        var mainWindow = Application.Current.MainWindow;
-
-        var dialog = new Window
+        var panel = new StackPanel();
+        var dialog = new Views.DialogWindow
         {
-            Title = "Choose a display",
-            Width = 400,
-            SizeToContent = SizeToContent.Height,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Owner = mainWindow,
-            ResizeMode = ResizeMode.NoResize,
-            WindowStyle = WindowStyle.None,
-            AllowsTransparency = true,
-            Background = Brushes.Transparent
+            Title = "Choose a display", Tag = Wpf.Ui.Controls.SymbolRegular.Desktop24,
+            Owner = Application.Current.MainWindow, Content = panel
         };
-
-        var outerBorder = new Border
+        var label = new TextBlock
         {
-            Background = ThemeBrush("MxStatusBarBrush"),
-            CornerRadius = new CornerRadius(12),
-            BorderBrush = ThemeBrush("DividerStrokeColorDefaultBrush"),
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(24),
-            Effect = new System.Windows.Media.Effects.DropShadowEffect
+            Text = $"Apply “{wallpaper.Name}” to", TextTrimming = TextTrimming.CharacterEllipsis,
+            Margin = new Thickness(22, 0, 22, 10)
+        };
+        label.SetResourceReference(FrameworkElement.StyleProperty, "DialogBody");
+        panel.Children.Add(label);
+
+        Wpf.Ui.Controls.Button Choice(string name, string details)
+        {
+            var text = new StackPanel();
+            text.Children.Add(new TextBlock { Text = name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+            var subtitle = new TextBlock { Text = details, Margin = new Thickness(0, 3, 0, 0) };
+            subtitle.SetResourceReference(FrameworkElement.StyleProperty, "SettingDescriptionStyle");
+            text.Children.Add(subtitle);
+            var button = new Wpf.Ui.Controls.Button
             {
-                BlurRadius = 20,
-                ShadowDepth = 4,
-                Opacity = 0.5,
-                Color = Colors.Black
-            }
-        };
-
-        var mainStack = new StackPanel();
-
-        var titleText = new TextBlock
-        {
-            Text = "Choose a display",
-            FontSize = 18,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = ThemeBrush("TextFillColorPrimaryBrush"),
-            Margin = new Thickness(0, 0, 0, 4)
-        };
-        mainStack.Children.Add(titleText);
-
-        var subtitleText = new TextBlock
-        {
-            Text = $"\"{wallpaper.Name}\"",
-            FontSize = 13,
-            Foreground = ThemeBrush("TextFillColorSecondaryBrush"),
-            Margin = new Thickness(0, 0, 0, 16),
-            TextTrimming = TextTrimming.CharacterEllipsis
-        };
-        mainStack.Children.Add(subtitleText);
+                Content = text, HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Left, Margin = new Thickness(22, 6, 22, 0),
+                Padding = new Thickness(15, 11, 15, 11), Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Desktop24)
+            };
+            System.Windows.Automation.AutomationProperties.SetName(button, name + " " + details);
+            panel.Children.Add(button);
+            return button;
+        }
 
         foreach (var monitor in monitors)
         {
-            var btn = CreateMonitorButton(
-                monitor.DisplayName,
-                $"{monitor.Bounds.Width}×{monitor.Bounds.Height} @ {monitor.RefreshRate}Hz" +
-                    (monitor.IsPrimary ? "  •  Primary" : ""),
-                monitor.IsPrimary ? Color.FromRgb(0, 120, 212) : Color.FromRgb(60, 60, 60));
-
-            var capturedMonitor = monitor;
-            btn.Click += async (_, _) =>
+            var button = Choice(monitor.DisplayName, $"{monitor.Bounds.Width} × {monitor.Bounds.Height}   ·   {monitor.RefreshRate} Hz" +
+                (monitor.IsPrimary ? "   ·   Primary" : ""));
+            button.Click += async (_, _) =>
             {
                 dialog.Close();
-                await ApplyToMonitorAsync(capturedMonitor.DeviceId, wallpaper);
+                await ApplyToMonitorAsync(monitor.DeviceId, wallpaper);
                 onComplete?.Invoke();
             };
-
-            mainStack.Children.Add(btn);
         }
-
-        var sep = new Border
-        {
-            Height = 1,
-            Background = ThemeBrush("DividerStrokeColorDefaultBrush"),
-            Margin = new Thickness(0, 8, 0, 8)
-        };
-        mainStack.Children.Add(sep);
-
-        var allBtn = CreateMonitorButton(
-            "All displays",
-            $"Apply to all {monitors.Count} displays",
-            Color.FromRgb(16, 124, 65));
-
-        allBtn.Click += async (_, _) =>
+        Choice("All displays", $"Apply to all {monitors.Count} displays").Click += async (_, _) =>
         {
             dialog.Close();
-            var app = (App)Application.Current;
             try
             {
-                await app.WallpaperService.SetWallpaperOnAllMonitorsAsync(wallpaper);
-                Log.Information("Applied wallpaper '{Name}' on all monitors", wallpaper.Name);
+                await ((App)Application.Current).WallpaperService.SetWallpaperOnAllMonitorsAsync(wallpaper);
+                onComplete?.Invoke();
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "Failed to apply wallpaper '{Name}' on all monitors", wallpaper.Name);
+                Log.Error(ex, "Failed to apply wallpaper to all displays");
+                Views.ModernDialogWindow.Error("Displays", "Could not apply wallpaper", ex.Message);
             }
-            onComplete?.Invoke();
         };
-        mainStack.Children.Add(allBtn);
-
-        var cancelBtn = new Button
+        var footer = new Border
         {
-            Content = "Cancel",
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Margin = new Thickness(0, 12, 0, 0),
-            Padding = new Thickness(0, 8, 0, 8),
-            Background = ThemeBrush("CardBackgroundFillColorDefaultBrush"),
-            Foreground = ThemeBrush("TextFillColorSecondaryBrush"),
-            BorderBrush = ThemeBrush("DividerStrokeColorDefaultBrush"),
-            Cursor = System.Windows.Input.Cursors.Hand
+            Child = new Wpf.Ui.Controls.Button { Content = "Cancel", MinWidth = 92, IsCancel = true, HorizontalAlignment = HorizontalAlignment.Right }
         };
-        cancelBtn.Click += (_, _) => dialog.Close();
-        mainStack.Children.Add(cancelBtn);
-
-        outerBorder.Child = mainStack;
-        dialog.Content = outerBorder;
-
-        dialog.PreviewKeyDown += (_, args) =>
-        {
-            if (args.Key == System.Windows.Input.Key.Escape)
-                dialog.Close();
-        };
-
-        dialog.ShowDialog();
-    }
-
-    private static Button CreateMonitorButton(string title, string subtitle, Color accentColor)
-    {
-        var btn = new Button
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Left,
-            Margin = new Thickness(0, 0, 0, 6),
-            Padding = new Thickness(12, 10, 12, 10),
-            Background = ThemeBrush("CardBackgroundFillColorDefaultBrush"),
-            Foreground = ThemeBrush("TextFillColorPrimaryBrush"),
-            BorderBrush = ThemeBrush("DividerStrokeColorDefaultBrush"),
-            Cursor = System.Windows.Input.Cursors.Hand
-        };
-
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-        var iconBorder = new Border
-        {
-            Width = 32,
-            Height = 32,
-            CornerRadius = new CornerRadius(16),
-            Background = new SolidColorBrush(accentColor),
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        var iconText = new TextBlock
-        {
-            Text = "🖥",
-            FontSize = 14,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            Foreground = Brushes.White
-        };
-        iconBorder.Child = iconText;
-        Grid.SetColumn(iconBorder, 0);
-        grid.Children.Add(iconBorder);
-
-        var textStack = new StackPanel
-        {
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(8, 0, 0, 0)
-        };
-        textStack.Children.Add(new TextBlock
-        {
-            Text = title,
-            FontSize = 14,
-            FontWeight = FontWeights.Medium,
-            Foreground = ThemeBrush("TextFillColorPrimaryBrush")
-        });
-        textStack.Children.Add(new TextBlock
-        {
-            Text = subtitle,
-            FontSize = 11,
-            Foreground = ThemeBrush("TextFillColorSecondaryBrush"),
-            Margin = new Thickness(0, 2, 0, 0)
-        });
-        Grid.SetColumn(textStack, 1);
-        grid.Children.Add(textStack);
-
-        btn.Content = grid;
-
-        btn.MouseEnter += (_, _) =>
-            btn.Background = ThemeBrush("MxAccentSubtleBrush");
-        btn.MouseLeave += (_, _) =>
-            btn.Background = ThemeBrush("CardBackgroundFillColorDefaultBrush");
-
-        return btn;
+        footer.SetResourceReference(FrameworkElement.StyleProperty, "DialogActions");
+        panel.Children.Add(footer);
+        return dialog;
     }
 }

@@ -1,12 +1,47 @@
 using System.Drawing;
-using System.Text;
-using Serilog;
+using System.Runtime.InteropServices;
 
 namespace MorpheX.Core.Detection;
 
 public sealed class FullscreenDetector
 {
-    private static readonly int CurrentPid = Environment.ProcessId;
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out int value, int size);
+
+    // Snapped windows can cover a display together even if none is maximized.
+    internal static bool IsCovered(Rectangle area)
+    {
+        if (area.Width <= 0 || area.Height <= 0) return false;
+        var remaining = new List<Rectangle> { area };
+        Desktop.NativeMethods.EnumWindows((hwnd, _) =>
+        {
+            if (!Desktop.NativeMethods.IsWindowVisible(hwnd) || Desktop.NativeMethods.IsIconic(hwnd) ||
+                !Desktop.NativeMethods.GetWindowRect(hwnd, out var bounds) ||
+                !area.IntersectsWith(bounds.ToRectangle()) || IsIgnoredWindow(hwnd)) return true;
+            SubtractWindow(remaining, bounds.ToRectangle());
+            return remaining.Count > 0;
+        }, IntPtr.Zero);
+        return remaining.Count == 0;
+    }
+
+    internal static void SubtractWindow(List<Rectangle> remaining, Rectangle window)
+    {
+        void Add(int left, int top, int right, int bottom)
+        {
+            if (left < right && top < bottom) remaining.Add(Rectangle.FromLTRB(left, top, right, bottom));
+        }
+        for (int i = remaining.Count - 1; i >= 0; i--)
+        {
+            var r = remaining[i];
+            var cut = Rectangle.Intersect(r, window);
+            if (cut.Width <= 0 || cut.Height <= 0) continue;
+            remaining.RemoveAt(i);
+            Add(r.Left, r.Top, r.Right, cut.Top);
+            Add(r.Left, cut.Bottom, r.Right, r.Bottom);
+            Add(r.Left, cut.Top, cut.Left, cut.Bottom);
+            Add(cut.Right, cut.Top, r.Right, cut.Bottom);
+        }
+    }
 
     public bool Check(Rectangle monitorBounds, Rectangle workArea, IntPtr monitorHandle,
                       out bool isFullscreen, out bool isMaximized)
@@ -114,6 +149,8 @@ public sealed class FullscreenDetector
 
     private static bool IsIgnoredWindow(IntPtr hWnd)
     {
-        return ShellWindowHelper.IsShellOrDesktopWindow(hWnd);
+        const int cloaked = 14;
+        return ShellWindowHelper.IsShellOrDesktopWindow(hWnd) ||
+            (DwmGetWindowAttribute(hWnd, cloaked, out int hidden, sizeof(int)) == 0 && hidden != 0);
     }
 }

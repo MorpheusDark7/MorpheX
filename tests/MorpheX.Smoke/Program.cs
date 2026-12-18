@@ -20,6 +20,11 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        if (args is ["--playback-check"])
+        {
+            PlaybackChecks.Run();
+            return;
+        }
         if (args is ["--widget-check"])
         {
             StoreScreenshots.Capture(Path.GetFullPath("dist/widget-review"));

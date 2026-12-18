@@ -21,6 +21,8 @@ public sealed class PlaylistService : IPlaylistService
     private readonly IPlaybackService _playbackService;
 
     private Timer? _rotationTimer;
+    private readonly SynchronizationContext? _owner = SynchronizationContext.Current;
+    private int _generation;
     private readonly SemaphoreSlim _rotationLock = new(1, 1);
     private readonly Random _random = new();
     private int _sequentialIndex;
@@ -59,7 +61,8 @@ public sealed class PlaylistService : IPlaylistService
         var interval = TimeSpan.FromMinutes(minutes);
 
         _rotationTimer?.Dispose();
-        _rotationTimer = new Timer(async _ => await OnTimerElapsedAsync(), null, interval, interval);
+        int generation = ++_generation;
+        _rotationTimer = new Timer(_ => QueueRotation(generation), null, interval, interval);
 
         Log.Information("PlaylistService started: Interval={Minutes}m, Source={Source}, Order={Order}",
             minutes, config.Source, config.Order);
@@ -69,16 +72,35 @@ public sealed class PlaylistService : IPlaylistService
             _ = Task.Run(async () =>
             {
                 await Task.Delay(3000);
-                await TriggerNextWallpaperAsync();
+                QueueRotation(generation);
             });
         }
     }
 
     public void Stop()
     {
+        _generation++;
         _rotationTimer?.Dispose();
         _rotationTimer = null;
         Log.Debug("PlaylistService stopped");
+    }
+
+    // A pending timer or startup delay belongs to the profile that scheduled it.
+    private void QueueRotation(int generation)
+    {
+        void Run(object? _)
+        {
+            if (!_disposed && generation == _generation) _ = OnTimerElapsedAsync();
+        }
+        if (_owner == null) Run(null);
+        else _owner.Post(Run, null);
+    }
+
+    public void ResetForProfileChange()
+    {
+        Stop();
+        _sequentialIndex = 0;
+        _lastWallpaperId = null;
     }
 
     public void UpdateSettings() => UpdateSettings(triggerChangeOnStartup: true);

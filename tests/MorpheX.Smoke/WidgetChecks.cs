@@ -119,6 +119,72 @@ internal static class WidgetChecks
         if (!snapshot.Design(single.Kind).Locked || snapshot.Copies[0].Options.Design(WidgetKind.Clock).Locked)
             throw new InvalidOperationException("The profile did not preserve independent locks.");
         Console.WriteLine($"Checked {frames.Length} windows, themes, menus, movement and independent locks.");
+        service.ClearAll();
+        Pump();
+        if (service.Frames.Count != 0 || Enum.GetValues<WidgetKind>().Any(root.Enabled) ||
+            extra.ClockEnabled || root.Copies.Count != 1 || root.NotesText != "Weekend plans")
+            throw new InvalidOperationException("Clear all lost content or left a widget running.");
+        CheckSwitching(app, root);
+    }
+
+    private static void CheckSwitching(App app, WidgetSettings widgets)
+    {
+        static void Finish(Task<bool> transition)
+        {
+            while (!transition.IsCompleted) { Pump(); Thread.Sleep(10); }
+            if (!transition.GetAwaiter().GetResult()) throw new InvalidOperationException("Profile switch failed.");
+            Pump();
+        }
+
+        var settings = app.SettingsService.Settings;
+        var profiles = app.ProfileService;
+        string original = profiles.ActiveProfileId!;
+        void Switch(string id) => Finish(profiles.ApplyProfileAsync(id, app.WallpaperService, app.LibraryService, app.WidgetService));
+        widgets.ClockEnabled = true;
+        widgets.ClockX = 123;
+        widgets.ClockY = 78;
+        var clock = widgets.Design(WidgetKind.Clock);
+        clock.Font = "system:Segoe UI";
+        clock.Layout = ClockLayout.Stacked;
+        clock.Scale = 1.25;
+        clock.Radius = 17;
+        var second = widgets.Copies.Single().Options;
+        second.ClockEnabled = true;
+        second.ClockX = 510;
+        second.Design(WidgetKind.Clock).Font = "system:Georgia";
+        settings.MonitorAssignments["offline"] = new() { WallpaperId = "sample", Volume = 17 };
+        settings.Playback.PlaybackRate = 0.75f;
+        settings.Performance.UnloadPausedAfter = Core.Models.UnloadDelay.FiveMinutes;
+        app.WidgetService.ApplySettings();
+        Pump();
+        Finish(profiles.CreateProfileAsync("Blank", app));
+        string empty = profiles.ActiveProfileId!;
+        if (widgets.Copies.Count != 0 || Enum.GetValues<WidgetKind>().Any(widgets.Enabled) ||
+            settings.MonitorAssignments.Count != 0 || app.WidgetService.Frames.Count != 0 ||
+            widgets.NotesText == "Weekend plans" || settings.Playback.PlaybackRate != 1 ||
+            settings.Performance.UnloadPausedAfter != Core.Models.UnloadDelay.ThirtySeconds)
+            throw new InvalidOperationException("New profile inherited the outgoing scene.");
+        widgets.NotesText = "Empty desktop";
+        Switch(original);
+        var restored = widgets.Design(WidgetKind.Clock);
+        if (app.WidgetService.Frames.Count != 2 || widgets.ClockX != 123 || widgets.ClockY != 78 ||
+            restored.Layout != ClockLayout.Stacked || restored.Scale != 1.25 || restored.Radius != 17 ||
+            restored.Font != "system:Segoe UI" || widgets.Copies.Single().Options.Design(WidgetKind.Clock).Font != "system:Georgia" ||
+            widgets.NotesText != "Weekend plans" || settings.MonitorAssignments["offline"].Volume != 17 ||
+            settings.Playback.PlaybackRate != 0.75f || settings.Performance.UnloadPausedAfter != Core.Models.UnloadDelay.FiveMinutes)
+            throw new InvalidOperationException("The populated profile did not restore both clocks and display settings.");
+        Finish(profiles.CreateProfileAsync("Copy", app, copyCurrent: true));
+        widgets.Copies.Single().Options.Design(WidgetKind.Clock).Font = "system:Arial";
+        settings.MonitorAssignments["offline"].Volume = 40;
+        app.WidgetService.ClearAll();
+        Switch(empty);
+        if (widgets.Copies.Count > 0 || widgets.NotesText != "Empty desktop" || settings.MonitorAssignments.Count != 0)
+            throw new InvalidOperationException("Empty profile changed after switching.");
+        Switch(original);
+        if (app.WidgetService.Frames.Count != 2 || widgets.Copies.Single().Options.Design(WidgetKind.Clock).Font != "system:Georgia" ||
+            settings.MonitorAssignments["offline"].Volume != 17)
+            throw new InvalidOperationException("Copy shared data with the source profile.");
+        Console.WriteLine("Checked clearing, blank profiles, copied profiles and live layout restoration.");
     }
 
     private static void RenderMenu(ContextMenu menu, string folder, bool light)

@@ -98,6 +98,7 @@ public partial class SettingsPage : Page
                 break;
             }
         }
+        UnloadCombo.SelectedValue = settings.Performance.UnloadPausedAfter.ToString();
         PauseBatteryToggle.IsChecked = settings.Performance.PauseOnBattery;
         ResumePositionToggle.IsChecked = settings.Playback.ResumeFromPreviousPosition;
 
@@ -141,7 +142,7 @@ public partial class SettingsPage : Page
         PlaylistSkipPausedToggle.IsChecked = settings.Playlist.SkipWhenPaused;
 
         var version = Assembly.GetExecutingAssembly().GetName().Version;
-        VersionText.Text = $"Version {version?.ToString(3) ?? "1.0.0"}";
+        VersionText.Text = $"Version {version?.ToString(3) ?? "1.1.0"}";
 
         if (app.AvailableUpdate != null)
         {
@@ -217,6 +218,16 @@ public partial class SettingsPage : Page
 
         Log.Information("Hardware acceleration toggled to: {Enabled}. Reloading wallpapers...", enabled);
         await app.WallpaperService.ReloadActiveWallpapersAsync();
+        app.PlaybackService.PollNow();
+    }
+
+    private async void UnloadCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isInitializing || !Enum.TryParse<UnloadDelay>(UnloadCombo.SelectedValue as string, out var delay)) return;
+        var app = (App)Application.Current;
+        app.SettingsService.Settings.Performance.UnloadPausedAfter = delay;
+        await app.SettingsService.SaveAsync();
+        app.PlaybackService.PollNow();
     }
 
     private async void PauseRuleCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -230,14 +241,7 @@ public partial class SettingsPage : Page
                 app.SettingsService.Settings.Performance.PauseRule = rule;
                 await app.SettingsService.SaveAsync();
                 Log.Information("Pause rule changed to: {Rule}", rule);
-                if (app.PlaybackService.IsManuallyPaused)
-                {
-                    app.PlaybackService.Resume();
-                }
-                else
-                {
-                    app.PlaybackService.PollNow();
-                }
+                app.PlaybackService.PollNow();
             }
         }
     }

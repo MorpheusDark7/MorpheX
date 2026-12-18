@@ -1,15 +1,16 @@
 using System.Windows;
-using System.Windows.Input;
+using MorpheX.Views;
 
 namespace MorpheX.Widgets;
 
-public partial class CustomTextInputDialog : Window
+public partial class CustomTextInputDialog : DialogWindow
 {
     public string EnteredText { get; private set; } = string.Empty;
 
     public CustomTextInputDialog(string currentText)
     {
         InitializeComponent();
+        Tag = Wpf.Ui.Controls.SymbolRegular.Edit24;
         InputBox.Text = currentText;
         InputBox.SelectAll();
         Loaded += (_, _) => InputBox.Focus();
@@ -23,26 +24,9 @@ public partial class CustomTextInputDialog : Window
             len >= 18 ? "TextFillColorPrimaryBrush" : "TextFillColorSecondaryBrush");
     }
 
-    private void InputBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
-    {
-        if (e.Key == System.Windows.Input.Key.Enter) { e.Handled = true; Ok_Click(sender, e); }
-    }
-
     private void Ok_Click(object sender, RoutedEventArgs e)
     {
         EnteredText = InputBox.Text.Trim();
         DialogResult = true;
-        Close();
-    }
-
-    private void Cancel_Click(object sender, RoutedEventArgs e)
-    {
-        DialogResult = false;
-        Close();
-    }
-
-    private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        if (e.LeftButton == MouseButtonState.Pressed) DragMove();
     }
 }

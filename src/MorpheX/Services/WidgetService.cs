@@ -42,6 +42,16 @@ public sealed class WidgetService : IDisposable
         else ApplySettings();
     });
 
+    internal void ClearAll()
+    {
+        CloseForProfileChange();
+        foreach (var kind in Enum.GetValues<WidgetKind>())
+            if (_settings.Enabled(kind)) _settings.Enable(kind, false);
+        foreach (var copy in _settings.Copies)
+            copy.Options.Enable(copy.Kind, false);
+        (Application.Current as App)?.NotifyWidgetEditing();
+    }
+
     internal void CloseForProfileChange()
     {
         _editTarget = null;

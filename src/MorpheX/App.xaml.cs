@@ -524,7 +524,7 @@ public partial class App : Application
         };
 
         var version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
-        string verStr = version != null ? $"v{version.Major}.{version.Minor}.{version.Build}" : "v1.0.0";
+        string verStr = version != null ? $"v{version.Major}.{version.Minor}.{version.Build}" : "v1.1.0";
         var header = new System.Windows.Forms.ToolStripMenuItem($"MorpheX Live  •  {verStr}")
         {
             Enabled = false,
@@ -610,11 +610,13 @@ public partial class App : Application
                     {
                         Dispatcher.InvokeAsync(async () =>
                         {
+                            if (ProfileService.ActiveProfileId == p.Id) return;
                             await ProfileService.ApplyProfileAsync(
                                 p.Id, WallpaperService, LibraryService, WidgetService,
                                 playbackService: PlaybackService,
                                 playlistService: PlaylistService,
                                 ambientDimService: _ambientDimService);
+                            _mainWindow?.RefreshProfilePage();
                         });
                     };
                     profilesSubMenu.DropDownItems.Add(profileItem);

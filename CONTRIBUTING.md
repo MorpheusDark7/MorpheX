@@ -19,7 +19,7 @@ Every visible UI change includes updated screenshots of the affected parts of th
 dotnet run --project tests/MorpheX.Smoke -c Release -- --screenshots
 ```
 
-The capture command uses an isolated settings folder, the shipped library and a WPF window outside the visible desktop. It overwrites the twelve 1920 × 1080 PNGs in the [gallery](README.md#screenshots). Inspect each image for legibility and sensitive data. Add a capture to [StoreScreenshots.cs](tests/MorpheX.Smoke/StoreScreenshots.cs) for a new important view and update the gallery. Use a clean test desktop for interactions that require the desktop itself. Exclude the earlier font specimen from Store uploads.
+The capture command uses an isolated settings folder, the shipped library and a WPF window outside the visible desktop. It overwrites the 1920 × 1080 PNGs in the [gallery](README.md#screenshots). Inspect each image for legibility and sensitive data. Add a capture to [StoreScreenshots.cs](tests/MorpheX.Smoke/StoreScreenshots.cs) for a new important view and update the gallery. Use a clean test desktop for interactions that require the desktop itself. Exclude the earlier font specimen from Store uploads.
 
 ## Verify changes
 
@@ -35,6 +35,8 @@ Run `dotnet run --project tests/MorpheX.Smoke -c Release` from the repository ro
 Use `dotnet run --project tests/MorpheX.Smoke -c Release -- --widget-check` on a Windows desktop to check both themes, the right-click menus and individual locks. Inspect the generated review sheets in `dist/widget-review/`. These use test data and local system readings. Keep them separate from the Store images. For menu changes, copy only the two reviewed menu PNGs to `docs/images/` and update the README.
 
 ## Package for Windows
+
+Before packaging playback changes, run `dotnet run --project tests/MorpheX.Smoke -c Release -- --playback-check`. This plays both bundled videos in isolated offscreen hosts with hardware decoding enabled and disabled. It checks looping, separate unload delays, resume and teardown. Compare private and resident memory within the same run. Absolute values depend on the driver and machine.
 
 Use a clean checkout, .NET SDK 10.0.405, PowerShell 7 and Inno Setup 6. Run these commands from the repository root. The publish step checks for the native x64 VLC libraries and essential playback plugins after trimming the plugin list.
 
