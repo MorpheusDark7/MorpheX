@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
 using MorpheX.Core.Configuration;
 using MorpheX.Core.Models;
@@ -15,9 +16,15 @@ namespace MorpheX.Smoke;
 internal static class Program
 {
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
+        if (args is ["--screenshots"])
+        {
+            StoreScreenshots.Capture();
+            return;
+        }
         CheckLibraryAsync().GetAwaiter().GetResult();
+        CheckProfilesAsync().GetAwaiter().GetResult();
         CheckTrayClocks();
         Console.WriteLine("MorpheX smoke checks passed.");
     }
@@ -54,18 +61,87 @@ internal static class Program
         }
     }
 
+    private static async Task CheckProfilesAsync()
+    {
+        var folder = Directory.CreateTempSubdirectory("MorpheX-Profiles-");
+        try
+        {
+            const string original = "{\"widgets\":{\"clockFontMode\":2,\"clockX\":144,\"notesText\":\"original\"}}";
+            string file = Path.Combine(folder.FullName, "settings.json");
+            await File.WriteAllTextAsync(file, original);
+            var service = new SettingsService(folder.FullName);
+            await service.LoadAsync();
+            var live = service.Settings.Widgets;
+            if (live.ClockX != 144 || live.ClockFontMode != 2 || live.NotesText != "original" ||
+                await File.ReadAllTextAsync(file + ".pre-layout.bak") != original)
+                throw new InvalidOperationException("Legacy settings or backup changed.");
+
+            var extra = new WidgetSettings { ClockEnabled = true };
+            extra.Design(WidgetKind.Clock).TimeZone = "UTC";
+            live.Copies.Add(new(WidgetKind.Clock, extra));
+            live.Design(WidgetKind.Clock).Layout = ClockLayout.Stacked;
+            live.Design(WidgetKind.Tasks).Items = "Write tests";
+            live.FavoriteFonts.Add("preset:18");
+            var saved = DesktopProfile.CloneWidgetSettings(live);
+            extra.Design(WidgetKind.Clock).TimeZone = "";
+            live.Design(WidgetKind.Clock).Layout = ClockLayout.Ring;
+            live.FavoriteFonts.Clear();
+            live.CopyFrom(saved);
+            live.Design(WidgetKind.Tasks).Items = "Changed";
+            if (saved.Design(WidgetKind.Tasks).Items != "Write tests")
+                throw new InvalidOperationException("A profile shares its widget styles with another instance.");
+            await service.SaveAsync();
+            await service.LoadAsync();
+            var restored = service.Settings.Widgets;
+            if (restored.Copies.Single().Options.Design(WidgetKind.Clock).TimeZone != "UTC" ||
+                restored.Design(WidgetKind.Clock).Layout != ClockLayout.Stacked ||
+                restored.FavoriteFonts.Single() != "preset:18" || restored.NotesText != "original")
+                throw new InvalidOperationException("Profile options did not survive reload.");
+        }
+        finally { folder.Delete(recursive: true); }
+    }
+
+    private static void CheckBundledFonts()
+    {
+        // A missing pack URI silently falls back to a Windows font in WPF.
+        static IEnumerable<GlyphRunDrawing> Runs(Drawing drawing)
+        {
+            if (drawing is GlyphRunDrawing run) yield return run;
+            if (drawing is DrawingGroup group)
+                foreach (var child in group.Children)
+                    foreach (var item in Runs(child)) yield return item;
+        }
+
+        foreach (var font in WidgetFonts.Clock.Where(f => f.Id >= 4))
+        {
+            var face = new Typeface(font.Family, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+            var sample = new FormattedText("0824WEDNESDAY", System.Globalization.CultureInfo.InvariantCulture,
+                FlowDirection.LeftToRight, face, 36, Brushes.White, 1d);
+            var drawing = new DrawingGroup();
+            using (var context = drawing.Open()) context.DrawText(sample, new Point());
+            var runs = Runs(drawing).ToArray();
+            if (runs.Length == 0 || runs.Any(r => r.GlyphRun.GlyphTypeface.FontUri.Scheme != "pack"))
+                throw new InvalidOperationException($"Font fallback detected for {font.Name}.");
+        }
+    }
+
     private static void CheckTrayClocks()
     {
         // A plain Application keeps the clocks away from real settings and startup services.
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         app.Resources.MergedDictionaries.Add(new ThemesDictionary { Theme = ApplicationTheme.Dark });
         app.Resources.MergedDictionaries.Add(new ControlsDictionary());
+        CheckBundledFonts();
         var clocks = new List<ClockWidget>();
+        var options = new List<WidgetSettings>();
         try
         {
             foreach (int preset in new[] { 2, 10 })
             {
-                var clock = new ClockWidget(new WidgetSettings { ClockFontMode = preset, ClockX = -9000 });
+                var settings = new WidgetSettings { ClockFontMode = preset, ClockX = -9000 };
+                if (preset == 10) settings.Design(WidgetKind.Clock).Layout = ClockLayout.Stacked;
+                var clock = new ClockWidget(settings);
+                options.Add(settings);
                 clocks.Add(clock);
                 WidgetWindowHelper.SetupWidgetWindow(clock);
                 clock.Show();
@@ -74,15 +150,26 @@ internal static class Program
             if (app.MainWindow != clocks[0])
                 throw new InvalidOperationException("Tray startup did not select the first clock.");
 
-            foreach (string mode in new[] { "Light", "Dark", "System", "Dark" })
+            string[] themes = ["Light", "Dark", "System", "Dark"];
+            int pass = 0;
+            foreach (var layout in Enum.GetValues<ClockLayout>())
             {
+                var mode = themes[pass++ % themes.Length];
+                // Leave the first clock on its legacy path throughout.
+                if (layout != ClockLayout.Classic)
+                {
+                    options[1].Design(WidgetKind.Clock).Layout = layout;
+                    options[1].ClockShowSeconds = pass % 2 == 0;
+                    clocks[1].RefreshFormat();
+                }
                 ThemeService.ApplyTheme(mode);
                 app.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
                 foreach (var clock in clocks)
                 {
                     var source = PresentationSource.FromVisual(clock) as HwndSource;
-                    if (source?.CompositionTarget?.BackgroundColor.A != 0 || app.MainWindow == clock)
-                        throw new InvalidOperationException($"Clock transparency failed in {mode} mode.");
+                    if (clock.ActualWidth <= 0 || clock.ActualHeight <= 0 ||
+                        source?.CompositionTarget?.BackgroundColor.A != 0 || app.MainWindow == clock)
+                        throw new InvalidOperationException($"Clock surface failed in {mode} mode with {layout}.");
                 }
             }
         }

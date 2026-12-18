@@ -28,8 +28,10 @@ Media playback
 Fonts and images
   SIL Open Font License 1.1
   Audiowide, Bebas Neue, Dancing Script, Inter, Michroma, Montserrat, Nunito,
-  Orbitron, Oswald, Playfair Display, Poppins, Quicksand, Roboto, Roboto Mono
-  and Space Grotesk.
+  Orbitron, Oswald, Playfair Display, Poppins, Quicksand, Roboto, Roboto Mono,
+  Space Grotesk, Megrim, Bruno Ace, Tektur, Rajdhani, Doto, Oxanium,
+  Iceland, Zen Dots, Major Mono Display, Poiret One, Raleway, Chakra Petch,
+  Press Start 2P, VT323, Black Ops One, Bungee and Silkscreen.
   See each family's OFL text in licenses. Sources at https://github.com/google/fonts/tree/main/ofl
   Bundled wallpaper details are in Assets/DefaultWallpapers/credits.json.
 

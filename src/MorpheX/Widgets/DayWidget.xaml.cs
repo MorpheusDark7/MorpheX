@@ -28,7 +28,13 @@ public partial class DayWidget : Window
         UpdateDayDisplay();
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
-        _timer.Tick += (_, _) => UpdateDayDisplay();
+        var lastDay = DateTime.Today;
+        _timer.Tick += (_, _) =>
+        {
+            if (lastDay == DateTime.Today) return;
+            lastDay = DateTime.Today;
+            UpdateDayDisplay();
+        };
         _timer.Start();
 
         Closing += OnClosing;
@@ -36,7 +42,75 @@ public partial class DayWidget : Window
 
     public void RefreshDisplay() => UpdateDayDisplay();
 
-    private string ResolveDisplayText()
+    internal static void DrawLetters(System.Windows.Controls.StackPanel letters, WidgetSettings settings)
+    {
+        letters.Children.Clear();
+
+        string day = ResolveDisplayText(settings);
+
+        double fontSize = settings.DayFontSize switch
+        {
+            0 => 42,
+            1 => 64,
+            2 => 86,
+            3 => 110,
+            4 => 140,
+            5 => 180,
+            _ => 64
+        };
+
+        var design = settings.Design(WidgetKind.Day);
+        var brush = WidgetFonts.Ink(design, GetColorBrush(settings));
+        letters.Orientation = design.Vertical ? System.Windows.Controls.Orientation.Vertical : System.Windows.Controls.Orientation.Horizontal;
+        var fontFamily = WidgetFonts.Resolve(WidgetFonts.Day, settings.DayFontMode);
+
+        // Legacy Anurati installations only have uppercase glyphs.
+        fontFamily = WidgetFonts.Face(design.Font, fontFamily);
+        bool isAnurati = settings.DayFontMode == 0 && design.Font == "";
+        if (isAnurati)
+        {
+            day = day.ToUpperInvariant();
+        }
+
+        double trackingMultiplier = settings.DaySpacingMode switch
+        {
+            0 => 0.10, // Compact
+            2 => 0.36, // Ultra Wide
+            _ => (isAnurati ? 0.24 : 0.14)
+        };
+        double baseSpacing = fontSize * (design.Tracking ?? trackingMultiplier);
+
+        var glyphs = System.Globalization.StringInfo.GetTextElementEnumerator(day);
+        while (glyphs.MoveNext())
+        {
+            string c = glyphs.GetTextElement();
+            double rightMargin = (glyphs.ElementIndex + c.Length == day.Length) ? 0 : baseSpacing;
+            double leftMargin = 0;
+
+            // Extra space keeps Anurati's narrow I legible in FRIDAY.
+            if (isAnurati && (c == "I" || c == "i"))
+            {
+                leftMargin = baseSpacing * 0.85;
+                rightMargin += baseSpacing * 1.05;
+            }
+
+            var tb = new TextBlock
+            {
+                Text = c,
+                FontSize = fontSize,
+                FontFamily = fontFamily,
+                FontWeight = FontWeight.FromOpenTypeWeight(design.Weight is >= 100 and <= 950 ? design.Weight : 400),
+                Foreground = brush,
+                Margin = design.Vertical ? new Thickness(0,0,0, design.LineGap) : new Thickness(leftMargin, 0, rightMargin, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            TextOptions.SetTextRenderingMode(tb, TextRenderingMode.Auto);
+            TextOptions.SetTextFormattingMode(tb, TextFormattingMode.Display);
+            letters.Children.Add(tb);
+        }
+    }
+
+    private static string ResolveDisplayText(WidgetSettings _settings)
     {
         if (_settings.DayUseCustomText && !string.IsNullOrWhiteSpace(_settings.DayCustomText))
             return _settings.DayCustomText;
@@ -53,65 +127,7 @@ public partial class DayWidget : Window
     private void UpdateDayDisplay()
     {
         Background = WidgetWindowHelper.MicroAlphaBrush;
-        DayLettersPanel.Children.Clear();
-
-        string day = ResolveDisplayText();
-
-        double fontSize = _settings.DayFontSize switch
-        {
-            0 => 42,
-            1 => 64,
-            2 => 86,
-            3 => 110,
-            4 => 140,
-            5 => 180,
-            _ => 64
-        };
-
-        var brush = GetColorBrush();
-        var fontFamily = WidgetFonts.Resolve(WidgetFonts.Day, _settings.DayFontMode);
-
-        // Legacy Anurati installations only have uppercase glyphs.
-        bool isAnurati = _settings.DayFontMode == 0;
-        if (isAnurati)
-        {
-            day = day.ToUpperInvariant();
-        }
-
-        double trackingMultiplier = _settings.DaySpacingMode switch
-        {
-            0 => 0.10, // Compact
-            2 => 0.36, // Ultra Wide
-            _ => (isAnurati ? 0.24 : 0.14)
-        };
-        double baseSpacing = fontSize * trackingMultiplier;
-
-        for (int i = 0; i < day.Length; i++)
-        {
-            char c = day[i];
-            double rightMargin = (i == day.Length - 1) ? 0 : baseSpacing;
-            double leftMargin = 0;
-
-            // Extra space keeps Anurati's narrow I legible in FRIDAY.
-            if (isAnurati && (c == 'I' || c == 'i'))
-            {
-                leftMargin = baseSpacing * 0.85;
-                rightMargin += baseSpacing * 1.05;
-            }
-
-            var tb = new TextBlock
-            {
-                Text = c.ToString(),
-                FontSize = fontSize,
-                FontFamily = fontFamily,
-                Foreground = brush,
-                Margin = new Thickness(leftMargin, 0, rightMargin, 0),
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            TextOptions.SetTextRenderingMode(tb, TextRenderingMode.Auto);
-            TextOptions.SetTextFormattingMode(tb, TextFormattingMode.Display);
-            DayLettersPanel.Children.Add(tb);
-        }
+        DrawLetters(DayLettersPanel, _settings);
 
         WidgetStyles.ApplyFrostedGlass(CardBorder, _settings.DayShowBackground, 16, new Thickness(14, 6, 14, 6), _settings.WidgetTheme == 1);
         ToggleCardMenu.Header = _settings.DayShowBackground ? "Hide Background Card" : "Show Background Card";
@@ -142,7 +158,7 @@ public partial class DayWidget : Window
 
     public void ApplyTheme() => UpdateDayDisplay();
 
-    private System.Windows.Media.Brush GetColorBrush()
+    private static System.Windows.Media.Brush GetColorBrush(WidgetSettings _settings)
     {
         return _settings.DayColorMode switch
         {
@@ -163,7 +179,7 @@ public partial class DayWidget : Window
 
     private void Widget_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (_settings.WidgetsLocked) return;
+        if (_settings.WidgetsLocked || _settings.Design(WidgetKind.Day).Locked) return;
         DragMove();
         Save();
     }
@@ -202,6 +218,7 @@ public partial class DayWidget : Window
     {
         if (sender is MenuItem item && int.TryParse(item.Tag?.ToString(), out int val))
         {
+            _settings.Design(WidgetKind.Day).Tracking = null;
             _settings.DaySpacingMode = val;
             UpdateDayDisplay();
             Save();
@@ -232,6 +249,7 @@ public partial class DayWidget : Window
     {
         if (sender is MenuItem item && int.TryParse(item.Tag?.ToString(), out int val))
         {
+            _settings.Design(WidgetKind.Day).Font = "";
             _settings.DayFontMode = val;
             UpdateDayDisplay();
             Save();
@@ -250,7 +268,7 @@ public partial class DayWidget : Window
 
     private void LockPosition_Click(object sender, RoutedEventArgs e)
     {
-        _settings.WidgetsLocked = !_settings.WidgetsLocked;
+        _settings.Design(WidgetKind.Day).Locked = !_settings.Design(WidgetKind.Day).Locked;
         UpdateLockState();
         Save();
         (Application.Current as App)?.WidgetService.RefreshLockState();
@@ -266,8 +284,8 @@ public partial class DayWidget : Window
 
     public void UpdateLockState()
     {
-        WidgetStyles.ApplyLockState(this, CardBorder, _settings.WidgetsLocked);
-        LockMenuItem.Header = _settings.WidgetsLocked ? "Unlock Position" : "Lock Position";
+        WidgetStyles.ApplyLockState(this, CardBorder, _settings.WidgetsLocked || _settings.Design(WidgetKind.Day).Locked);
+        LockMenuItem.Header = _settings.Design(WidgetKind.Day).Locked ? "Unlock Position" : "Lock Position";
     }
 
     private void ToggleGlow_Click(object sender, RoutedEventArgs e)
@@ -290,7 +308,7 @@ public partial class DayWidget : Window
     private void ReloadWidget_Click(object sender, RoutedEventArgs e)
     {
         var app = (App)Application.Current;
-        app?.WidgetService.ReloadWidget(typeof(DayWidget));
+        app?.WidgetService.ReloadWidget(this);
     }
 
     private void CloseWidget_Click(object sender, RoutedEventArgs e)

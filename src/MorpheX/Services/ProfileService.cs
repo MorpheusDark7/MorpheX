@@ -181,6 +181,9 @@ public sealed class ProfileService
             PopulateProfileWallpapers(profile);
         }
 
+        // Capture edits still waiting on the editor's debounce timer.
+        if (Settings.Profiles.FirstOrDefault(p => p.Id == Settings.ActiveProfileId) is { } outgoing)
+            CaptureProfileFromCurrentSetup(outgoing);
         Settings.Profiles.Add(profile);
         Settings.ActiveProfileId = profile.Id;
 
@@ -274,26 +277,11 @@ public sealed class ProfileService
                 }
 
                 var targetWidgets = DesktopProfile.CloneWidgetSettings(profile.Widgets);
-                // Closing saves the outgoing clock position. Do this before installing
-                // the incoming settings, then let ApplySettings create its fresh window.
-                widgetService.CloseClockForProfileChange();
+                // Closing a widget can flush its position and notes synchronously.
+                // Finish all outgoing writes before replacing the instance collection.
+                widgetService.CloseForProfileChange();
                 Settings.Widgets.CopyFrom(targetWidgets);
-
-                // Closing an outgoing window fires its Closing handler, which writes its final
-                // bounds into the shared settings object. Restore the incoming snapshot after
-                // lifecycle reconciliation so those old bounds cannot leak into this profile.
                 widgetService.ApplySettings();
-                Settings.Widgets.CopyFrom(targetWidgets);
-                widgetService.RepositionAll();
-                widgetService.RefreshLockState();
-                widgetService.RefreshTheme();
-                widgetService.RefreshMedia();
-                widgetService.RefreshDay();
-                widgetService.RefreshSysMon();
-                widgetService.RefreshWeather();
-                widgetService.RefreshCalendar();
-                widgetService.RefreshNotes();
-                widgetService.RefreshQuote();
 
                 if (profile.IncludeWallpaper)
                 {

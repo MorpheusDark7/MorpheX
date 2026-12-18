@@ -43,6 +43,7 @@ public partial class SystemMonitorWidget : Window
         var app = (App)Application.Current;
         _metricsService = app.SystemMetricsService;
         _metricsService.MetricsUpdated += OnMetricsUpdated;
+        app.WidgetService?.ConfigureMetrics();
         _metricsService.Start();
 
         if (_metricsService.CurrentMetrics != null)
@@ -65,10 +66,10 @@ public partial class SystemMonitorWidget : Window
         double radius = (gridSize - 6) / 2.0;
         double center = gridSize / 2.0;
 
-        UpdateArc(CpuArc, m.CpuPercent, radius, center, center);
-        UpdateArc(RamArc, m.RamPercent, radius, center, center);
-        UpdateArc(GpuArc, m.GpuPercent, radius, center, center);
-        UpdateArc(DiskArc, m.DiskPercent, radius, center, center);
+        if (_settings.SysMonShowCpu) UpdateArc(CpuArc, m.CpuPercent, radius, center, center);
+        if (_settings.SysMonShowRam) UpdateArc(RamArc, m.RamPercent, radius, center, center);
+        if (_settings.SysMonShowGpu) UpdateArc(GpuArc, m.GpuPercent, radius, center, center);
+        if (_settings.SysMonShowDisk) UpdateArc(DiskArc, m.DiskPercent, radius, center, center);
     }
 
     private static void UpdateArc(Path path, double percent, double radius, double cx, double cy)
@@ -83,19 +84,18 @@ public partial class SystemMonitorWidget : Window
         double endX   = cx + radius * Math.Cos(angleRad);
         double endY   = cy + radius * Math.Sin(angleRad);
 
-        var figure = new PathFigure
+        if (path.Data is not PathGeometry { IsFrozen: false, Figures.Count: 1 } geometry ||
+            geometry.Figures[0].Segments.Count != 1 || geometry.Figures[0].Segments[0] is not ArcSegment arc)
         {
-            StartPoint = new System.Windows.Point(startX, startY),
-            IsClosed = false
-        };
-        figure.Segments.Add(new ArcSegment(
-            new System.Windows.Point(endX, endY),
-            new System.Windows.Size(radius, radius),
-            0, angle > 180.0, SweepDirection.Clockwise, true));
-
-        var geom = new PathGeometry();
-        geom.Figures.Add(figure);
-        path.Data = geom;
+            arc = new ArcSegment { SweepDirection = SweepDirection.Clockwise, IsStroked = true };
+            var figure = new PathFigure { Segments = { arc } };
+            geometry = new PathGeometry { Figures = { figure } };
+            path.Data = geometry;
+        }
+        geometry.Figures[0].StartPoint = new System.Windows.Point(startX, startY);
+        arc.Point = new System.Windows.Point(endX, endY);
+        arc.Size = new System.Windows.Size(radius, radius);
+        arc.IsLargeArc = angle > 180;
     }
 
     private double GetGridSize()
@@ -112,6 +112,7 @@ public partial class SystemMonitorWidget : Window
 
     public void ApplyStylingAndLayout()
     {
+        if (IsLoaded && Application.Current is App host) host.WidgetService?.ConfigureMetrics();
         Background = System.Windows.Media.Brushes.Transparent;
         double gridSize = GetGridSize();
         double ringSize = gridSize - 6;
@@ -261,7 +262,7 @@ public partial class SystemMonitorWidget : Window
 
     private void Widget_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
-        if (_settings.WidgetsLocked) return;
+        if (_settings.WidgetsLocked || _settings.Design(WidgetKind.SystemMonitor).Locked) return;
         DragMove();
         Save();
     }
@@ -333,7 +334,7 @@ public partial class SystemMonitorWidget : Window
 
     private void LockPosition_Click(object sender, RoutedEventArgs e)
     {
-        _settings.WidgetsLocked = !_settings.WidgetsLocked;
+        _settings.Design(WidgetKind.SystemMonitor).Locked = !_settings.Design(WidgetKind.SystemMonitor).Locked;
         UpdateLockState();
         Save();
         (Application.Current as App)?.WidgetService.RefreshLockState();
@@ -349,8 +350,8 @@ public partial class SystemMonitorWidget : Window
 
     public void UpdateLockState()
     {
-        WidgetStyles.ApplyLockState(this, CardBorder, _settings.WidgetsLocked);
-        LockMenuItem.Header = _settings.WidgetsLocked ? "Unlock Position" : "Lock Position";
+        WidgetStyles.ApplyLockState(this, CardBorder, _settings.WidgetsLocked || _settings.Design(WidgetKind.SystemMonitor).Locked);
+        LockMenuItem.Header = _settings.Design(WidgetKind.SystemMonitor).Locked ? "Unlock Position" : "Lock Position";
     }
 
     private void ToggleLabels_Click(object sender, RoutedEventArgs e)
@@ -380,7 +381,7 @@ public partial class SystemMonitorWidget : Window
     private void ReloadWidget_Click(object sender, RoutedEventArgs e)
     {
         var app = (App)Application.Current;
-        app?.WidgetService.ReloadWidget(typeof(SystemMonitorWidget));
+        app?.WidgetService.ReloadWidget(this);
     }
 
     private void CloseWidget_Click(object sender, RoutedEventArgs e)

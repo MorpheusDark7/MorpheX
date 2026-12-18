@@ -35,10 +35,39 @@ Drag files into **Library** or select **Import folder**. Keep the originals in p
 
 Playback depends on the codecs available for a given file. The heart saves a favorite. The menu below each preview lets you rename an item, open its folder or remove it from the library.
 
+## Set up your widgets
+
+Open **Widgets**, select a preview and choose **Add to desktop**. Use **Duplicate** for a second clock in another time zone or a separate list of tasks. Each copy has its own settings.
+
+| Group | Widgets |
+| --- | --- |
+| Time | Clock, weekday, calendar with a local agenda, countdown |
+| Workspace | Notes, to-do list, focus timer, app launcher |
+| Desktop | Weather, daily quote, slideshow, media player with audio visualizer |
+| System | Battery, network speed, system monitor |
+
+**Arrange the desktop.** Choose a size preset or use **Edit desktop** from Widgets or the tray. Drag the center to move, an edge or corner to resize. Hold Alt to bypass snapping. Notes and the media player can resize freely. Hold Shift to keep their proportions. Double-click a resize handle to reset size. Give widgets the same group name to move them together. Finish from the tray or choose **Done**.
+
+**Style a clock.** Try Classic, Stacked, Minimal, Editorial, Horizon, Flip, Ring or Digital. A stacked clock can use bright hours, softer minutes and a separate date face. For a spaced weekday, try Bruno Ace or Megrim. For a pixel clock, try Doto, VT323 or Silkscreen. The font picker includes bundled fonts, Windows fonts, favorites and local TTF or OTF imports. Use trusted fonts with permission for your intended use.
+
+**Switch layouts.** Profiles save the widgets, copies, positions, styles and content. A widgets-only profile leaves the current wallpaper in place. Lock a position to keep a widget interactive or enable click-through to reach the desktop underneath it. Return to **Edit desktop** to move a click-through widget.
+
+## Screenshots
+
+These 1920 × 1080 captures show the current source tree. The latest downloadable release may have fewer features. Open the [library](docs/images/library.png) or select an image below for the full resolution.
+
+| Widget gallery | Stacked clock |
+| --- | --- |
+| [![Widget gallery](docs/images/widgets.png)](docs/images/widgets.png) | [![Stacked clock editor](docs/images/clock.png)](docs/images/clock.png) |
+| **Weekday typefaces** | **Profiles** |
+| [![Weekday font picker](docs/images/typefaces.png)](docs/images/typefaces.png) | [![Desktop profiles](docs/images/profiles.png)](docs/images/profiles.png) |
+| **Wallpaper effects** | **Settings** |
+| [![Wallpaper effects](docs/images/effects.png)](docs/images/effects.png) | [![Settings in light mode](docs/images/settings.png)](docs/images/settings.png) |
+
+Every visible change includes fresh captures of the affected areas and a README update. See the [screenshot workflow](CONTRIBUTING.md#screenshots-and-readme).
+
 ## Everyday controls
 
-- **Widgets** includes a clock, weekday, calendar, notes, quotes, weather, system monitor and audio visualizer. Drag to position and right-click for options. Lock positions when you finish.
-- The clock, weekday and quote pickers preview bundled typefaces, including Inter, Poppins, Montserrat, Roboto Mono, Orbitron and Playfair Display. Right-click a widget to change its font directly. [Compare the 12 new clock fonts](docs/images/fonts.png).
 - **Settings** controls startup, light and dark themes, hardware decoding, battery and fullscreen pause rules, and playlist rotation.
 - **Effects** adjusts color, playback speed, sound and idle dimming. A display can override the global picture settings.
 - **Keybinds** assigns shortcuts that work while the app is in the tray.
@@ -47,7 +76,7 @@ For lower resource use during games, select a fullscreen pause rule. A still ima
 
 ## Data and privacy
 
-The app uses the Windows user profile at `%APPDATA%\MorpheX`. Back up that folder before testing a development build against an existing setup. The installer and source builds share the same settings.
+The app uses the Windows user profile at `%APPDATA%\MorpheX`. Back up that folder before testing a development build against an existing setup. The installer and source builds share the same settings. On migration, look for `settings.json.pre-layout.bak` in that folder. It can contain personal data. Imported fonts are copied to `%LOCALAPPDATA%\MorpheX\Typefaces`.
 
 Update checks contact GitHub. Weather uses Open-Meteo for city search and forecasts. You can enter a city or request a one-time Windows location lookup. See [how data is stored and cleared](docs/privacy-policy.md).
 
@@ -73,6 +102,8 @@ Quit any running copy first. MorpheX uses a single-instance mutex and will other
 | [Widgets](src/MorpheX/Widgets) and [services](src/MorpheX/Services) | Desktop windows, transparency recovery, themes, hotkeys, media and profiles |
 | [Core services](src/MorpheX.Core/Services) | Library, settings, monitors, playback, playlists and updates |
 | [Desktop](src/MorpheX.Core/Desktop), [detection](src/MorpheX.Core/Detection) and [providers](src/MorpheX.Core/Providers) | Explorer integration, pause decisions and rendering |
+| [Widget layouts](src/MorpheX.Core/Configuration/WidgetLayout.cs) | Saved appearance, extra copies, grouping and widget-specific options |
+| [Smoke checks](tests/MorpheX.Smoke) | Library, migration, fonts, clock transparency and screenshot capture |
 | [Build](build) | Windows publish rules and upstream source checksums |
 
 See [contributing and release checks](CONTRIBUTING.md) for local packaging, regression checks and reporting bugs.

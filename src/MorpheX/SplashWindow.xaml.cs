@@ -121,6 +121,7 @@ public partial class SplashWindow : Window
 
     public Task CloseWithFadeAsync()
     {
+        if (_reduced) return Task.CompletedTask;
         var tcs = new TaskCompletionSource();
 
         Dispatcher.Invoke(() =>
@@ -131,7 +132,7 @@ public partial class SplashWindow : Window
             var fadeOut = new DoubleAnimation
             {
                 To = 0,
-                Duration = new Duration(TimeSpan.FromMilliseconds(320)),
+                Duration = new Duration(TimeSpan.FromMilliseconds(110)),
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
             };
 

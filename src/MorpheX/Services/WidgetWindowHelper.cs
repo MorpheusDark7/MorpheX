@@ -51,7 +51,8 @@ public static class WidgetWindowHelper
     private const int DWMWA_SYSTEMBACKDROP_TYPE = 38;
     private const int DWMSBT_NONE = 1;
 
-    private static readonly Dictionary<Window, DispatcherTimer> PositionSaveTimers = new();
+    // One settings file covers the whole desktop, including group moves.
+    private static DispatcherTimer? _positionSave;
 
     [StructLayout(LayoutKind.Sequential)]
     public struct WINDOWPOS
@@ -104,6 +105,16 @@ public static class WidgetWindowHelper
     private static IntPtr SetClassLongPtr(IntPtr hWnd, int nIndex, IntPtr dwNewLong)
     {
         return IntPtr.Size == 8 ? SetClassLongPtr64(hWnd, nIndex, dwNewLong) : new IntPtr(SetClassLong32(hWnd, nIndex, dwNewLong.ToInt32()));
+    }
+
+    internal static void SetClickThrough(Window window, bool enabled)
+    {
+        const long transparent = 0x20;
+        var hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero) return;
+        long style = GetWindowLongPtr(hwnd, GWL_EXSTYLE).ToInt64();
+        long next = enabled ? style | transparent : style & ~transparent;
+        if (style != next) SetWindowLongPtr(hwnd, GWL_EXSTYLE, new IntPtr(next));
     }
 
     public static void SetupWidgetWindow(Window window)
@@ -173,7 +184,6 @@ public static class WidgetWindowHelper
             // 7. Hook WndProc for non-activating click, suppress minimize, and intercept all GDI erase/NC paint messages
             source?.AddHook((IntPtr h, int m, IntPtr w, IntPtr l, ref bool hnd) => HandleWndProc(window, h, m, w, l, ref hnd));
 
-            window.Closed += (_, _) => CancelWidgetPositionSave(window);
             if (window is ClockWidget)
             {
                 var recovery = new ClockSurfaceRecovery(window, hwnd);
@@ -194,37 +204,27 @@ public static class WidgetWindowHelper
             return;
         }
 
-        if (!PositionSaveTimers.TryGetValue(window, out var timer))
+        if (System.Windows.Application.Current is not App) return;
+        if (_positionSave == null)
         {
-            timer = new DispatcherTimer(DispatcherPriority.Background, window.Dispatcher)
+            _positionSave = new DispatcherTimer(DispatcherPriority.Background, window.Dispatcher)
             {
                 Interval = TimeSpan.FromMilliseconds(450)
             };
-            timer.Tick += (_, _) =>
-            {
-                timer.Stop();
-                if (System.Windows.Application.Current is App app)
-                    _ = SaveSettingsAsync(app);
-            };
-            PositionSaveTimers[window] = timer;
+            _positionSave.Tick += OnPositionSave;
         }
 
-        timer.Stop();
-        timer.Start();
+        _positionSave.Stop();
+        _positionSave.Start();
     }
 
-    private static void CancelWidgetPositionSave(Window window)
+    private static void OnPositionSave(object? sender, EventArgs e)
     {
-        if (!window.Dispatcher.CheckAccess())
-        {
-            window.Dispatcher.BeginInvoke(() => CancelWidgetPositionSave(window));
+        if (System.Windows.Input.Mouse.Captured is System.Windows.Controls.Primitives.Thumb { IsDragging: true })
             return;
-        }
-
-        if (PositionSaveTimers.Remove(window, out var timer))
-        {
-            timer.Stop();
-        }
+        _positionSave?.Stop();
+        if (System.Windows.Application.Current is App app && !app.Dispatcher.HasShutdownStarted)
+            _ = SaveSettingsAsync(app);
     }
 
     private static async Task SaveSettingsAsync(App app)

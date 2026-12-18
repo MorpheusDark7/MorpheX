@@ -10,7 +10,6 @@ namespace MorpheX.Widgets;
 public partial class NotesWidget : Window
 {
     private readonly WidgetSettings _settings;
-    private DispatcherTimer? _saveDebounce;
     private bool _loading = true;
 
     public NotesWidget(WidgetSettings settings)
@@ -74,7 +73,7 @@ public partial class NotesWidget : Window
 
     private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (_settings.WidgetsLocked) return;
+        if (_settings.WidgetsLocked || _settings.Design(WidgetKind.Notes).Locked) return;
         if (e.LeftButton == MouseButtonState.Pressed)
         {
             DragMove();
@@ -91,7 +90,7 @@ public partial class NotesWidget : Window
 
     private void LockPosition_Click(object sender, RoutedEventArgs e)
     {
-        _settings.WidgetsLocked = !_settings.WidgetsLocked;
+        _settings.Design(WidgetKind.Notes).Locked = !_settings.Design(WidgetKind.Notes).Locked;
         UpdateLockState();
         Save();
         (Application.Current as App)?.WidgetService.RefreshLockState();
@@ -110,8 +109,8 @@ public partial class NotesWidget : Window
 
     public void UpdateLockState()
     {
-        WidgetStyles.ApplyLockState(this, HeaderPanel, _settings.WidgetsLocked, hasResizeGrip: true);
-        LockMenuItem.Header = _settings.WidgetsLocked ? "Unlock Position" : "Lock Position";
+        WidgetStyles.ApplyLockState(this, HeaderPanel, _settings.WidgetsLocked || _settings.Design(WidgetKind.Notes).Locked, hasResizeGrip: true);
+        LockMenuItem.Header = _settings.Design(WidgetKind.Notes).Locked ? "Unlock Position" : "Lock Position";
     }
 
     private void ToggleCard_Click(object sender, RoutedEventArgs e)
@@ -154,7 +153,7 @@ public partial class NotesWidget : Window
     private void ReloadWidget_Click(object sender, RoutedEventArgs e)
     {
         var app = (App)Application.Current;
-        app?.WidgetService.ReloadWidget(typeof(NotesWidget));
+        app?.WidgetService.ReloadWidget(this);
     }
 
     private void ResetSize_Click(object sender, RoutedEventArgs e)
@@ -198,13 +197,7 @@ public partial class NotesWidget : Window
         WidgetWindowHelper.ScheduleWidgetPositionSave(this);
     }
 
-    private void DebouncedSave()
-    {
-        _saveDebounce?.Stop();
-        _saveDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
-        _saveDebounce.Tick += (_, _) => { _saveDebounce.Stop(); Save(); };
-        _saveDebounce.Start();
-    }
+    private void DebouncedSave() => WidgetWindowHelper.ScheduleWidgetPositionSave(this);
 
     private void Save()
     {

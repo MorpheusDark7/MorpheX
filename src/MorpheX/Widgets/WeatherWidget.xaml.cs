@@ -216,6 +216,8 @@ public partial class WeatherWidget : Window
         if (_forecastLocation != location)
         {
             _forecastLocation = location;
+            _days.Clear();
+            Outlook.Text = _sun = "";
             _lastTempC = _lastWindKmh = null;
             LocationText.Text = LocationName;
             TempText.Text = "—";
@@ -236,7 +238,7 @@ public partial class WeatherWidget : Window
             // Request metric values once so a unit change during a fetch is safe.
             string url = FormattableString.Invariant($"{BaseUrl}?latitude={Latitude:F2}&longitude={Longitude:F2}") +
                          "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,precipitation,cloud_cover" +
-                         "&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1";
+                         "&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=auto&forecast_days=5";
             var json = await _http.GetStringAsync(url);
             if (request != _forecastRequest || location != (Latitude, Longitude) || !_settings.WeatherEnabled) return;
             using var doc = JsonDocument.Parse(json);
@@ -270,6 +272,17 @@ public partial class WeatherWidget : Window
             if (daily.TryGetProperty("temperature_2m_min", out var lArr) && lArr.GetArrayLength() > 0)
                 lo = lArr[0].GetDouble();
 
+            _days.Clear();
+            if (daily.TryGetProperty("time", out var dates) && daily.TryGetProperty("sunrise", out var rises)
+                && daily.TryGetProperty("sunset", out var sets))
+            {
+                for (int i = 0; i < Math.Min(5, dates.GetArrayLength()); i++)
+                    if (DateTime.TryParse(dates[i].GetString(), out var date) && hArr[i].TryGetDouble(out double high)
+                        && lArr[i].TryGetDouble(out double low))
+                        _days.Add((date, high, low));
+                if (DateTime.TryParse(rises[0].GetString(), out var rise) && DateTime.TryParse(sets[0].GetString(), out var set))
+                    _sun = $"Sunrise {rise:HH:mm}    Sunset {set:HH:mm}";
+            }
             _lastTempC = temp;
             _lastHiC = hi;
             _lastLoC = lo;
@@ -313,6 +326,9 @@ public partial class WeatherWidget : Window
         return code;
     }
 
+    private readonly List<(DateTime Date, double High, double Low)> _days = [];
+    private string _sun = "";
+
     private void RenderCurrentWeather()
     {
         if (!_lastTempC.HasValue) return;
@@ -323,6 +339,11 @@ public partial class WeatherWidget : Window
         double? dispWind = _lastWindKmh.HasValue ? (UseFahrenheit ? (_lastWindKmh.Value * 0.621371) : _lastWindKmh.Value) : null;
 
         UpdateUI(dispTemp, _lastCode ?? 0, _lastHumidity ?? 0, dispWind, dispHi, dispLo);
+        var style = _settings.Design(WidgetKind.Weather);
+        if (style.Compact) WindText.Visibility = HiLoHumidityRow.Visibility = Visibility.Collapsed;
+        Outlook.Visibility = style.Forecast && !style.Compact ? Visibility.Visible : Visibility.Collapsed;
+        double Temp(double c) => Math.Round(UseFahrenheit ? c * 1.8 + 32 : c);
+        Outlook.Text = string.Join("\n", _days.Select(day => $"{day.Date:ddd d}     ↑ {Temp(day.High)}°    ↓ {Temp(day.Low)}°")) + "\n" + _sun;
     }
 
     private void UpdateUI(double temp, int code, int humidity, double? wind, double hi, double lo)
@@ -388,7 +409,7 @@ public partial class WeatherWidget : Window
     // ── Input & Context Menu ───────────────────────────────────────────────
     private void Widget_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (_settings.WidgetsLocked) return;
+        if (_settings.WidgetsLocked || _settings.Design(WidgetKind.Weather).Locked) return;
         DragMove();
         Save();
     }
@@ -488,7 +509,7 @@ public partial class WeatherWidget : Window
 
     private void LockPosition_Click(object sender, RoutedEventArgs e)
     {
-        _settings.WidgetsLocked = !_settings.WidgetsLocked;
+        _settings.Design(WidgetKind.Weather).Locked = !_settings.Design(WidgetKind.Weather).Locked;
         UpdateLockState();
         Save();
         ((App)Application.Current).WidgetService.RefreshLockState();
@@ -517,7 +538,7 @@ public partial class WeatherWidget : Window
     private void ReloadWidget_Click(object sender, RoutedEventArgs e)
     {
         var app = (App)Application.Current;
-        app?.WidgetService.ReloadWidget(typeof(WeatherWidget));
+        app?.WidgetService.ReloadWidget(this);
     }
 
     private void CloseWidget_Click(object sender, RoutedEventArgs e)
@@ -540,8 +561,8 @@ public partial class WeatherWidget : Window
 
     public void UpdateLockState()
     {
-        WidgetStyles.ApplyLockState(this, CardBorder, _settings.WidgetsLocked);
-        LockMenuItem.Header = _settings.WidgetsLocked ? "Unlock Position" : "Lock Position";
+        WidgetStyles.ApplyLockState(this, CardBorder, _settings.WidgetsLocked || _settings.Design(WidgetKind.Weather).Locked);
+        LockMenuItem.Header = _settings.Design(WidgetKind.Weather).Locked ? "Unlock Position" : "Lock Position";
     }
 
     public void ApplyCustomizations()

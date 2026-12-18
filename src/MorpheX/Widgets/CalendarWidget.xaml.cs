@@ -17,7 +17,7 @@ namespace MorpheX.Widgets;
 public partial class CalendarWidget : Window
 {
     private readonly WidgetSettings _settings;
-    private int _lastRenderedMonth = -1;
+    private DateTime _lastRenderedDay;
 
     public CalendarWidget(WidgetSettings settings)
     {
@@ -30,8 +30,9 @@ public partial class CalendarWidget : Window
         UpdateLockState();
 
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
-        timer.Tick += (_, _) => { var n = DateTime.Now; if (n.Month != _lastRenderedMonth) RenderMonth(n); };
+        timer.Tick += (_, _) => { var n = DateTime.Now; if (n.Date != _lastRenderedDay) ApplyTheme(); };
         timer.Start();
+        Closed += (_, _) => timer.Stop();
         Closing += OnClosing;
     }
 
@@ -53,6 +54,14 @@ public partial class CalendarWidget : Window
 
         BuildDayHeaders();
         RenderMonth(DateTime.Now);
+        var events = _settings.Design(WidgetKind.Calendar).Items
+            .Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => (Line: line, Date: line.Length > 10 && DateTime.TryParseExact(line[..10], "yyyy-MM-dd",
+                System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var day) ? day : DateTime.MinValue))
+            .Where(item => item.Date >= DateTime.Today).OrderBy(item => item.Date).Take(3)
+            .Select(item => $"{item.Date:MMM d}   {item.Line[10..].Trim()}");
+        Agenda.Text = string.Join("\n", events);
+        Agenda.Visibility = Agenda.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void BuildDayHeaders()
@@ -86,7 +95,7 @@ public partial class CalendarWidget : Window
     private void RenderMonth(DateTime now)
     {
         bool isLight = _settings.WidgetTheme == 1;
-        _lastRenderedMonth = now.Month;
+        _lastRenderedDay = now.Date;
         MonthYearText.Text = now.ToString("MMMM yyyy").ToUpperInvariant();
         DaysGrid.Children.Clear();
 
@@ -213,15 +222,15 @@ public partial class CalendarWidget : Window
     private void ReloadWidget_Click(object sender, RoutedEventArgs e)
     {
         var app = (App)Application.Current;
-        app?.WidgetService.ReloadWidget(typeof(CalendarWidget));
+        app?.WidgetService.ReloadWidget(this);
     }
 
     private void Widget_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    { if (_settings.WidgetsLocked) return; DragMove(); Save(); }
+    { if (_settings.WidgetsLocked || _settings.Design(WidgetKind.Calendar).Locked) return; DragMove(); Save(); }
 
     private void LockPosition_Click(object sender, RoutedEventArgs e)
     {
-        _settings.WidgetsLocked = !_settings.WidgetsLocked;
+        _settings.Design(WidgetKind.Calendar).Locked = !_settings.Design(WidgetKind.Calendar).Locked;
         UpdateLockState();
         Save();
         (Application.Current as App)?.WidgetService.RefreshLockState();
@@ -237,8 +246,8 @@ public partial class CalendarWidget : Window
 
     public void UpdateLockState()
     {
-        WidgetStyles.ApplyLockState(this, CardBorder, _settings.WidgetsLocked);
-        LockMenuItem.Header = _settings.WidgetsLocked ? "Unlock Position" : "Lock Position";
+        WidgetStyles.ApplyLockState(this, CardBorder, _settings.WidgetsLocked || _settings.Design(WidgetKind.Calendar).Locked);
+        LockMenuItem.Header = _settings.Design(WidgetKind.Calendar).Locked ? "Unlock Position" : "Lock Position";
     }
 
     private void CloseWidget_Click(object sender, RoutedEventArgs e)

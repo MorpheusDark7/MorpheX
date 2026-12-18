@@ -29,7 +29,16 @@ public sealed class SystemMetricsService : ISystemMetricsService
     public SystemMetrics CurrentMetrics { get; private set; } = new();
 
     private Timer? _timer;
-    private bool _isSampling;
+    private readonly object _sampleGate = new();
+    private volatile bool _enabled;
+    private volatile bool _gpuEnabled = true;
+    private volatile bool _diskEnabled = true;
+
+    internal void Configure(bool gpu, bool disk)
+    {
+        _gpuEnabled = gpu;
+        _diskEnabled = disk;
+    }
     private bool _disposed;
 
     private ulong _prevIdleTime;
@@ -41,7 +50,6 @@ public sealed class SystemMetricsService : ISystemMetricsService
         new(@"luid_(0x[0-9a-fA-F]+_0x[0-9a-fA-F]+)", System.Text.RegularExpressions.RegexOptions.Compiled);
     private readonly List<(string adapter, PerformanceCounter counter)> _gpuCounters = new();
     private float _cachedGpuPercent = 0f;
-    private bool _isGpuSampling;
     private DateTime _lastGpuSample = DateTime.MinValue;
     private DateTime _lastGpuCountersRefresh = DateTime.MinValue;
     private PerformanceCounter? _diskCounter;
@@ -50,19 +58,22 @@ public sealed class SystemMetricsService : ISystemMetricsService
     {
         if (_timer != null) return;
 
-        SampleCpu();
-        InitDiskCounter();
-
-        _timer = new Timer(async _ => await SampleAllMetricsAsync(), null, TimeSpan.Zero, TimeSpan.FromSeconds(1.0));
+        _enabled = true;
+        _timer = new Timer(_ => SampleAllMetrics(), null, TimeSpan.Zero, TimeSpan.FromSeconds(1));
         Log.Debug("SystemMetricsService started");
     }
 
     public void Stop()
     {
+        _enabled = false;
         _timer?.Dispose();
         _timer = null;
-        DisposeGpuCounters();
-        DisposeDiskCounter();
+        // Let an in-flight sample release its own counters rather than blocking WPF.
+        if (Monitor.TryEnter(_sampleGate))
+        {
+            try { ReleaseCounters(); }
+            finally { Monitor.Exit(_sampleGate); }
+        }
         Log.Debug("SystemMetricsService stopped");
     }
 
@@ -98,32 +109,35 @@ public sealed class SystemMetricsService : ISystemMetricsService
         catch { return 0f; }
     }
 
-    private async Task SampleAllMetricsAsync()
+    private void ReleaseCounters()
     {
-        if (_isSampling || _disposed) return;
-        _isSampling = true;
+        DisposeGpuCounters();
+        DisposeDiskCounter();
+        _lastGpuCountersRefresh = _lastGpuSample = DateTime.MinValue;
+        _cpuInitialized = false;
+    }
 
+    private void SampleAllMetrics()
+    {
+        if (!Monitor.TryEnter(_sampleGate)) return;
         try
         {
+            if (!_enabled || _disposed) return;
             float cpu = SampleCpu();
             (double ramUsed, double ramTotal, float ramPct) = SampleRam();
             long appRam = SampleAppWorkingSet();
-            float disk = SampleDisk();
+            float disk = _diskEnabled ? SampleDisk() : 0;
+            if (!_diskEnabled && _diskCounter != null) DisposeDiskCounter();
 
-            // Trigger non-blocking GPU sample every ~1.5s if not already sampling
-            if (!_isGpuSampling && (DateTime.UtcNow - _lastGpuSample).TotalSeconds >= 1.5)
+            if (_gpuEnabled && (DateTime.UtcNow - _lastGpuSample).TotalSeconds >= 1.5)
             {
-                _isGpuSampling = true;
-                _ = Task.Run(() =>
-                {
-                    try
-                    {
-                        _cachedGpuPercent = SampleGpu();
-                        _lastGpuSample = DateTime.UtcNow;
-                    }
-                    catch { }
-                    finally { _isGpuSampling = false; }
-                });
+                _cachedGpuPercent = SampleGpu();
+                _lastGpuSample = DateTime.UtcNow;
+            }
+            if (!_gpuEnabled && _gpuCounters.Count != 0)
+            {
+                DisposeGpuCounters();
+                _lastGpuCountersRefresh = DateTime.MinValue;
             }
 
             CurrentMetrics = new SystemMetrics
@@ -145,7 +159,8 @@ public sealed class SystemMetricsService : ISystemMetricsService
         }
         finally
         {
-            _isSampling = false;
+            if (!_enabled) ReleaseCounters();
+            Monitor.Exit(_sampleGate);
         }
     }
 
@@ -202,7 +217,7 @@ public sealed class SystemMetricsService : ISystemMetricsService
     {
         try
         {
-            return Process.GetCurrentProcess().WorkingSet64 / (1024 * 1024);
+            return Environment.WorkingSet / (1024 * 1024);
         }
         catch
         {
@@ -214,7 +229,7 @@ public sealed class SystemMetricsService : ISystemMetricsService
     {
         try
         {
-            if ((DateTime.UtcNow - _lastGpuCountersRefresh).TotalSeconds > 30 || _gpuCounters.Count == 0)
+            if ((DateTime.UtcNow - _lastGpuCountersRefresh).TotalSeconds > 30)
             {
                 RefreshGpuCounters();
             }

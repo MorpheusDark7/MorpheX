@@ -79,6 +79,7 @@
 
             <!-- Day number grid (6 rows x 7 cols max) -->
             <UniformGrid x:Name="DaysGrid" Rows="6" Columns="7"/>
+            <TextBlock x:Name="Agenda" Foreground="{Binding Foreground, ElementName=MonthYearText}" FontSize="12" TextWrapping="Wrap" MaxWidth="225" Margin="0,8,0,0"/>
 
         </StackPanel>
     </Border>

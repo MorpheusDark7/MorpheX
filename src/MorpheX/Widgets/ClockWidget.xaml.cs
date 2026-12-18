@@ -14,6 +14,7 @@ namespace MorpheX.Widgets;
 public partial class ClockWidget : Window
 {
     private readonly DispatcherTimer _timer;
+    private ClockFace? _face;
     private readonly WidgetSettings _settings;
 
 
@@ -50,6 +51,7 @@ public partial class ClockWidget : Window
         long period = _settings.ClockShowSeconds ? TimeSpan.TicksPerSecond : TimeSpan.TicksPerMinute;
         _timer.Interval = TimeSpan.FromMilliseconds(Math.Ceiling(
             (period - now.Ticks % period) / (double)TimeSpan.TicksPerMillisecond));
+        if (_face?.Visibility == Visibility.Visible) { _face.Update(now); return; }
         string format = _settings.ClockIs24Hour
             ? (_settings.ClockShowSeconds ? "HH:mm:ss" : "HH:mm")
             : (_settings.ClockShowSeconds ? "h:mm:ss tt" : "h:mm tt");
@@ -78,7 +80,7 @@ public partial class ClockWidget : Window
         DateText.FontSize = size switch { >= 110 => 18, >= 80 => 16, <= 40 => 11, _ => 13 };
 
         // Color
-        var (timeBrush, dateBrush) = GetColorBrushes();
+        var (timeBrush, dateBrush) = GetColorBrushes(_settings);
         TimeText.Foreground = timeBrush;
         DateText.Foreground = dateBrush;
 
@@ -126,6 +128,25 @@ public partial class ClockWidget : Window
             TimeText.Effect = null;
         }
 
+        var style = _settings.Design(WidgetKind.Clock);
+        // Keep existing profiles on the original lightweight text path.
+        bool custom = style.AutoContrast || style.Layout != ClockLayout.Classic || style.Font != "" || style.TimeZone != ""
+            || style.Weight != 0 || style.Separator != ":" || style.DateFormat != "" || !style.PadHours
+            || style.DateFont != "" || style.MinuteFont != "" || style.Tracking.HasValue || style.Vertical
+            || style.Ink != "" || style.Gradient != "" || style.Outline > 0 || style.LineGap != 0
+            || style.MinuteOpacity != 1 || style.DateOpacity != 1 || style.Shadow != 0;
+        Classic.Visibility = custom ? Visibility.Collapsed : Visibility.Visible;
+        if (custom)
+        {
+            if (_face == null) FaceHost.Children.Add(_face = new ClockFace());
+            _face.Visibility = Visibility.Visible;
+            _face.Configure(_settings, size, timeBrush, dateBrush, DateTime.Now);
+            _face.Effect = style.Shadow > 0 ? new DropShadowEffect { BlurRadius = style.Shadow, ShadowDepth = 2 } : TimeText.Effect;
+        }
+        else if (_face != null) _face.Visibility = Visibility.Collapsed;
+        CardBorder.CornerRadius = new CornerRadius(Math.Clamp(style.Radius, 0, 60));
+        if (CardBorder.Background is { IsFrozen: false } bg) bg.Opacity = Math.Clamp(style.PanelOpacity, 0, 1);
+
         // Opacity
         Opacity = Math.Clamp(_settings.ClockOpacity > 0 ? _settings.ClockOpacity : 1.0, 0.2, 1.0);
 
@@ -143,7 +164,7 @@ public partial class ClockWidget : Window
         Tick();
     }
 
-    private (System.Windows.Media.Brush time, System.Windows.Media.Brush date) GetColorBrushes()
+    internal static (System.Windows.Media.Brush time, System.Windows.Media.Brush date) GetColorBrushes(WidgetSettings _settings)
     {
         return _settings.ClockColorMode switch
         {
@@ -201,7 +222,7 @@ public partial class ClockWidget : Window
 
     private void Widget_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (_settings.WidgetsLocked) return;
+        if (_settings.WidgetsLocked || _settings.Design(WidgetKind.Clock).Locked) return;
 
         if (e.ClickCount == 2)
         {
@@ -262,6 +283,7 @@ public partial class ClockWidget : Window
     {
         if (sender is MenuItem item && int.TryParse(item.Tag?.ToString(), out int val))
         {
+            _settings.Design(WidgetKind.Clock).Font = "";
             _settings.ClockFontMode = val;
             ApplyAppearance();
             Save();
@@ -270,7 +292,7 @@ public partial class ClockWidget : Window
 
     private void LockPosition_Click(object sender, RoutedEventArgs e)
     {
-        _settings.WidgetsLocked = !_settings.WidgetsLocked;
+        _settings.Design(WidgetKind.Clock).Locked = !_settings.Design(WidgetKind.Clock).Locked;
         UpdateLockState();
         Save();
         (Application.Current as App)?.WidgetService.RefreshLockState();
@@ -289,8 +311,8 @@ public partial class ClockWidget : Window
 
     public void UpdateLockState()
     {
-        WidgetStyles.ApplyLockState(this, CardBorder, _settings.WidgetsLocked);
-        LockMenuItem.Header = _settings.WidgetsLocked ? "Unlock Position" : "Lock Position";
+        WidgetStyles.ApplyLockState(this, CardBorder, _settings.WidgetsLocked || _settings.Design(WidgetKind.Clock).Locked);
+        LockMenuItem.Header = _settings.Design(WidgetKind.Clock).Locked ? "Unlock Position" : "Lock Position";
     }
 
     private void ToggleSeconds_Click(object sender, RoutedEventArgs e)
@@ -331,7 +353,7 @@ public partial class ClockWidget : Window
     private void ReloadWidget_Click(object sender, RoutedEventArgs e)
     {
         var app = (App)Application.Current;
-        app?.WidgetService.ReloadWidget(typeof(ClockWidget));
+        app?.WidgetService.ReloadWidget(this);
     }
 
     private void CloseWidget_Click(object sender, RoutedEventArgs e)

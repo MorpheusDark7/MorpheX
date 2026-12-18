@@ -10,15 +10,26 @@ Start with the [build instructions](README.md#build-from-source). For a bug repo
 - A widget may be the first WPF window at tray startup. ThemeService clears an implicit widget main window before applying a backdrop. Only the main shell should receive Mica. Keep transparent widget surfaces outside application window styling.
 - For bundled media, record origin and rights in credits.json. Put matching video posters under Posters and record width, height and duration in seconds. Keep filenames stable because dismissals use them.
 
+## Screenshots and README
+
+Every visible UI change includes updated screenshots of the affected parts of the app in [docs/images](docs/images) and matching README text and links. Capture from the repository root on a Windows desktop.
+
+```powershell
+dotnet run --project tests/MorpheX.Smoke -c Release -- --screenshots
+```
+
+The capture command uses an isolated settings folder, the shipped library and a WPF window outside the visible desktop. It overwrites the seven 1920 × 1080 PNGs in the [gallery](README.md#screenshots). Inspect each image for legibility and sensitive data. Add a capture to [StoreScreenshots.cs](tests/MorpheX.Smoke/StoreScreenshots.cs) for a new important view and update the gallery. Use a clean test desktop for interactions that require the desktop itself. Exclude the earlier font specimen from Store uploads.
+
 ## Verify changes
 
-Run `dotnet run --project tests/MorpheX.Smoke -c Release` from the repository root on a Windows desktop. This checks bundled files and sample removal in a temporary library, then exercises two offscreen clocks across theme changes without starting the tray app.
+Run `dotnet run --project tests/MorpheX.Smoke -c Release` from the repository root on a Windows desktop. This checks bundled files and sample removal in a temporary library, profile migration, bundled font rendering and two offscreen clocks across theme changes without starting the tray app.
 
 1. Build Release and run the affected UI in light and dark modes at 720 × 560 and at a normal desktop size. Test keyboard focus and compact navigation.
 2. On a separate Windows test profile, load the default library, filter to videos and play both samples through a loop. Test pause, resume, favorite, rename, removal and restart.
 3. Start minimized with a transparent clock. Change Windows theme before opening the main window. Open the window, switch profiles, hide to tray and return. Check both the widget background and the corners around the text.
-4. Check that Weather waits for a location, handles denied permission, and clears saved coordinates. Check the media visualizer through sound, silence and resumed playback.
-5. Run `dotnet list src/MorpheX/MorpheX.csproj package --vulnerable --include-transitive` and `git diff --check`.
+4. Resize with each edge, move grouped widgets, undo and redo, and test two displays with different scaling. Switch between a layout with two clocks and an empty one. Confirm the correct fonts, notes, positions and time zones return.
+5. Check that Weather waits for a location, handles denied permission, and clears saved coordinates. Check the media visualizer through sound, silence and resumed playback.
+6. Run `dotnet list src/MorpheX/MorpheX.csproj package --vulnerable --include-transitive` and `git diff --check`.
 
 ## Package for Windows
 

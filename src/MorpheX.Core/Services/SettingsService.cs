@@ -46,6 +46,13 @@ public sealed class SettingsService : ISettingsService
                     var loaded = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions);
                     if (loaded != null)
                     {
+                        // Preserve the last settings file from before per-widget layouts.
+                        if (!json.Contains("\"designs\"", StringComparison.OrdinalIgnoreCase))
+                        {
+                            string backup = _settingsPath + ".pre-layout.bak";
+                            try { if (!File.Exists(backup)) File.Copy(_settingsPath, backup); }
+                            catch (Exception ex) { Log.Warning(ex, "Could not back up legacy settings"); }
+                        }
                         Settings = loaded;
                         Log.Information("Settings loaded from {Path}", _settingsPath);
                         return;

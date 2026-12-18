@@ -148,7 +148,9 @@
             </DockPanel>
 
             <!-- Row 1: Track Title & Artist -->
-            <StackPanel x:Name="TrackInfoRow" Grid.Row="1" Margin="0,0,0,6">
+            <DockPanel x:Name="TrackInfoRow" Grid.Row="1" Margin="0,0,0,5">
+                <Image x:Name="Cover" Width="32" Height="32" Margin="0,0,8,0" Stretch="UniformToFill" Visibility="Collapsed"/>
+                <StackPanel>
                 <TextBlock
                     x:Name="TrackTitleText"
                     Text="No Media Playing"
@@ -165,7 +167,9 @@
                     Foreground="#88FFFFFF"
                     TextTrimming="CharacterEllipsis"
                     Margin="0,1,0,0"/>
-            </StackPanel>
+                <ProgressBar x:Name="TrackProgress" Height="2" Margin="0,3,0,0" Maximum="1" Visibility="Collapsed"/>
+                </StackPanel>
+            </DockPanel>
 
             <!-- Row 2: Media Playback Controls -->
             <StackPanel x:Name="ControlsRow" Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,0,0,8">

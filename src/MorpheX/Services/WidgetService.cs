@@ -1,315 +1,201 @@
-using System.Runtime.InteropServices;
-using System.Windows;
-using System.Windows.Interop;
 using Microsoft.Win32;
 using MorpheX.Core.Configuration;
 using MorpheX.Widgets;
-using Application = System.Windows.Application;
 using Serilog;
+using System.Windows;
+using Application = System.Windows.Application;
 
 namespace MorpheX.Services;
 
-/// <summary>
-/// Manages the lifecycle of all desktop widget windows.
-/// Widgets are transparent, borderless WPF windows that live in the desktop Z-order layer —
-/// below normal application windows, above the wallpaper.
-/// Pin widgets to HWND_BOTTOM to keep application windows above them.
-/// </summary>
 public sealed class WidgetService : IDisposable
 {
     private readonly WidgetSettings _settings;
-
-    private ClockWidget?         _clock;
-    private SystemMonitorWidget? _sysmon;
-    private MediaWidget?         _media;
-    private DayWidget?           _day;
-    private CalendarWidget?      _calendar;
-    private NotesWidget?         _notes;
-    private QuoteWidget?         _quote;
-    private WeatherWidget?       _weather;
-
-    private bool _disposed;
+    private readonly List<WidgetFrame> _frames = [];
+    private bool _hidden, _disposed;
+    public bool Editing { get; private set; }
+    internal IReadOnlyList<WidgetFrame> Frames => _frames;
 
     public WidgetService(WidgetSettings settings)
     {
         _settings = settings;
-
-        // Auto-heal widgets on workstation unlock or display resume
         SystemEvents.SessionSwitch += OnSessionSwitch;
     }
 
     private void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
     {
         if (e.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.SessionLogon)
-        {
-            Application.Current?.Dispatcher.InvokeAsync(async () =>
-            {
-                await Task.Delay(500);
-                RepositionAllCore();
-            });
-        }
+            Application.Current?.Dispatcher.InvokeAsync(async () => { await Task.Delay(500); RepositionAll(); });
     }
 
-    // ── Public API ──────────────────────────────────────────────────────────
+    internal WidgetFrame? Find(WidgetKind kind, WidgetSettings options) =>
+        _frames.Find(f => f.Kind == kind && f.Options == options);
 
-    public void ApplySettings()
+    internal WeatherWidget? WeatherFor(WidgetSettings options) =>
+        Find(WidgetKind.Weather, options)?.Window as WeatherWidget;
+
+    public void ToggleAllWidgets() => Application.Current.Dispatcher.InvokeAsync(() =>
     {
-        if (Application.Current.Dispatcher.CheckAccess())
-            ApplySettingsCore();
-        else
-            Application.Current.Dispatcher.Invoke(ApplySettingsCore);
+        _hidden = !_hidden;
+        if (_hidden) CloseAll();
+        else ApplySettings();
+    });
+
+    internal void CloseForProfileChange()
+    {
+        Editing = _hidden = false;
+        CloseAll();
+        _undo.Clear();
+        _redo.Clear();
     }
 
-    public bool IsClockOpen    => _clock    != null && _clock.IsVisible;
-    public bool IsSysMonOpen   => _sysmon   != null && _sysmon.IsVisible;
-    public bool IsMediaOpen    => _media    != null && _media.IsVisible;
-    public bool IsDayOpen      => _day      != null && _day.IsVisible;
-    public bool IsCalendarOpen => _calendar != null && _calendar.IsVisible;
-    public bool IsNotesOpen    => _notes    != null && _notes.IsVisible;
-    public bool IsQuoteOpen    => _quote    != null && _quote.IsVisible;
-    public bool IsWeatherOpen  => _weather  != null && _weather.IsVisible;
-
-    public void RefreshClock()
+    private void CloseAll()
     {
-        Application.Current?.Dispatcher.InvokeAsync(() => _clock?.RefreshFormat());
+        foreach (var frame in _frames.ToArray()) frame.Window.Close();
     }
 
-    internal void CloseClockForProfileChange()
+    public void SetEditing(bool editing)
     {
-        Application.Current.Dispatcher.Invoke(() => CloseWidget(ref _clock));
-    }
-
-    private bool _widgetsTemporarilyHidden;
-
-    public void ToggleAllWidgets()
-    {
-        Application.Current?.Dispatcher.InvokeAsync(() =>
-        {
-            if (_widgetsTemporarilyHidden)
-            {
-                _widgetsTemporarilyHidden = false;
-                ApplySettingsCore();
-            }
-            else
-            {
-                _widgetsTemporarilyHidden = true;
-                CloseWidget(ref _clock);
-                CloseWidget(ref _sysmon);
-                CloseWidget(ref _media);
-                CloseWidget(ref _day);
-                CloseWidget(ref _calendar);
-                CloseWidget(ref _notes);
-                CloseWidget(ref _quote);
-                CloseWidget(ref _weather);
-            }
-        });
-    }
-
-    public void RefreshMedia()
-    {
-        _media?.Dispatcher.InvokeAsync(() => _media.RefreshVisualizerStyle());
-    }
-
-    public void RefreshDay()
-    {
-        _day?.Dispatcher.InvokeAsync(() => _day.RefreshDisplay());
-    }
-
-    public void RefreshSysMon()
-    {
-        _sysmon?.Dispatcher.InvokeAsync(() => _sysmon.RefreshDisplay());
+        Editing = editing;
+        foreach (var f in _frames) f.Sync();
     }
 
     public void RefreshLockState()
     {
-        Application.Current?.Dispatcher.InvokeAsync(() =>
+        foreach (var f in _frames)
         {
-            _clock?.UpdateLockState();
-            _sysmon?.UpdateLockState();
-            _media?.UpdateLockState();
-            _day?.UpdateLockState();
-            _calendar?.UpdateLockState();
-            _notes?.UpdateLockState();
-            _quote?.UpdateLockState();
-            _weather?.UpdateLockState();
-        });
-    }
-
-    public void RefreshTheme()
-    {
-        Application.Current?.Dispatcher.InvokeAsync(() =>
-        {
-            _notes?.ApplyTheme();
-            _quote?.ApplyTheme();
-            _calendar?.ApplyTheme();
-            _clock?.ApplyTheme();
-            _day?.ApplyTheme();
-            _sysmon?.ApplyTheme();
-            _media?.ApplyTheme();
-            _weather?.ApplyCustomizations();
-        });
-    }
-
-    public void RefreshCalendar()
-    {
-        _calendar?.Dispatcher.InvokeAsync(() => _calendar.RefreshDisplay());
-    }
-
-    public void RefreshNotes()
-    {
-        _notes?.Dispatcher.InvokeAsync(() => _notes.RefreshDisplay());
-    }
-
-    public void RefreshQuote()
-    {
-        _quote?.Dispatcher.InvokeAsync(() => _quote.RefreshDisplay());
-    }
-
-    public void ReloadWidget(Type widgetType)
-    {
-        Application.Current?.Dispatcher.InvokeAsync(() =>
-        {
-            if (widgetType == typeof(ClockWidget))
-            {
-                CloseWidget(ref _clock);
-                SetWidget(ref _clock, _settings.ClockEnabled, () => new ClockWidget(_settings));
-            }
-            else if (widgetType == typeof(SystemMonitorWidget))
-            {
-                CloseWidget(ref _sysmon);
-                SetWidget(ref _sysmon, _settings.SystemMonitorEnabled, () => new SystemMonitorWidget(_settings));
-            }
-            else if (widgetType == typeof(MediaWidget))
-            {
-                CloseWidget(ref _media);
-                SetWidget(ref _media, _settings.MediaEnabled, () => new MediaWidget(_settings));
-            }
-            else if (widgetType == typeof(DayWidget))
-            {
-                CloseWidget(ref _day);
-                SetWidget(ref _day, _settings.DayEnabled, () => new DayWidget(_settings));
-            }
-            else if (widgetType == typeof(CalendarWidget))
-            {
-                CloseWidget(ref _calendar);
-                SetWidget(ref _calendar, _settings.CalendarEnabled, () => new CalendarWidget(_settings));
-            }
-            else if (widgetType == typeof(NotesWidget))
-            {
-                CloseWidget(ref _notes);
-                SetWidget(ref _notes, _settings.NotesEnabled, () => new NotesWidget(_settings));
-            }
-            else if (widgetType == typeof(QuoteWidget))
-            {
-                CloseWidget(ref _quote);
-                SetWidget(ref _quote, _settings.QuoteEnabled, () => new QuoteWidget(_settings));
-            }
-            else if (widgetType == typeof(WeatherWidget))
-            {
-                CloseWidget(ref _weather);
-                SetWidget(ref _weather, _settings.WeatherEnabled, () => new WeatherWidget(_settings));
-            }
-        });
-    }
-
-    internal WeatherWidget? Weather => _weather;
-
-    public void RefreshWeather()
-    {
-        Application.Current?.Dispatcher.InvokeAsync(() => _weather?.ApplyCustomizations());
-    }
-
-    // ── Core (must run on UI thread) ─────────────────────────────────────────
-
-    private void ApplySettingsCore()
-    {
-        SetWidget(ref _clock,    _settings.ClockEnabled,          () => new ClockWidget(_settings));
-        SetWidget(ref _sysmon,   _settings.SystemMonitorEnabled,   () => new SystemMonitorWidget(_settings));
-        SetWidget(ref _media,    _settings.MediaEnabled,           () => new MediaWidget(_settings));
-        SetWidget(ref _day,      _settings.DayEnabled,             () => new DayWidget(_settings));
-        SetWidget(ref _calendar, _settings.CalendarEnabled,        () => new CalendarWidget(_settings));
-        SetWidget(ref _notes,    _settings.NotesEnabled,           () => new NotesWidget(_settings));
-        SetWidget(ref _quote,    _settings.QuoteEnabled,           () => new QuoteWidget(_settings));
-        SetWidget(ref _weather,  _settings.WeatherEnabled,         () => new WeatherWidget(_settings));
-
-        RepositionAllCore();
-    }
-
-    public void RepositionAll()
-    {
-        if (Application.Current?.Dispatcher?.CheckAccess() == true)
-            RepositionAllCore();
-        else
-            Application.Current?.Dispatcher?.Invoke(RepositionAllCore);
-    }
-
-    private void RepositionAllCore()
-    {
-        _clock?.Reposition();
-        _sysmon?.Reposition();
-        _media?.Reposition();
-        _day?.Reposition();
-        _calendar?.Reposition();
-        _notes?.Reposition();
-        _quote?.Reposition();
-        _weather?.Reposition();
-    }
-
-    private void SetWidget<T>(ref T? field, bool enabled, Func<T> factory)
-        where T : Window
-    {
-        if (enabled)
-        {
-            if (field == null || !field.IsVisible)
-            {
-                try
-                {
-                    field = factory();
-                    WidgetWindowHelper.SetupWidgetWindow(field);
-                    field.Show();
-                    Log.Debug("Widget opened: {Type}", typeof(T).Name);
-                }
-                catch (Exception ex)
-                {
-                    Log.Warning(ex, "Failed to open widget {Type}", typeof(T).Name);
-                }
-            }
+            f.Options.WidgetsLocked = _settings.WidgetsLocked;
+            f.Sync();
         }
-        else
+    }
+
+    public void RefreshTheme() => Application.Current?.Dispatcher.InvokeAsync(() =>
+    {
+        foreach (var f in _frames)
         {
-            if (field != null)
-            {
-                try { field.Close(); } catch { }
-                field = null;
-                Log.Debug("Widget closed: {Type}", typeof(T).Name);
-            }
+            f.Options.WidgetTheme = _settings.WidgetTheme;
+            f.Refresh();
         }
+    });
+
+    public void RepositionAll() => Application.Current?.Dispatcher.Invoke(() =>
+    {
+        foreach (var f in _frames) f.RestorePosition();
+    });
+
+    internal void ConfigureMetrics()
+    {
+        if (Application.Current is not App app) return;
+        var metrics = _frames.Where(f => f.Kind == WidgetKind.SystemMonitor);
+        app.SystemMetricsService.Configure(metrics.Any(f => f.Options.SysMonShowGpu), metrics.Any(f => f.Options.SysMonShowDisk));
+    }
+
+    internal void ReloadWidget(Window window)
+    {
+        window.Close();
+        ApplySettings();
+    }
+
+    public void ApplySettings()
+    {
+        if (_disposed) return;
+        if (!Application.Current.Dispatcher.CheckAccess())
+        {
+            Application.Current.Dispatcher.Invoke(ApplySettings);
+            return;
+        }
+        if (_hidden) return;
+        foreach (var f in _frames.ToArray())
+            if (!f.Options.Enabled(f.Kind) || (f.Options != _settings &&
+                !_settings.Copies.Any(c => c.Kind == f.Kind && c.Options == f.Options)))
+                f.Window.Close();
+
+        foreach (var kind in Enum.GetValues<WidgetKind>())
+            Open(kind, _settings);
+        foreach (var copy in _settings.Copies)
+            Open(copy.Kind, copy.Options);
+    }
+
+    private void Open(WidgetKind kind, WidgetSettings options)
+    {
+        if (!options.Enabled(kind) || Find(kind, options) != null) return;
+        Window? window = null;
+        try
+        {
+            options.WidgetsLocked = _settings.WidgetsLocked;
+            options.WidgetTheme = _settings.WidgetTheme;
+            var (x, y) = options.Position(kind);
+            window = kind switch
+            {
+                WidgetKind.Clock => new ClockWidget(options),
+                WidgetKind.Day => new DayWidget(options),
+                WidgetKind.Calendar => new CalendarWidget(options),
+                WidgetKind.Notes => new NotesWidget(options),
+                WidgetKind.Quote => new QuoteWidget(options),
+                WidgetKind.Media => new MediaWidget(options),
+                WidgetKind.Weather => new WeatherWidget(options),
+                WidgetKind.SystemMonitor => new SystemMonitorWidget(options),
+                _ => new UtilityWidget(kind, options)
+            };
+            var frame = new WidgetFrame(this, window, options, kind);
+            _frames.Add(frame);
+            window.Closed += (_, _) =>
+            {
+                _frames.Remove(frame);
+                if (kind == WidgetKind.SystemMonitor) ConfigureMetrics();
+                if (kind == WidgetKind.SystemMonitor && !_frames.Any(f => f.Kind == kind) &&
+                    Application.Current is App app) app.SystemMetricsService.Stop();
+            };
+            WidgetWindowHelper.SetupWidgetWindow(window);
+            frame.Sync();
+            window.Show();
+            options.Move(kind, x, y);
+            frame.RestorePosition();
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Failed to show {Kind}", kind);
+            window?.Close();
+        }
+    }
+
+    // History contains geometry only. Never roll back note text, timer state or a profile.
+    private readonly List<Placement[]> _undo = [], _redo = [];
+    private record Placement(WidgetSettings Options, WidgetKind Kind, double X, double Y,
+        double Scale, double Width, double Height);
+
+    private Placement[] Capture() => _frames.Select(f => new Placement(f.Options, f.Kind,
+        f.Window.Left, f.Window.Top, f.Design.Scale, f.Window.ActualWidth, f.Window.ActualHeight)).ToArray();
+
+    internal void BeginMove()
+    {
+        if (_undo.Count == 24) _undo.RemoveAt(0);
+        _undo.Add(Capture());
+        _redo.Clear();
+    }
+
+    internal void Undo(bool redo)
+    {
+        var from = redo ? _redo : _undo;
+        if (from.Count == 0) return;
+        (redo ? _undo : _redo).Add(Capture());
+        foreach (var p in from[^1])
+        {
+            if (Find(p.Kind, p.Options) is not { } frame) continue;
+            frame.Design.Scale = p.Scale;
+            if (frame.Resizable) { frame.Window.Width = p.Width; frame.Window.Height = p.Height; }
+            p.Options.Move(p.Kind, p.X, p.Y);
+            frame.Sync();
+            frame.RestorePosition();
+        }
+        from.RemoveAt(from.Count - 1);
+        if (_frames.Count != 0) WidgetWindowHelper.ScheduleWidgetPositionSave(_frames[0].Window);
     }
 
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
-
         SystemEvents.SessionSwitch -= OnSessionSwitch;
-
-        Application.Current?.Dispatcher.Invoke(() =>
-        {
-            CloseWidget(ref _clock);
-            CloseWidget(ref _sysmon);
-            CloseWidget(ref _media);
-            CloseWidget(ref _day);
-            CloseWidget(ref _calendar);
-            CloseWidget(ref _notes);
-            CloseWidget(ref _quote);
-            CloseWidget(ref _weather);
-        });
-    }
-
-    private static void CloseWidget<T>(ref T? field) where T : Window
-    {
-        if (field == null) return;
-        try { field.Close(); } catch { }
-        field = null;
+        Application.Current?.Dispatcher.Invoke(CloseAll);
     }
 }

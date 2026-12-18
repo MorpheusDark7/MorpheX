@@ -6,7 +6,7 @@ namespace MorpheX.Widgets;
 
 internal sealed record WidgetFont(int Id, string Name, FontFamily Family);
 
-internal static class WidgetFonts
+internal static partial class WidgetFonts
 {
     private static readonly Uri FontBase = new("pack://application:,,,/");
     private static readonly FontFamily Bahnschrift = new("Bahnschrift Light, Segoe UI Light, Segoe UI");
@@ -29,6 +29,23 @@ internal static class WidgetFonts
         new(14, "Nunito", Bundled("Nunito")),
         new(15, "Oswald", Bundled("Oswald")),
         new(16, "Dancing Script", Bundled("Dancing Script")),
+        new(17, "Megrim", Bundled("Megrim")),
+        new(18, "Bruno Ace", Bundled("Bruno Ace")),
+        new(19, "Tektur", Bundled("Tektur")),
+        new(20, "Rajdhani", Bundled("Rajdhani")),
+        new(21, "Doto", Bundled("Doto")),
+        new(22, "Oxanium", Bundled("Oxanium")),
+        new(23, "Iceland", Bundled("Iceland")),
+        new(24, "Zen Dots", Bundled("Zen Dots")),
+        new(25, "Major Mono Display", Bundled("Major Mono Display")),
+        new(26, "Poiret One", Bundled("Poiret One")),
+        new(27, "Raleway", Bundled("Raleway")),
+        new(28, "Chakra Petch", Bundled("Chakra Petch")),
+        new(29, "Press Start 2P", Bundled("Press Start 2P")),
+        new(30, "VT323", Bundled("VT323")),
+        new(31, "Black Ops One", Bundled("Black Ops One")),
+        new(32, "Bungee", Bundled("Bungee")),
+        new(33, "Silkscreen", Bundled("Silkscreen")),
     ];
 
     public static readonly WidgetFont[] Clock =
@@ -74,11 +91,19 @@ internal static class WidgetFonts
 
     public static void PopulateMenu(MenuItem menu, WidgetFont[] choices, RoutedEventHandler onClick)
     {
-        foreach (var choice in choices)
+        // The desktop need not create or measure a menu of typefaces at login.
+        menu.Items.Add(new MenuItem { Header = "Fonts", IsEnabled = false });
+        menu.SubmenuOpened += Populate;
+        void Populate(object sender, RoutedEventArgs args)
         {
-            var item = new MenuItem { Header = choice.Name, Tag = choice.Id, FontFamily = choice.Family };
-            item.Click += onClick;
-            menu.Items.Add(item);
+            menu.SubmenuOpened -= Populate;
+            menu.Items.Clear();
+            foreach (var choice in choices)
+            {
+                var item = new MenuItem { Header = choice.Name, Tag = choice.Id, FontFamily = choice.Family };
+                item.Click += onClick;
+                menu.Items.Add(item);
+            }
         }
     }
 }

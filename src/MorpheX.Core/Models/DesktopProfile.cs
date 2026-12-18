@@ -54,7 +54,7 @@ public sealed class DesktopProfile
     public static WidgetSettings CloneWidgetSettings(WidgetSettings source)
     {
         if (source == null) return new WidgetSettings();
-        return CloneSerialized(source) ?? new WidgetSettings();
+        return source.Snapshot();
     }
 
     public static ProfileWallpaperSettings CaptureWallpaperSettings(AppSettings source) => new()

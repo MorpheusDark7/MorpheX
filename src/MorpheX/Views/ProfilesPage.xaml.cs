@@ -64,7 +64,7 @@ public partial class ProfilesPage : Page
             string wpSummary;
             if (!activeProfile.IncludeWallpaper)
             {
-                wpSummary = "No wallpapers locked";
+                wpSummary = "Widgets only";
             }
             else if (string.Equals(activeProfile.PlacementMode, "Span", StringComparison.OrdinalIgnoreCase) ||
                      (activeProfile.MonitorWallpapers.ContainsKey(MorpheX.Core.Services.WallpaperService.SpanDeviceId) && activeProfile.MonitorWallpapers.Count == 1))
@@ -161,7 +161,7 @@ public partial class ProfilesPage : Page
         string wpTag;
         if (!profile.IncludeWallpaper)
         {
-            wpTag = "No wallpapers";
+            wpTag = "Widgets only";
         }
         else if (string.Equals(profile.PlacementMode, "Span", StringComparison.OrdinalIgnoreCase) ||
                  (profile.MonitorWallpapers.ContainsKey(MorpheX.Core.Services.WallpaperService.SpanDeviceId) && profile.MonitorWallpapers.Count == 1))
@@ -178,6 +178,10 @@ public partial class ProfilesPage : Page
             wpTag = monitorCount == 1 ? "1 display" : $"{monitorCount} displays";
         }
         tagsRow.Children.Add(CreateTag(wpTag));
+        var widgets = profile.Widgets;
+        int count = Enum.GetValues<Core.Configuration.WidgetKind>().Count(widgets.Enabled)
+            + widgets.Copies.Count(c => c.Options.Enabled(c.Kind));
+        tagsRow.Children.Add(CreateTag(count == 1 ? "1 widget" : $"{count} widgets"));
 
         var dateBlock = new System.Windows.Controls.TextBlock
         {

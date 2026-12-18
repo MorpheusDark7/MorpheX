@@ -26,9 +26,7 @@ public partial class WidgetsPage : Page
     public WidgetsPage()
     {
         InitializeComponent();
-        ClockFontCombo.ItemsSource = WidgetFonts.Clock;
-        DayFontCombo.ItemsSource = WidgetFonts.Day;
-        QuoteFontCombo.ItemsSource = WidgetFonts.Quote;
+        SetupGallery();
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
     }
@@ -45,7 +43,7 @@ public partial class WidgetsPage : Page
         var w = app?.SettingsService?.Settings?.Widgets;
         if (w != null)
         {
-            PopulateControlsFromSettings(w);
+            ShowGallery();
         }
     }
 
@@ -66,7 +64,6 @@ public partial class WidgetsPage : Page
             ClockCardCheck.IsChecked    = w.ClockShowBackground;
             SelectComboItem(ClockSizeCombo,      w.ClockFontSize);
             SelectComboItem(ClockColorCombo,     w.ClockColorMode);
-            ClockFontCombo.SelectedValue = w.ClockFontMode;
             SelectComboItem(ClockAlignmentCombo, w.ClockTextAlignment);
             SelectOpacityCombo(ClockOpacityCombo, w.ClockOpacity);
 
@@ -76,7 +73,6 @@ public partial class WidgetsPage : Page
             DayGlowCheck.IsChecked  = w.DayGlow;
             SelectComboItem(DaySizeCombo,    w.DayFontSize);
             SelectComboItem(DayColorCombo,   w.DayColorMode);
-            DayFontCombo.SelectedValue = w.DayFontMode;
             SelectComboItem(DayCaseCombo,    w.DayCaseMode);
             SelectComboItem(DaySpacingCombo, w.DaySpacingMode);
             SelectOpacityCombo(DayOpacityCombo, w.DayOpacity);
@@ -128,7 +124,6 @@ public partial class WidgetsPage : Page
             // Quote
             QuoteToggle.IsChecked    = w.QuoteEnabled;
             QuoteCardCheck.IsChecked = w.QuoteShowBackground;
-            QuoteFontCombo.SelectedValue = w.QuoteFontMode;
             SelectComboItem(QuoteSizeCombo,    w.QuoteFontSize);
             SelectComboItem(QuoteColorCombo,   w.QuoteColorMode);
             SelectOpacityCombo(QuoteOpacityCombo, w.QuoteOpacity);
@@ -189,16 +184,16 @@ public partial class WidgetsPage : Page
 
     // ── Master / Lock ────────────────────────────────────────────────────────
 
-    private async void LockWidgetsToggle_Changed(object sender, RoutedEventArgs e)
+    private void LockWidgetsToggle_Changed(object sender, RoutedEventArgs e)
     {
         if (_isInitializing) return;
         var app = (App)Application.Current;
         app.SettingsService.Settings.Widgets.WidgetsLocked = LockWidgetsToggle.IsChecked == true;
         app.WidgetService.RefreshLockState();
-        await app.SettingsService.SaveAsync();
+        QueueSave();
     }
 
-    private async void WidgetThemeCombo_Changed(object sender, SelectionChangedEventArgs e)
+    private void WidgetThemeCombo_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (_isInitializing) return;
         var app = (App)Application.Current;
@@ -207,47 +202,46 @@ public partial class WidgetsPage : Page
         {
             app.SettingsService.Settings.Widgets.WidgetTheme = theme;
             app.WidgetService.RefreshTheme();
-            await app.SettingsService.SaveAsync();
+            QueueSave();
         }
     }
 
     // ── Clock ────────────────────────────────────────────────────────────────
 
-    private async void ClockToggle_Changed(object sender, RoutedEventArgs e)
+    private void ClockToggle_Changed(object sender, RoutedEventArgs e)
     {
         if (_isInitializing) return;
         var app = (App)Application.Current;
-        app.SettingsService.Settings.Widgets.ClockEnabled = ClockToggle.IsChecked == true;
+        Selected.ClockEnabled = ClockToggle.IsChecked == true;
         app.WidgetService.ApplySettings();
-        await app.SettingsService.SaveAsync();
+        RefreshSelection();
+        QueueSave();
     }
 
-    private async void ClockSetting_Changed(object sender, SelectionChangedEventArgs e)
+    private void ClockSetting_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (_isInitializing) return;
         var app = (App)Application.Current;
-        var w = app.SettingsService.Settings.Widgets;
+        var w = Selected;
 
         if (ClockSizeCombo.SelectedItem is ComboBoxItem si && int.TryParse(si.Tag?.ToString(), out int sz))
             w.ClockFontSize = sz;
         if (ClockColorCombo.SelectedItem is ComboBoxItem ci && int.TryParse(ci.Tag?.ToString(), out int col))
             w.ClockColorMode = col;
-        if (ClockFontCombo.SelectedValue is int font)
-            w.ClockFontMode = font;
         if (ClockAlignmentCombo?.SelectedItem is ComboBoxItem alignment && int.TryParse(alignment.Tag?.ToString(), out int al))
             w.ClockTextAlignment = al;
         if (ClockOpacityCombo?.SelectedItem is ComboBoxItem oi && double.TryParse(oi.Tag?.ToString(), out double op))
             w.ClockOpacity = op / 100.0;
 
-        app.WidgetService.RefreshClock();
-        await app.SettingsService.SaveAsync();
+        RefreshSelection();
+        QueueSave();
     }
 
-    private async void ClockOption_Changed(object sender, RoutedEventArgs e)
+    private void ClockOption_Changed(object sender, RoutedEventArgs e)
     {
         if (_isInitializing) return;
         var app = (App)Application.Current;
-        var w = app.SettingsService.Settings.Widgets;
+        var w = Selected;
 
         w.ClockIs24Hour       = ClockFormatCheck.IsChecked == true;
         w.ClockShowDate       = ClockDateCheck.IsChecked == true;
@@ -255,76 +249,78 @@ public partial class WidgetsPage : Page
         w.ClockGlow           = ClockGlowCheck.IsChecked == true;
         w.ClockShowBackground = ClockCardCheck.IsChecked == true;
 
-        app.WidgetService.RefreshClock();
-        await app.SettingsService.SaveAsync();
+        RefreshSelection();
+        QueueSave();
     }
 
     // ── Day Name ─────────────────────────────────────────────────────────────
 
-    private async void DayToggle_Changed(object sender, RoutedEventArgs e)
+    private void DayToggle_Changed(object sender, RoutedEventArgs e)
     {
         if (_isInitializing) return;
         var app = (App)Application.Current;
-        app.SettingsService.Settings.Widgets.DayEnabled = DayToggle.IsChecked == true;
+        Selected.DayEnabled = DayToggle.IsChecked == true;
         app.WidgetService.ApplySettings();
-        await app.SettingsService.SaveAsync();
+        RefreshSelection();
+        QueueSave();
     }
 
-    private async void DaySetting_Changed(object sender, SelectionChangedEventArgs e)
+    private void DaySetting_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (_isInitializing) return;
         var app = (App)Application.Current;
-        var w = app.SettingsService.Settings.Widgets;
+        var w = Selected;
 
         if (DaySizeCombo.SelectedItem is ComboBoxItem si && int.TryParse(si.Tag?.ToString(), out int sz))
             w.DayFontSize = sz;
         if (DayColorCombo.SelectedItem is ComboBoxItem ci && int.TryParse(ci.Tag?.ToString(), out int col))
             w.DayColorMode = col;
-        if (DayFontCombo.SelectedValue is int font)
-            w.DayFontMode = font;
         if (DayCaseCombo.SelectedItem is ComboBoxItem cse && int.TryParse(cse.Tag?.ToString(), out int cs))
             w.DayCaseMode = cs;
         if (DaySpacingCombo.SelectedItem is ComboBoxItem sp && int.TryParse(sp.Tag?.ToString(), out int space))
+        {
+            if (sender == DaySpacingCombo) Design.Tracking = null;
             w.DaySpacingMode = space;
+        }
         if (DayOpacityCombo?.SelectedItem is ComboBoxItem oi && double.TryParse(oi.Tag?.ToString(), out double op))
             w.DayOpacity = op / 100.0;
 
-        app.WidgetService.RefreshDay();
-        await app.SettingsService.SaveAsync();
+        RefreshSelection();
+        QueueSave();
     }
 
-    private async void DayOption_Changed(object sender, RoutedEventArgs e)
+    private void DayOption_Changed(object sender, RoutedEventArgs e)
     {
         if (_isInitializing) return;
         var app = (App)Application.Current;
-        var w = app.SettingsService.Settings.Widgets;
+        var w = Selected;
 
         w.DayShowBackground = DayCardCheck.IsChecked == true;
         w.DayGlow           = DayGlowCheck.IsChecked == true;
 
-        app.WidgetService.RefreshDay();
-        await app.SettingsService.SaveAsync();
+        RefreshSelection();
+        QueueSave();
     }
 
-    private async void DayCustomText_Changed(object sender, RoutedEventArgs e)
+    private void DayCustomText_Changed(object sender, RoutedEventArgs e)
     {
         if (_isInitializing) return;
         var app = (App)Application.Current;
-        var w = app.SettingsService.Settings.Widgets;
+        var w = Selected;
 
         bool on = DayCustomTextCheck.IsChecked == true;
         w.DayUseCustomText = on;
         DayCustomTextPanel.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
 
-        app.WidgetService.RefreshDay();
-        await app.SettingsService.SaveAsync();
+        RefreshSelection();
+        QueueSave();
     }
 
-    private async void DayCustomTextBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    private void DayCustomTextBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
     {
         if (_isInitializing) return;
         var app = (App)Application.Current;
-        var w = app.SettingsService.Settings.Widgets;
+        var w = Selected;
 
         string txt = DayCustomTextBox.Text;
         // Enforce 20-char safe limit in code too
@@ -332,8 +328,8 @@ public partial class WidgetsPage : Page
         w.DayCustomText = txt;
         UpdateDayCustomCounter(txt.Length);
 
-        app.WidgetService.RefreshDay();
-        await app.SettingsService.SaveAsync();
+        RefreshSelection();
+        QueueSave();
     }
 
     private void UpdateDayCustomCounter(int length)
@@ -346,20 +342,21 @@ public partial class WidgetsPage : Page
 
     // ── System Monitor (Simplicity Circles) ───────────────────────────────────
 
-    private async void SysMonToggle_Changed(object sender, RoutedEventArgs e)
+    private void SysMonToggle_Changed(object sender, RoutedEventArgs e)
     {
         if (_isInitializing) return;
         var app = (App)Application.Current;
-        app.SettingsService.Settings.Widgets.SystemMonitorEnabled = SysMonToggle.IsChecked == true;
+        Selected.SystemMonitorEnabled = SysMonToggle.IsChecked == true;
         app.WidgetService.ApplySettings();
-        await app.SettingsService.SaveAsync();
+        RefreshSelection();
+        QueueSave();
     }
 
-    private async void SysMonSetting_Changed(object sender, SelectionChangedEventArgs e)
+    private void SysMonSetting_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (_isInitializing) return;
         var app = (App)Application.Current;
-        var w = app.SettingsService.Settings.Widgets;
+        var w = Selected;
 
         if (SysMonSizeCombo.SelectedItem is ComboBoxItem si && int.TryParse(si.Tag?.ToString(), out int sz))
             w.SysMonSize = sz;
@@ -370,15 +367,15 @@ public partial class WidgetsPage : Page
         if (SysMonOpacityCombo?.SelectedItem is ComboBoxItem oi && double.TryParse(oi.Tag?.ToString(), out double op))
             w.SysMonOpacity = op / 100.0;
 
-        app.WidgetService.RefreshSysMon();
-        await app.SettingsService.SaveAsync();
+        RefreshSelection();
+        QueueSave();
     }
 
-    private async void SysMonOption_Changed(object sender, RoutedEventArgs e)
+    private void SysMonOption_Changed(object sender, RoutedEventArgs e)
     {
         if (_isInitializing) return;
         var app = (App)Application.Current;
-        var w = app.SettingsService.Settings.Widgets;
+        var w = Selected;
 
         w.SysMonShowBackground = SysMonCardCheck.IsChecked == true;
         w.SysMonShowCpu        = SysMonCpuCheck.IsChecked == true;
@@ -388,38 +385,39 @@ public partial class WidgetsPage : Page
         w.SysMonShowLabels     = SysMonLabelsCheck.IsChecked == true;
         w.SysMonGlow           = SysMonGlowCheck.IsChecked == true;
 
-        app.WidgetService.RefreshSysMon();
-        await app.SettingsService.SaveAsync();
+        RefreshSelection();
+        QueueSave();
     }
 
     // ── Audio Visualizer & Media ─────────────────────────────────────────────
 
-    private async void MediaToggle_Changed(object sender, RoutedEventArgs e)
+    private void MediaToggle_Changed(object sender, RoutedEventArgs e)
     {
         if (_isInitializing) return;
         var app = (App)Application.Current;
-        app.SettingsService.Settings.Widgets.MediaEnabled = MediaToggle.IsChecked == true;
+        Selected.MediaEnabled = MediaToggle.IsChecked == true;
         app.WidgetService.ApplySettings();
-        await app.SettingsService.SaveAsync();
+        RefreshSelection();
+        QueueSave();
     }
 
-    private async void VisualizerSensitivitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    private void VisualizerSensitivitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (VisualizerSensitivityText != null)
             VisualizerSensitivityText.Text = $"{e.NewValue:0.0}x";
 
         if (_isInitializing) return;
         var app = (App)Application.Current;
-        app.SettingsService.Settings.Widgets.VisualizerSensitivity = Math.Round(e.NewValue, 2);
-        app.WidgetService.RefreshMedia();
-        await app.SettingsService.SaveAsync();
+        Selected.VisualizerSensitivity = Math.Round(e.NewValue, 2);
+        RefreshSelection();
+        QueueSave();
     }
 
-    private async void MediaSetting_Changed(object sender, SelectionChangedEventArgs e)
+    private void MediaSetting_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (_isInitializing) return;
         var app = (App)Application.Current;
-        var w = app.SettingsService.Settings.Widgets;
+        var w = Selected;
 
         if (VisualizerStyleCombo.SelectedItem is ComboBoxItem si && int.TryParse(si.Tag?.ToString(), out int st))
             w.VisualizerStyle = st;
@@ -428,40 +426,41 @@ public partial class WidgetsPage : Page
         if (VisualizerOpacityCombo?.SelectedItem is ComboBoxItem oi && double.TryParse(oi.Tag?.ToString(), out double op))
             w.VisualizerOpacity = op / 100.0;
 
-        app.WidgetService.RefreshMedia();
-        await app.SettingsService.SaveAsync();
+        RefreshSelection();
+        QueueSave();
     }
 
-    private async void MediaOption_Changed(object sender, RoutedEventArgs e)
+    private void MediaOption_Changed(object sender, RoutedEventArgs e)
     {
         if (_isInitializing) return;
         var app = (App)Application.Current;
-        var w = app.SettingsService.Settings.Widgets;
+        var w = Selected;
 
         w.MediaShowBackground   = MediaCardCheck.IsChecked == true;
         w.MediaShowTrackDetails = MediaDetailsCheck.IsChecked == true;
         w.VisualizerGlow        = MediaGlowCheck.IsChecked == true;
 
-        app.WidgetService.RefreshMedia();
-        await app.SettingsService.SaveAsync();
+        RefreshSelection();
+        QueueSave();
     }
 
     // ── Calendar, Notes, Quote ───────────────────────────────────────────────
 
-    private async void CalendarToggle_Changed(object sender, RoutedEventArgs e)
+    private void CalendarToggle_Changed(object sender, RoutedEventArgs e)
     {
         if (_isInitializing) return;
         var app = (App)Application.Current;
-        app.SettingsService.Settings.Widgets.CalendarEnabled = CalendarToggle.IsChecked == true;
+        Selected.CalendarEnabled = CalendarToggle.IsChecked == true;
         app.WidgetService.ApplySettings();
-        await app.SettingsService.SaveAsync();
+        RefreshSelection();
+        QueueSave();
     }
 
-    private async void CalendarSetting_Changed(object sender, SelectionChangedEventArgs e)
+    private void CalendarSetting_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (_isInitializing) return;
         var app = (App)Application.Current;
-        var w = app.SettingsService.Settings.Widgets;
+        var w = Selected;
 
         if (CalendarSizeCombo?.SelectedItem is ComboBoxItem si && int.TryParse(si.Tag?.ToString(), out int sz))
             w.CalendarFontSize = sz;
@@ -470,37 +469,38 @@ public partial class WidgetsPage : Page
         if (CalendarOpacityCombo?.SelectedItem is ComboBoxItem oi && double.TryParse(oi.Tag?.ToString(), out double op))
             w.CalendarOpacity = op / 100.0;
 
-        app.WidgetService.RefreshCalendar();
-        await app.SettingsService.SaveAsync();
+        RefreshSelection();
+        QueueSave();
     }
 
-    private async void CalendarOption_Changed(object sender, RoutedEventArgs e)
+    private void CalendarOption_Changed(object sender, RoutedEventArgs e)
     {
         if (_isInitializing) return;
         var app = (App)Application.Current;
-        var w = app.SettingsService.Settings.Widgets;
+        var w = Selected;
 
         w.CalendarShowBackground = CalendarCardCheck.IsChecked == true;
         w.CalendarStartOnMonday  = CalendarMondayCheck.IsChecked == true;
 
-        app.WidgetService.RefreshCalendar();
-        await app.SettingsService.SaveAsync();
+        RefreshSelection();
+        QueueSave();
     }
 
-    private async void NotesToggle_Changed(object sender, RoutedEventArgs e)
+    private void NotesToggle_Changed(object sender, RoutedEventArgs e)
     {
         if (_isInitializing) return;
         var app = (App)Application.Current;
-        app.SettingsService.Settings.Widgets.NotesEnabled = NotesToggle.IsChecked == true;
+        Selected.NotesEnabled = NotesToggle.IsChecked == true;
         app.WidgetService.ApplySettings();
-        await app.SettingsService.SaveAsync();
+        RefreshSelection();
+        QueueSave();
     }
 
-    private async void NotesSetting_Changed(object sender, SelectionChangedEventArgs e)
+    private void NotesSetting_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (_isInitializing) return;
         var app = (App)Application.Current;
-        var w = app.SettingsService.Settings.Widgets;
+        var w = Selected;
 
         if (NotesSizeCombo?.SelectedItem is ComboBoxItem si && int.TryParse(si.Tag?.ToString(), out int sz))
             w.NotesFontSize = sz;
@@ -509,39 +509,38 @@ public partial class WidgetsPage : Page
         if (NotesOpacityCombo?.SelectedItem is ComboBoxItem oi && double.TryParse(oi.Tag?.ToString(), out double op))
             w.NotesOpacity = op / 100.0;
 
-        app.WidgetService.RefreshNotes();
-        await app.SettingsService.SaveAsync();
+        RefreshSelection();
+        QueueSave();
     }
 
-    private async void NotesOption_Changed(object sender, RoutedEventArgs e)
+    private void NotesOption_Changed(object sender, RoutedEventArgs e)
     {
         if (_isInitializing) return;
         var app = (App)Application.Current;
-        var w = app.SettingsService.Settings.Widgets;
+        var w = Selected;
 
         w.NotesShowBackground = NotesCardCheck.IsChecked == true;
 
-        app.WidgetService.RefreshNotes();
-        await app.SettingsService.SaveAsync();
+        RefreshSelection();
+        QueueSave();
     }
 
-    private async void QuoteToggle_Changed(object sender, RoutedEventArgs e)
+    private void QuoteToggle_Changed(object sender, RoutedEventArgs e)
     {
         if (_isInitializing) return;
         var app = (App)Application.Current;
-        app.SettingsService.Settings.Widgets.QuoteEnabled = QuoteToggle.IsChecked == true;
+        Selected.QuoteEnabled = QuoteToggle.IsChecked == true;
         app.WidgetService.ApplySettings();
-        await app.SettingsService.SaveAsync();
+        RefreshSelection();
+        QueueSave();
     }
 
-    private async void QuoteSetting_Changed(object sender, SelectionChangedEventArgs e)
+    private void QuoteSetting_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (_isInitializing) return;
         var app = (App)Application.Current;
-        var w = app.SettingsService.Settings.Widgets;
+        var w = Selected;
 
-        if (QuoteFontCombo.SelectedValue is int font)
-            w.QuoteFontMode = font;
         if (QuoteSizeCombo?.SelectedItem is ComboBoxItem si && int.TryParse(si.Tag?.ToString(), out int sz))
             w.QuoteFontSize = sz;
         if (QuoteColorCombo?.SelectedItem is ComboBoxItem ci && int.TryParse(ci.Tag?.ToString(), out int col))
@@ -549,24 +548,26 @@ public partial class WidgetsPage : Page
         if (QuoteOpacityCombo?.SelectedItem is ComboBoxItem oi && double.TryParse(oi.Tag?.ToString(), out double op))
             w.QuoteOpacity = op / 100.0;
 
-        app.WidgetService.RefreshQuote();
-        await app.SettingsService.SaveAsync();
+        RefreshSelection();
+        QueueSave();
     }
 
-    private async void QuoteOption_Changed(object sender, RoutedEventArgs e)
+    private void QuoteOption_Changed(object sender, RoutedEventArgs e)
     {
         if (_isInitializing) return;
         var app = (App)Application.Current;
-        var w = app.SettingsService.Settings.Widgets;
+        var w = Selected;
 
         w.QuoteShowBackground = QuoteCardCheck.IsChecked == true;
 
-        app.WidgetService.RefreshQuote();
-        await app.SettingsService.SaveAsync();
+        RefreshSelection();
+        QueueSave();
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        FlushSave();
+        Preview.Content = null;
         var app = (App)Application.Current;
         if (app?.SettingsService != null)
         {
@@ -578,25 +579,24 @@ public partial class WidgetsPage : Page
     {
         Dispatcher.InvokeAsync(() =>
         {
-            if (_isInitializing) return;
-            var app = (App)Application.Current;
-            var w = app?.SettingsService?.Settings?.Widgets;
-            if (w != null)
-            {
-                PopulateControlsFromSettings(w);
-            }
+            if (!IsLoaded || _isInitializing) return;
+            if (_profile != Host.ProfileService.ActiveProfileId) { ShowGallery(); return; }
+            if (Gallery.Visibility == Visibility.Visible) { UpdateBadges(); return; }
+            PopulateControlsFromSettings(Selected);
+            VisibilityButton.Content = Selected.Enabled(_kind) ? "Hide widget" : "Add to desktop";
         });
     }
 
-    private async void WeatherToggle_Changed(object sender, RoutedEventArgs e)
+    private void WeatherToggle_Changed(object sender, RoutedEventArgs e)
     {
         if (_isInitializing) return;
         var app = (App)Application.Current;
         bool enabled = WeatherToggle.IsChecked == true;
-        app.SettingsService.Settings.Widgets.WeatherEnabled = enabled;
+        Selected.WeatherEnabled = enabled;
         WeatherOptionsPanel.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
         app.WidgetService.ApplySettings();
-        await app.SettingsService.SaveAsync();
+        RefreshSelection();
+        QueueSave();
     }
 
     private void UpdateWeatherLocationStatusText(WidgetSettings w)
@@ -616,11 +616,11 @@ public partial class WidgetsPage : Page
         }
     }
 
-    private async void WeatherOption_Changed(object sender, RoutedEventArgs e)
+    private void WeatherOption_Changed(object sender, RoutedEventArgs e)
     {
         if (_isInitializing) return;
         var app = (App)Application.Current;
-        var w = app.SettingsService.Settings.Widgets;
+        var w = Selected;
 
         if (WeatherUnitsCombo?.SelectedItem is ComboBoxItem ui && int.TryParse(ui.Tag?.ToString(), out int u))
             w.WeatherUseFahrenheit = u == 1;
@@ -646,8 +646,8 @@ public partial class WidgetsPage : Page
         if (WeatherOpacityCombo?.SelectedItem is ComboBoxItem oi && double.TryParse(oi.Tag?.ToString(), out double op))
             w.WeatherOpacity = op / 100.0;
 
-        app.WidgetService.RefreshWeather();
-        await app.SettingsService.SaveAsync();
+        RefreshSelection();
+        QueueSave();
     }
 
     private async void WeatherSearchBtn_Click(object sender, RoutedEventArgs e)
@@ -674,7 +674,7 @@ public partial class WidgetsPage : Page
     private async Task SetWeatherLocationAsync(string? city)
     {
         var app = (App)Application.Current;
-        if (app.WidgetService.Weather is not { } weather) return;
+        if (app.WidgetService.WeatherFor(Selected) is not { } weather) return;
         WeatherSearchBtn.IsEnabled = WeatherAutoDetectBtn.IsEnabled = false;
         WeatherLocationStatusText.Text = "Finding location…";
         try
@@ -682,7 +682,7 @@ public partial class WidgetsPage : Page
             if (await weather.SetLocationAsync(city, Window.GetWindow(this)))
             {
                 WeatherLocationInput.Clear();
-                UpdateWeatherLocationStatusText(app.SettingsService.Settings.Widgets);
+                UpdateWeatherLocationStatusText(Selected);
             }
             else
             {
@@ -698,8 +698,8 @@ public partial class WidgetsPage : Page
     private void ClearLocation_Click(object sender, RoutedEventArgs e)
     {
         var app = (App)Application.Current;
-        app.WidgetService.Weather?.ClearLocation();
+        app.WidgetService.WeatherFor(Selected)?.ClearLocation();
         WeatherLocationInput.Clear();
-        UpdateWeatherLocationStatusText(app.SettingsService.Settings.Widgets);
+        UpdateWeatherLocationStatusText(Selected);
     }
 }

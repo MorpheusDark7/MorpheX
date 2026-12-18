@@ -71,13 +71,8 @@ public partial class MainWindow : FluentWindow
 
     private void MainWindow_StateChanged(object? sender, EventArgs e)
     {
-        var app = (App)System.Windows.Application.Current;
         if (WindowState == WindowState.Minimized)
         {
-            if (!app.SettingsService.Settings.Widgets.SystemMonitorEnabled)
-            {
-                app.SystemMetricsService.Stop();
-            }
             Hide();
             ReleaseUiResources();
         }
@@ -86,10 +81,6 @@ public partial class MainWindow : FluentWindow
             if (ContentFrame.Content == null)
             {
                 NavigateTo(typeof(LibraryPage));
-            }
-            if (app.SettingsService.Settings.Widgets.SystemMonitorEnabled)
-            {
-                app.SystemMetricsService.Start();
             }
         }
     }
@@ -163,6 +154,11 @@ public partial class MainWindow : FluentWindow
             }
 
             // Pages subscribe to services and refresh on Loaded.
+            if (SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast)
+            {
+                page.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(
+                    .75, 1, TimeSpan.FromMilliseconds(125)) { FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop });
+            }
             ContentFrame.Navigate(page);
 
             SelectNavigationItem(pageType);
@@ -248,11 +244,6 @@ public partial class MainWindow : FluentWindow
         if (!_allowClose)
         {
             e.Cancel = true;
-            var app = (App)System.Windows.Application.Current;
-            if (!app.SettingsService.Settings.Widgets.SystemMonitorEnabled)
-            {
-                app.SystemMetricsService.Stop();
-            }
             Hide();
             ReleaseUiResources();
             return;

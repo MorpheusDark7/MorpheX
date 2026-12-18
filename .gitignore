@@ -60,6 +60,7 @@ appsettings.Development.json
 appsettings.Local.json
 *.local.json
 settings.json
+*.pre-layout.bak
 *.tmp
 
 # Windows OS metadata

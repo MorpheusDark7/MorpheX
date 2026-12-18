@@ -1,0 +1,258 @@
+using System.Diagnostics;
+using System.IO;
+using System.Net.NetworkInformation;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using MorpheX.Core.Configuration;
+using MorpheX.Services;
+using Application = System.Windows.Application;
+using Button = System.Windows.Controls.Button;
+using CheckBox = System.Windows.Controls.CheckBox;
+using Panel = System.Windows.Controls.Panel;
+using Image = System.Windows.Controls.Image;
+using Brushes = System.Windows.Media.Brushes;
+using Orientation = System.Windows.Controls.Orientation;
+
+namespace MorpheX.Widgets;
+
+internal sealed class UtilityWidget : Window
+{
+    private readonly WidgetKind _kind;
+    private readonly WidgetSettings _settings;
+    private WidgetDesign StyleData => _settings.Design(_kind);
+    private readonly DispatcherTimer _timer = new();
+    private readonly StackPanel _body = new();
+    private readonly TextBlock _value = new() { FontSize = 29, FontWeight = FontWeights.SemiBold };
+    private readonly TextBlock _caption = new() { FontSize = 13, Opacity = .78, Margin = new Thickness(0, 0, 0, 5) };
+    private readonly Border _card = new() { Margin = new Thickness(8), MinWidth = 190, MaxWidth = 360 };
+    private readonly Image _photo = new() { Width = 272, Height = 170, Stretch = Stretch.UniformToFill };
+    private int _index;
+    private long _lastIn, _lastOut;
+    private readonly Stopwatch _elapsed = new();
+
+    public UtilityWidget(WidgetKind kind, WidgetSettings settings)
+    {
+        (_kind, _settings) = (kind, settings);
+        Title = "MorpheX " + kind;
+        WindowStyle = WindowStyle.None;
+        AllowsTransparency = true;
+        Background = WidgetWindowHelper.MicroAlphaBrush;
+        ResizeMode = ResizeMode.NoResize;
+        SizeToContent = SizeToContent.WidthAndHeight;
+        ShowInTaskbar = ShowActivated = false;
+        (Left, Top) = settings.Position(kind);
+        _card.Child = _body;
+        Content = _card;
+        _card.MouseLeftButtonDown += (_, e) =>
+        {
+            if (_settings.WidgetsLocked || StyleData.Locked || e.Handled) return;
+            DragMove();
+            Save();
+        };
+        var menu = ContextMenu = new ContextMenu();
+        var close = new MenuItem { Header = "Hide widget" };
+        close.Click += (_, _) => { settings.Enable(kind, false); Close(); Save(); };
+        menu.Items.Add(close);
+        LocationChanged += (_, _) =>
+        {
+            settings.Move(kind, Left, Top);
+            WidgetWindowHelper.ScheduleWidgetPositionSave(this);
+        };
+        _timer.Tick += (_, _) => Tick();
+        Closed += (_, _) => { _timer.Stop(); _photo.Source = null; };
+        Refresh();
+    }
+
+    private static void Save()
+    {
+        if (Application.Current is App app) _ = app.SettingsService.SaveAsync();
+    }
+
+    private void ActionButton(Panel parent, string text, Action action)
+    {
+        var button = new Button
+        {
+            Content = text,
+            Margin = new Thickness(0, 8, 6, 0),
+            Padding = new Thickness(10, 4, 10, 4),
+            MinHeight = 28,
+            FontSize = 12
+        };
+        button.Click += (_, _) => action();
+        parent.Children.Add(button);
+    }
+
+    public void Refresh()
+    {
+        var d = StyleData;
+        bool light = _settings.WidgetTheme == 1;
+        WidgetStyles.ApplyFrostedGlass(_card, true, d.Radius, new Thickness(18, 14, 18, 14), light);
+        Foreground = WidgetStyles.GetWidgetForeground(light);
+        _caption.Foreground = Foreground;
+        _value.Foreground = WidgetFonts.Ink(d, Foreground);
+        _value.FontFamily = WidgetFonts.Face(d.Font, new System.Windows.Media.FontFamily("Segoe UI"));
+        _timer.Stop();
+        _body.Children.Clear();
+        _body.Children.Add(_caption);
+        _body.Children.Add(_value);
+        _caption.Text = d.Title.Length > 0 ? d.Title : _kind.ToString();
+        _value.Text = "";
+        _value.Visibility = Visibility.Visible;
+        switch (_kind)
+        {
+            case WidgetKind.Focus:
+                if (d.Break) _caption.Text = "Break";
+                var row = new StackPanel { Orientation = Orientation.Horizontal };
+                _body.Children.Add(row);
+                ActionButton(row, d.Target == null ? d.PausedSeconds > 0 ? "Resume" : "Start" : "Pause", () =>
+                {
+                    if (d.Target is { } end)
+                    {
+                        d.PausedSeconds = Math.Max(1, (int)Math.Ceiling((end - DateTimeOffset.Now).TotalSeconds));
+                        d.Target = null;
+                    }
+                    else d.Target = DateTimeOffset.Now.AddSeconds(Remaining);
+                    Refresh();
+                    Save();
+                });
+                ActionButton(row, "Reset", () => { d.PausedSeconds = 0; d.Target = null; d.Break = false; Refresh(); Save(); });
+                if (d.Target != null) Schedule(1);
+                break;
+            case WidgetKind.Countdown:
+                if (d.Target > DateTimeOffset.Now) Schedule(1);
+                break;
+            case WidgetKind.Tasks:
+            case WidgetKind.Launcher:
+                _value.Visibility = Visibility.Collapsed;
+                string[] entries = d.Items.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                if (entries.Length == 0) _body.Children.Add(new TextBlock { Text = "Set up in Widgets", Foreground = Foreground });
+                for (int i = 0; i < entries.Length; i++)
+                {
+                    int index = i;
+                    string entry = entries[i];
+                    if (_kind == WidgetKind.Launcher)
+                    {
+                        ActionButton(_body, Path.GetFileNameWithoutExtension(entry), () => Launch(entry));
+                        continue;
+                    }
+                    bool done = entry.StartsWith("[x] ");
+                    string label = done ? entry[4..] : entry;
+                    var item = new CheckBox { Content = new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap, MaxWidth = 255, Foreground = Foreground }, IsChecked = done };
+                    item.Click += (_, _) =>
+                    {
+                        entries[index] = (item.IsChecked == true ? "[x] " : "") + label;
+                        d.Items = string.Join("\n", entries);
+                        Save();
+                    };
+                    _body.Children.Add(item);
+                }
+                break;
+            case WidgetKind.Battery: Schedule(60); break;
+            case WidgetKind.Network: Schedule(2); break;
+            case WidgetKind.Photos:
+                _body.Children.Add(_photo);
+                _index = 0;
+                Schedule(Math.Clamp(d.PhotoSeconds, 10, 3600));
+                break;
+        }
+        Tick();
+    }
+
+    private void Launch(string path)
+    {
+        // Only a direct click may open a local program. Never interpret arguments or shell commands.
+        try
+        {
+            if (!Path.IsPathFullyQualified(path) || path.StartsWith(@"\\") ||
+                !string.Equals(Path.GetExtension(path), ".exe", StringComparison.OrdinalIgnoreCase) || !File.Exists(path))
+                throw new FileNotFoundException();
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(path)! });
+        }
+        catch { _caption.Text = "Could not open app"; }
+    }
+
+    private void Schedule(int seconds)
+    {
+        _timer.Interval = TimeSpan.FromSeconds(seconds);
+        _timer.Start();
+    }
+
+    private int Remaining => StyleData.Target is { } end ? (int)Math.Ceiling((end - DateTimeOffset.Now).TotalSeconds)
+        : StyleData.PausedSeconds > 0 ? StyleData.PausedSeconds : (StyleData.Break ? 5 : Math.Clamp(StyleData.Minutes, 1, 180)) * 60;
+
+    private void Tick()
+    {
+        var d = StyleData;
+        switch (_kind)
+        {
+            case WidgetKind.Focus:
+                int seconds = Remaining;
+                if (seconds <= 0)
+                {
+                    d.Break = !d.Break;
+                    d.Target = null;
+                    d.PausedSeconds = 0;
+                    Refresh();
+                    Save();
+                    return;
+                }
+                _value.Text = $"{seconds / 60:00}:{seconds % 60:00}";
+                break;
+            case WidgetKind.Countdown:
+                if (d.Target is not { } target) { _value.Text = "Pick a date"; break; }
+                var left = target - DateTimeOffset.Now;
+                if (left <= TimeSpan.Zero) { _timer.Stop(); _value.Text = "Today’s the day"; break; }
+                _value.Text = $"{left.Days}d  {left:hh\\:mm\\:ss}";
+                break;
+            case WidgetKind.Battery:
+                var power = System.Windows.Forms.SystemInformation.PowerStatus;
+                _value.Text = power.BatteryChargeStatus.HasFlag(System.Windows.Forms.BatteryChargeStatus.NoSystemBattery)
+                    ? "AC power" : $"{power.BatteryLifePercent:P0}  {(power.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Online ? "AC" : "")}";
+                break;
+            case WidgetKind.Network:
+                try
+                {
+                    long rx = 0, tx = 0;
+                    foreach (var adapter in NetworkInterface.GetAllNetworkInterfaces())
+                    {
+                        if (adapter.OperationalStatus != OperationalStatus.Up || adapter.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                        var stats = adapter.GetIPStatistics();
+                        rx += stats.BytesReceived;
+                        tx += stats.BytesSent;
+                    }
+                    double divisor = _elapsed.Elapsed.TotalSeconds * 1024;
+                    _value.FontSize = 18;
+                    _value.Text = divisor > 0 ? $"↓ {Math.Max(0, (rx - _lastIn) / divisor):N0}   ↑ {Math.Max(0, (tx - _lastOut) / divisor):N0} KB/s" : "Measuring…";
+                    (_lastIn, _lastOut) = (rx, tx);
+                    _elapsed.Restart();
+                }
+                catch (NetworkInformationException) { _value.Text = "Offline"; }
+                break;
+            case WidgetKind.Photos:
+                var files = d.Items.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                _photo.Source = null;
+                if (files.Length == 0) { _timer.Stop(); _value.Text = "Choose photos"; break; }
+                try
+                {
+                    var path = files[_index++ % files.Length];
+                    if (!Path.IsPathFullyQualified(path) || path.StartsWith(@"\\") || !File.Exists(path)) throw new IOException();
+                    using var stream = File.OpenRead(path);
+                    var image = new BitmapImage();
+                    image.BeginInit();
+                    image.StreamSource = stream;
+                    image.CacheOption = BitmapCacheOption.OnLoad;
+                    image.DecodePixelWidth = 640;
+                    image.EndInit();
+                    image.Freeze();
+                    _photo.Source = image;
+                    _value.Text = "";
+                }
+                catch { _value.Text = "Photo unavailable"; }
+                if (files.Length == 1) _timer.Stop();
+                break;
+        }
+    }
+}

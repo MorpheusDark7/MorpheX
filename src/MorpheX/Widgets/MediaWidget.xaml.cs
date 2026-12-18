@@ -38,7 +38,6 @@ public partial class MediaWidget : Window
     private readonly SolidColorBrush _idleBrush = new(System.Windows.Media.Color.FromArgb(255, 80, 80, 85));
 
     private double _time;
-    private DispatcherTimer? _saveDebounceTimer;
 
     public MediaWidget(WidgetSettings settings)
     {
@@ -109,6 +108,7 @@ public partial class MediaWidget : Window
         RefreshVisualizerStyle();
 
         StartAnimation();
+        if (!_settings.MediaShowTrackDetails) return;
         _mediaTimer.Start();
 
         await _mediaManager.InitializeAsync();
@@ -196,6 +196,7 @@ public partial class MediaWidget : Window
 
         if (_settings.MediaShowTrackDetails)
         {
+            if (IsLoaded && !_mediaTimer.IsEnabled) _mediaTimer.Start();
             HeaderRow.Visibility = Visibility.Visible;
             TrackInfoRow.Visibility = Visibility.Visible;
             ControlsRow.Visibility = Visibility.Visible;
@@ -203,6 +204,7 @@ public partial class MediaWidget : Window
         }
         else
         {
+            _mediaTimer.Stop();
             HeaderRow.Visibility = Visibility.Collapsed;
             TrackInfoRow.Visibility = Visibility.Collapsed;
             ControlsRow.Visibility = Visibility.Collapsed;
@@ -284,6 +286,7 @@ public partial class MediaWidget : Window
             else
             {
                 dt = (renderingArgs.RenderingTime - _lastRenderTime).TotalSeconds;
+                if (dt < 0.015) return;
             }
             _lastRenderTime = renderingArgs.RenderingTime;
         }
@@ -382,10 +385,19 @@ public partial class MediaWidget : Window
         }
     }
 
+    private bool _refreshing;
+
     private async Task RefreshMediaInfoAsync()
     {
-        if (!_settings.MediaShowTrackDetails) return;
+        if (!_settings.MediaShowTrackDetails || _refreshing) return;
+        _refreshing = true;
         var (title, artist, isPlaying) = await _mediaManager.GetCurrentMediaInfoAsync();
+        _refreshing = false;
+        if (!IsLoaded || !_settings.MediaShowTrackDetails) return;
+        Cover.Source = _mediaManager.Artwork;
+        Cover.Visibility = Cover.Source == null ? Visibility.Collapsed : Visibility.Visible;
+        TrackProgress.Visibility = _mediaManager.Progress.HasValue ? Visibility.Visible : Visibility.Collapsed;
+        TrackProgress.Value = _mediaManager.Progress ?? 0;
 
         if (!string.IsNullOrWhiteSpace(title))
         {
@@ -433,7 +445,7 @@ public partial class MediaWidget : Window
 
     private void Widget_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (_settings.WidgetsLocked) return;
+        if (_settings.WidgetsLocked || _settings.Design(WidgetKind.Media).Locked) return;
         DragMove();
         ScheduleDebouncedSave();
     }
@@ -531,7 +543,7 @@ public partial class MediaWidget : Window
 
     private void LockPosition_Click(object sender, RoutedEventArgs e)
     {
-        _settings.WidgetsLocked = !_settings.WidgetsLocked;
+        _settings.Design(WidgetKind.Media).Locked = !_settings.Design(WidgetKind.Media).Locked;
         UpdateLockState();
         var app = (App)Application.Current;
         _ = app.SettingsService.SaveAsync();
@@ -550,7 +562,7 @@ public partial class MediaWidget : Window
 
     public void UpdateLockState()
     {
-        WidgetStyles.ApplyLockState(this, MainCardBorder, _settings.WidgetsLocked, hasResizeGrip: true);
+        WidgetStyles.ApplyLockState(this, MainCardBorder, _settings.WidgetsLocked || _settings.Design(WidgetKind.Media).Locked, hasResizeGrip: true);
         UpdateLockMenuHeader();
     }
 
@@ -566,7 +578,7 @@ public partial class MediaWidget : Window
 
     private void UpdateLockMenuHeader()
     {
-        LockMenuItem.Header = _settings.WidgetsLocked ? "Unlock Position" : "Lock Position";
+        LockMenuItem.Header = _settings.Design(WidgetKind.Media).Locked ? "Unlock Position" : "Lock Position";
     }
 
     private void Sensitivity_Click(object sender, RoutedEventArgs e)
@@ -593,7 +605,7 @@ public partial class MediaWidget : Window
     private void ReloadWidget_Click(object sender, RoutedEventArgs e)
     {
         var app = (App)Application.Current;
-        app?.WidgetService.ReloadWidget(typeof(MediaWidget));
+        app?.WidgetService.ReloadWidget(this);
     }
 
     private void CloseWidget_Click(object sender, RoutedEventArgs e)
@@ -619,18 +631,7 @@ public partial class MediaWidget : Window
         ScheduleDebouncedSave();
     }
 
-    private void ScheduleDebouncedSave()
-    {
-        _saveDebounceTimer?.Stop();
-        _saveDebounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
-        _saveDebounceTimer.Tick += (_, _) =>
-        {
-            _saveDebounceTimer.Stop();
-            var app = (App)Application.Current;
-            _ = app.SettingsService.SaveAsync();
-        };
-        _saveDebounceTimer.Start();
-    }
+    private void ScheduleDebouncedSave() => WidgetWindowHelper.ScheduleWidgetPositionSave(this);
 
     private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {

@@ -78,7 +78,8 @@
         MouseLeftButtonDown="Widget_MouseLeftButtonDown"
         Cursor="SizeAll">
 
-        <StackPanel Margin="4,0">
+        <Grid x:Name="FaceHost">
+        <StackPanel x:Name="Classic" Margin="4,0">
             <!-- Big time: 23:54 (no seconds, as requested) -->
             <TextBlock
                 x:Name="TimeText"
@@ -101,5 +102,6 @@
                 HorizontalAlignment="Left"
                 Margin="2,-2,0,2"/>
         </StackPanel>
+        </Grid>
     </Border>
 </Window>

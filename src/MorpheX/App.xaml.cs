@@ -21,18 +21,26 @@ public partial class App : Application
     private static Mutex? _instanceMutex;
     private CancellationTokenSource? _pipeCts;
 
-    public SettingsService SettingsService { get; } = new();
-    public LibraryService LibraryService { get; } = new();
+    public App() : this(null) { }
+
+    internal App(string? isolatedDirectory)
+    {
+        SettingsService = new SettingsService(isolatedDirectory);
+        LibraryService = new LibraryService(isolatedDirectory);
+    }
+
+    public SettingsService SettingsService { get; }
+    public LibraryService LibraryService { get; }
     public MonitorService MonitorService { get; } = new();
     public StartupService StartupService { get; } = new();
-    public WallpaperService WallpaperService { get; private set; } = null!;
+    public WallpaperService WallpaperService { get; internal set; } = null!;
     public PlaybackService PlaybackService { get; private set; } = null!;
     public PlaylistService PlaylistService { get; private set; } = null!;
     public HotkeyService HotkeyService { get; private set; } = null!;
     public SystemMetricsService SystemMetricsService { get; } = new();
     public UpdateService UpdateService { get; } = new();
-    public WidgetService WidgetService { get; private set; } = null!;
-    public ProfileService ProfileService { get; private set; } = null!;
+    public WidgetService WidgetService { get; internal set; } = null!;
+    public ProfileService ProfileService { get; internal set; } = null!;
     public AmbientDimService? AmbientDimService => _ambientDimService;
 
     public UpdateInfo? AvailableUpdate { get; private set; }
@@ -108,12 +116,13 @@ public partial class App : Application
 
         _splash?.SetStatus("Loading settings...");
         _splash?.SetProgress(0.10);
+        // Library thumbnails and metadata do not depend on profile settings.
+        var libraryLoad = Task.Run(() => LibraryService.LoadAsync());
         await SettingsService.LoadAsync();
         ProfileService = new ProfileService(SettingsService);
 
         _splash?.SetStatus("Loading wallpaper library...");
         _splash?.SetProgress(0.30);
-        await LibraryService.LoadAsync();
 
         _splash?.SetStatus("Initializing wallpaper engine...");
         _splash?.SetProgress(0.50);
@@ -129,7 +138,9 @@ public partial class App : Application
 
         // Run WorkerW interop init on a background thread to keep the UI thread
         // (and the splash screen) responsive during SendMessageTimeout + Thread.Sleep calls.
-        var initOk = await Task.Run(() => WallpaperService.Initialize());
+        var desktopInit = Task.Run(WallpaperService.Initialize);
+        await Task.WhenAll(desktopInit, libraryLoad);
+        var initOk = await desktopInit;
         if (!initOk)
         {
             Log.Error("Failed to initialize desktop wallpaper integration");
@@ -169,6 +180,7 @@ public partial class App : Application
                         await Dispatcher.InvokeAsync(async () =>
                         {
                             Log.Information("Processing debounced monitor change event...");
+                            WidgetService?.RepositionAll();
                             await WallpaperService.HandleMonitorChangeAsync();
                             await RestoreWallpapersAsync(onlyMissing: true);
 
@@ -262,7 +274,6 @@ public partial class App : Application
         {
             if (_splash != null)
             {
-                await Task.Delay(320);
                 await _splash.CloseWithFadeAsync();
                 _splash.Close();
                 _splash = null;
@@ -562,7 +573,7 @@ public partial class App : Application
         };
 
         var version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
-        string verStr = version != null ? $"v{version.Major}.{version.Minor}.{version.Build}" : "v0.1.75";
+        string verStr = version != null ? $"v{version.Major}.{version.Minor}.{version.Build}" : "v0.1.76";
         var header = new System.Windows.Forms.ToolStripMenuItem($"MorpheX Live  •  {verStr}")
         {
             Enabled = false,
@@ -672,6 +683,16 @@ public partial class App : Application
         menu.Items.Add(nextItem);
 
         menu.Items.Add(profilesSubMenu);
+
+        var editWidgets = new System.Windows.Forms.ToolStripMenuItem("Edit desktop");
+        menu.Opening += (_, _) => editWidgets.Text = WidgetService?.Editing == true ? "Finish editing widgets" : "Edit desktop";
+        editWidgets.Click += (_, _) =>
+        {
+            if (WidgetService == null) return;
+            WidgetService.SetEditing(!WidgetService.Editing);
+            if (_mainWindow?.CurrentPage is WidgetsPage page) page.UpdateEditingState();
+        };
+        menu.Items.Add(editWidgets);
 
         menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
 

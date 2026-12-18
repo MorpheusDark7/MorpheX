@@ -146,6 +146,7 @@
                     Foreground="#88FFFFFF" />
             </StackPanel>
 
+            <TextBlock x:Name="Outlook" FontSize="12" Margin="0,6,0,4" Visibility="Collapsed" Foreground="{Binding Foreground, ElementName=LocationText}"/>
             <!-- Wind -->
             <TextBlock
                 x:Name="WindText"

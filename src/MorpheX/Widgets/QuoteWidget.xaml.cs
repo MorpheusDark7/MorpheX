@@ -55,12 +55,30 @@ public partial class QuoteWidget : Window
 
         ApplyTheme();
         UpdateLockState();
-        ShowQuote(_settings.QuoteIndex);
+        _rotation.Tick += (_, _) => ShowQuote(_settings.QuoteIndex + 1);
+        Closed += (_, _) => _rotation.Stop();
+        RefreshDisplay();
 
         Closing += OnClosing;
     }
 
-    public void RefreshDisplay() => ApplyTheme();
+    private readonly System.Windows.Threading.DispatcherTimer _rotation = new();
+    private string[] _lines = Quotes;
+
+    public void RefreshDisplay()
+    {
+        ApplyTheme();
+        var design = _settings.Design(WidgetKind.Quote);
+        var custom = design.CustomQuotes.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        _lines = custom.Length == 0 ? Quotes : custom;
+        ShowQuote(_settings.QuoteIndex);
+        _rotation.Stop();
+        if (design.RotationMinutes > 0)
+        {
+            _rotation.Interval = TimeSpan.FromMinutes(Math.Clamp(design.RotationMinutes, 1, 1440));
+            _rotation.Start();
+        }
+    }
 
     public void ApplyTheme()
     {
@@ -97,7 +115,10 @@ public partial class QuoteWidget : Window
         };
 
         QuoteMarkText.Foreground = markBrush;
-        QuoteText.Foreground = textBrush;
+        var style = _settings.Design(WidgetKind.Quote);
+        QuoteText.FontFamily = WidgetFonts.Face(style.Font, QuoteText.FontFamily);
+        QuoteText.FontWeight = FontWeight.FromOpenTypeWeight(style.Weight is >= 100 and <= 950 ? style.Weight : 400);
+        QuoteText.Foreground = WidgetFonts.Ink(style, textBrush);
         AuthorText.Foreground = authorBrush;
 
         Opacity = Math.Clamp(_settings.QuoteOpacity > 0 ? _settings.QuoteOpacity : 1.0, 0.2, 1.0);
@@ -108,10 +129,10 @@ public partial class QuoteWidget : Window
 
     private void ShowQuote(int index)
     {
-        index = ((index % Quotes.Length) + Quotes.Length) % Quotes.Length;
+        index = ((index % _lines.Length) + _lines.Length) % _lines.Length;
         _settings.QuoteIndex = index;
-        QuoteText.Text  = Quotes[index];
-        AuthorText.Text = "MorpheX Live";
+        QuoteText.Text  = _lines[index];
+        AuthorText.Text = _lines == Quotes ? "MorpheX Live" : "";
     }
 
     private void NextQuote_Click(object sender, RoutedEventArgs e)
@@ -122,7 +143,7 @@ public partial class QuoteWidget : Window
 
     private void Widget_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (_settings.WidgetsLocked) return;
+        if (_settings.WidgetsLocked || _settings.Design(WidgetKind.Quote).Locked) return;
         if (e.ClickCount == 2) { ShowQuote(_settings.QuoteIndex + 1); Save(); return; }
         DragMove();
         Save();
@@ -130,7 +151,7 @@ public partial class QuoteWidget : Window
 
     private void LockPosition_Click(object sender, RoutedEventArgs e)
     {
-        _settings.WidgetsLocked = !_settings.WidgetsLocked;
+        _settings.Design(WidgetKind.Quote).Locked = !_settings.Design(WidgetKind.Quote).Locked;
         UpdateLockState();
         Save();
         (Application.Current as App)?.WidgetService.RefreshLockState();
@@ -146,8 +167,8 @@ public partial class QuoteWidget : Window
 
     public void UpdateLockState()
     {
-        WidgetStyles.ApplyLockState(this, CardBorder, _settings.WidgetsLocked);
-        LockMenuItem.Header = _settings.WidgetsLocked ? "Unlock Position" : "Lock Position";
+        WidgetStyles.ApplyLockState(this, CardBorder, _settings.WidgetsLocked || _settings.Design(WidgetKind.Quote).Locked);
+        LockMenuItem.Header = _settings.Design(WidgetKind.Quote).Locked ? "Unlock Position" : "Lock Position";
     }
 
     private void ToggleCard_Click(object sender, RoutedEventArgs e)
@@ -181,6 +202,7 @@ public partial class QuoteWidget : Window
     {
         if (sender is System.Windows.Controls.MenuItem item && int.TryParse(item.Tag?.ToString(), out int f))
         {
+            _settings.Design(WidgetKind.Quote).Font = "";
             _settings.QuoteFontMode = f;
             ApplyTheme();
             Save();
@@ -200,7 +222,7 @@ public partial class QuoteWidget : Window
     private void ReloadWidget_Click(object sender, RoutedEventArgs e)
     {
         var app = (App)Application.Current;
-        app?.WidgetService.ReloadWidget(typeof(QuoteWidget));
+        app?.WidgetService.ReloadWidget(this);
     }
 
     private void CloseWidget_Click(object sender, RoutedEventArgs e)

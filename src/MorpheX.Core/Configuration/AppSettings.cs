@@ -37,7 +37,7 @@ public sealed class TaskbarSettings
 }
 
 
-public sealed class WidgetSettings
+public sealed partial class WidgetSettings
 {
     // ── Global widget appearance ───────────────────────────────────────
     /// <summary>0 = Dark (default frosted dark glass), 1 = Light (frosted white/cream glass)</summary>
@@ -199,6 +199,7 @@ public sealed class WidgetSettings
     {
         if (source == null) return;
 
+        CopyLayout(source, true);
         WidgetTheme = source.WidgetTheme;
         WidgetsLocked = source.WidgetsLocked;
 
