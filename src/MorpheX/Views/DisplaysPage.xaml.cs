@@ -13,6 +13,8 @@ namespace MorpheX;
 public sealed class DisplayViewModel
 {
     public string DeviceId { get; set; } = string.Empty;
+    public string ClearLabel { get; set; } = "Clear";
+    public int ScalingIndex { get; set; }
     public string DisplayName { get; set; } = string.Empty;
     public Visibility PrimaryVisibility { get; set; } = Visibility.Collapsed;
     public string SpecsString { get; set; } = string.Empty;
@@ -80,7 +82,7 @@ public partial class DisplaysPage : Page
             case ScalingMode.Fit:
                 ScalingFitCard.BorderBrush = accentBrush;
                 ScalingFitCard.Background = subtleAccentBrush;
-                ActiveScalingBadgeText.Text = "Fit to Screen";
+                ActiveScalingBadgeText.Text = "Fit";
                 break;
             case ScalingMode.Stretch:
                 ScalingStretchCard.BorderBrush = accentBrush;
@@ -91,12 +93,21 @@ public partial class DisplaysPage : Page
             default:
                 ScalingCropCard.BorderBrush = accentBrush;
                 ScalingCropCard.Background = subtleAccentBrush;
-                ActiveScalingBadgeText.Text = "Crop to Center";
+                ActiveScalingBadgeText.Text = "Crop to fill";
                 break;
         }
     }
 
-    private void ScalingMode_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    private void Mode_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key is not (System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space) || e.IsRepeat) return;
+        e.Handled = true;
+        if (sender is FrameworkElement { Tag: "PerDisplay" or "Duplicate" or "Span" })
+            PlacementMode_Click(sender, e);
+        else ScalingMode_Click(sender, e);
+    }
+
+    private void ScalingMode_Click(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement card && card.Tag is string modeStr)
         {
@@ -113,6 +124,7 @@ public partial class DisplaysPage : Page
 
             // Re-apply scaling to all active wallpapers live without reload
             app.WallpaperService.ApplyScalingToAll(mode);
+            RefreshDisplays();
         }
     }
 
@@ -134,75 +146,68 @@ public partial class DisplaysPage : Page
         {
             ModeDuplicateCard.BorderBrush = accentBrush;
             ModeDuplicateCard.Background = subtleAccentBrush;
-            ActiveModeBadgeText.Text = "Duplicate / Mirror";
+            ActiveModeBadgeText.Text = "Mirror";
         }
         else if (string.Equals(mode, "Span", StringComparison.OrdinalIgnoreCase))
         {
             ModeSpanCard.BorderBrush = accentBrush;
             ModeSpanCard.Background = subtleAccentBrush;
-            ActiveModeBadgeText.Text = "Span Screen";
+            ActiveModeBadgeText.Text = "Span";
         }
         else
         {
             ModePerDisplayCard.BorderBrush = accentBrush;
             ModePerDisplayCard.Background = subtleAccentBrush;
-            ActiveModeBadgeText.Text = "Per-Display";
+            ActiveModeBadgeText.Text = "Per display";
         }
     }
 
-    private async void PlacementMode_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    private bool _switching;
+
+    private async void PlacementMode_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement card && card.Tag is string mode)
+        if (_switching || sender is not FrameworkElement { Tag: string mode }) return;
+        var app = (App)Application.Current;
+        var service = app.WallpaperService;
+        var settings = app.SettingsService.Settings;
+        var previous = settings.Display.PlacementMode;
+        if (previous == mode) return;
+        _switching = true;
+        try
         {
-            var app = (App)Application.Current;
-            app.SettingsService.Settings.Display.PlacementMode = mode;
+            var primary = app.MonitorService.Monitors.FirstOrDefault(m => m.IsPrimary);
+            var active = (primary == null ? null : service.GetActiveWallpaper(primary.DeviceId))
+                ?? service.GetAllActiveWallpapers().FirstOrDefault();
+            settings.Display.PlacementMode = mode;
+            if (mode == "PerDisplay")
+            {
+                if (previous == "Span")
+                {
+                    await service.RemoveWallpaperAsync(WallpaperService.SpanDeviceId);
+                    await app.RestoreWallpapersAsync();
+                    if (primary != null && active != null && service.GetActiveWallpaper(primary.DeviceId) == null)
+                        await service.SetWallpaperAsync(primary.DeviceId, active);
+                }
+            }
+            else if (active != null)
+                await service.SetWallpaperOnAllMonitorsAsync(active);
+            else if (mode == "Duplicate")
+                settings.Display.MirroredWallpaperId = "";
+            else if (mode == "Span")
+                settings.MonitorAssignments[WallpaperService.SpanDeviceId] = new MonitorAssignment();
             await app.SettingsService.SaveAsync();
-
-            UpdatePlacementModeUI(mode);
-            Log.Information("User switched wallpaper placement mode to: {Mode}", mode);
-
-            if (string.Equals(mode, "Span", StringComparison.OrdinalIgnoreCase))
-            {
-                var active = app.WallpaperService.GetAllActiveWallpapers().FirstOrDefault();
-                if (active != null)
-                {
-                    await app.WallpaperService.SetSpannedWallpaperAsync(active);
-                    RefreshDisplays();
-                }
-            }
-            else if (string.Equals(mode, "Duplicate", StringComparison.OrdinalIgnoreCase))
-            {
-                var active = app.WallpaperService.GetAllActiveWallpapers().FirstOrDefault();
-                if (app.WallpaperService.GetActiveWallpaper(MorpheX.Core.Services.WallpaperService.SpanDeviceId) != null)
-                {
-                    await app.WallpaperService.RemoveWallpaperAsync(MorpheX.Core.Services.WallpaperService.SpanDeviceId);
-                }
-                if (active != null)
-                {
-                    foreach (var m in app.MonitorService.Monitors)
-                    {
-                        await app.WallpaperService.SetWallpaperAsync(m.DeviceId, active);
-                    }
-                    RefreshDisplays();
-                }
-            }
-            else // PerDisplay
-            {
-                if (app.WallpaperService.GetActiveWallpaper(MorpheX.Core.Services.WallpaperService.SpanDeviceId) != null)
-                {
-                    var active = app.WallpaperService.GetAllActiveWallpapers().FirstOrDefault();
-                    await app.WallpaperService.RemoveWallpaperAsync(MorpheX.Core.Services.WallpaperService.SpanDeviceId);
-                    if (active != null)
-                    {
-                        var primary = app.MonitorService.Monitors.FirstOrDefault(m => m.IsPrimary) ?? app.MonitorService.Monitors.FirstOrDefault();
-                        if (primary != null)
-                        {
-                            await app.WallpaperService.SetWallpaperAsync(primary.DeviceId, active);
-                        }
-                    }
-                    RefreshDisplays();
-                }
-            }
+        }
+        catch (Exception ex)
+        {
+            settings.Display.PlacementMode = previous;
+            Log.Error(ex, "Unable to switch wallpaper placement");
+            Views.ModernDialogWindow.Error("Displays", "Could not change placement", ex.Message);
+        }
+        finally
+        {
+            _switching = false;
+            UpdatePlacementModeUI(settings.Display.PlacementMode);
+            RefreshDisplays();
         }
     }
 
@@ -223,9 +228,16 @@ public partial class DisplaysPage : Page
     {
         _loadingEffects = true;
         var app = (App)Application.Current;
+        UpdatePlacementModeUI(app.SettingsService.Settings.Display.PlacementMode);
+        UpdateScalingModeUI(app.SettingsService.Settings.Display.DefaultScalingMode);
         var monitors = app.MonitorService.Monitors;
 
         DisplaysCountText.Text = $"{monitors.Count} display{(monitors.Count != 1 ? "s" : "")} detected";
+
+        // A span has just one playback, audio and effects target.
+        if (monitors.Count > 0 && app.SettingsService.Settings.Display.PlacementMode == "Span")
+            monitors = [new MonitorInfo { DeviceId = WallpaperService.SpanDeviceId, DisplayName = "All displays",
+                Bounds = DisplayLayout.SpanBounds(monitors) }];
 
         var list = new List<DisplayViewModel>();
         foreach (var m in monitors)
@@ -249,10 +261,14 @@ public partial class DisplaysPage : Page
             list.Add(new DisplayViewModel
             {
                 DeviceId = m.DeviceId,
+                ClearLabel = app.SettingsService.Settings.Display.PlacementMode == "Duplicate" ? "Clear all" : "Clear",
+                ScalingIndex = (int)(assignment?.ScalingMode ?? app.SettingsService.Settings.Display.DefaultScalingMode),
                 DisplayName = m.DisplayName,
                 PrimaryVisibility = m.IsPrimary ? Visibility.Visible : Visibility.Collapsed,
-                SpecsString = $"{m.Bounds.Width}×{m.Bounds.Height} @ {m.RefreshRate}Hz  •  DPI: {(int)(m.DpiScale * 100)}%  •  Pos: ({m.Bounds.X}, {m.Bounds.Y})",
-                ActiveWallpaperString = active != null ? $"Active Wallpaper: {active.Name} ({active.Type})" : "Active Wallpaper: None",
+                SpecsString = m.DeviceId == WallpaperService.SpanDeviceId
+                    ? $"{m.Bounds.Width} × {m.Bounds.Height}  ·  Shared audio and effects"
+                    : $"{m.Bounds.Width} × {m.Bounds.Height}  ·  {m.RefreshRate} Hz  ·  {m.DpiScale:P0}",
+                ActiveWallpaperString = active?.Name ?? "No wallpaper",
                 HasAudioControls = hasAudio,
                 IsMuted = isMuted,
                 Volume = volume,
@@ -266,6 +282,14 @@ public partial class DisplaysPage : Page
 
         DisplaysList.ItemsSource = list;
         _loadingEffects = false;
+    }
+
+    private void DisplayScaling_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingEffects || sender is not System.Windows.Controls.ComboBox { IsLoaded: true, Tag: string id } box ||
+            box.SelectedIndex is < 0 or > 2) return;
+        var app = (App)Application.Current;
+        app.WallpaperService.ApplyScalingToMonitor(id, (ScalingMode)box.SelectedIndex);
     }
 
     private void MuteToggle_Click(object sender, RoutedEventArgs e)
@@ -284,6 +308,7 @@ public partial class DisplaysPage : Page
         if (sender is FrameworkElement element && element.Tag is string deviceId)
         {
             var app = (App)Application.Current;
+            if (_loadingEffects || !element.IsLoaded) return;
             int newVolume = (int)Math.Round(e.NewValue);
             app.WallpaperService.SetMonitorVolume(deviceId, newVolume);
 
@@ -305,7 +330,20 @@ public partial class DisplaysPage : Page
             var app = (App)Application.Current;
             try
             {
-                await app.WallpaperService.RemoveWallpaperAsync(deviceId);
+                var settings = app.SettingsService.Settings;
+                bool mirror = settings.Display.PlacementMode == "Duplicate";
+                if (mirror) settings.Display.MirroredWallpaperId = "";
+                var targets = mirror ? app.MonitorService.Monitors.Select(m => m.DeviceId).ToArray() : [deviceId];
+                foreach (var target in targets)
+                {
+                    await app.WallpaperService.RemoveWallpaperAsync(target);
+                    if (settings.MonitorAssignments.TryGetValue(target, out var assignment))
+                    {
+                        assignment.WallpaperId = null;
+                        assignment.SavedPositionSeconds = 0;
+                    }
+                }
+                await app.SettingsService.SaveAsync();
                 RefreshDisplays();
                 Log.Information("Cleared wallpaper for display {DeviceId}", deviceId);
             }
@@ -333,7 +371,7 @@ public partial class DisplaysPage : Page
 
     private void BrightnessSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (_loadingEffects) return;
+        if (_loadingEffects || sender is not FrameworkElement { IsLoaded: true }) return;
         if (sender is FrameworkElement element && element.Tag is string deviceId)
         {
             int val = (int)Math.Round(e.NewValue);
@@ -364,7 +402,7 @@ public partial class DisplaysPage : Page
 
     private void ContrastSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (_loadingEffects) return;
+        if (_loadingEffects || sender is not FrameworkElement { IsLoaded: true }) return;
         if (sender is FrameworkElement element && element.Tag is string deviceId)
         {
             int val = (int)Math.Round(e.NewValue);
@@ -377,7 +415,7 @@ public partial class DisplaysPage : Page
 
     private void SaturationSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (_loadingEffects) return;
+        if (_loadingEffects || sender is not FrameworkElement { IsLoaded: true }) return;
         if (sender is FrameworkElement element && element.Tag is string deviceId)
         {
             int val = (int)Math.Round(e.NewValue);
@@ -390,7 +428,7 @@ public partial class DisplaysPage : Page
 
     private void ColorTempSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (_loadingEffects) return;
+        if (_loadingEffects || sender is not FrameworkElement { IsLoaded: true }) return;
         if (sender is FrameworkElement element && element.Tag is string deviceId)
         {
             int val = (int)Math.Round(e.NewValue);

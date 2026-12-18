@@ -188,7 +188,7 @@ public partial class App : Application
                             {
                                 displaysPage.RefreshDisplays();
                             }
-                        });
+                        }).Task.Unwrap();
                     }
                     finally
                     {
@@ -225,9 +225,9 @@ public partial class App : Application
                     {
                         MonitorService.Refresh();
                         await WallpaperService.RecoverFromExplorerRestartAsync();
-                        await RestoreWallpapersAsync();
+                        await RestoreWallpapersAsync(onlyMissing: true);
                         WallpaperService.ResumeAll();
-                    });
+                    }).Task.Unwrap();
                 }
                 finally
                 {
@@ -392,72 +392,23 @@ public partial class App : Application
         }, token);
     }
 
-    private async Task RestoreWallpapersAsync(bool onlyMissing = false)
+    internal async Task RestoreWallpapersAsync(bool onlyMissing = false)
     {
-        if (string.Equals(SettingsService.Settings.Display.PlacementMode, "Span", StringComparison.OrdinalIgnoreCase))
+        var targets = DisplayLayout.RestoreTargets(MonitorService.Monitors, SettingsService.Settings).ToArray();
+        foreach (var (monitorId, id) in targets)
         {
-            if (onlyMissing && WallpaperService.GetActiveWallpaper(WallpaperService.SpanDeviceId) != null)
-                return;
-
-            string? wallpaperId = null;
-            if (SettingsService.Settings.MonitorAssignments.TryGetValue(WallpaperService.SpanDeviceId, out var spanAssign)
-                && !string.IsNullOrEmpty(spanAssign.WallpaperId))
+            if (onlyMissing && WallpaperService.GetActiveWallpaper(monitorId) != null) continue;
+            var wallpaper = LibraryService.GetById(id);
+            if (wallpaper == null) continue;
+            try
             {
-                wallpaperId = spanAssign.WallpaperId;
+                await WallpaperService.SetWallpaperAsync(monitorId, wallpaper, skipSave: true);
             }
-            else
+            catch (Exception ex)
             {
-                var first = SettingsService.Settings.MonitorAssignments.Values.FirstOrDefault(a => !string.IsNullOrEmpty(a.WallpaperId));
-                wallpaperId = first?.WallpaperId;
-            }
-
-            if (!string.IsNullOrEmpty(wallpaperId))
-            {
-                var wallpaper = LibraryService.GetById(wallpaperId);
-                if (wallpaper != null)
-                {
-                    try
-                    {
-                        await WallpaperService.SetSpannedWallpaperAsync(wallpaper, skipSave: true);
-                        await SettingsService.SaveAsync();
-                        return;
-                    }
-                    catch (Exception ex)
-                    {
-                        Log.Error(ex, "Failed to restore spanned wallpaper '{Name}'", wallpaper.Name);
-                    }
-                }
+                Log.Warning(ex, "Could not restore wallpaper on {Monitor}", monitorId);
             }
         }
-
-        // Restore monitors concurrently. When onlyMissing is true, skip monitors that already have an active wallpaper.
-        var tasks = SettingsService.Settings.MonitorAssignments
-            .Where(kv => kv.Key != WallpaperService.SpanDeviceId && !string.IsNullOrEmpty(kv.Value.WallpaperId))
-            .Where(kv => !onlyMissing || WallpaperService.GetActiveWallpaper(kv.Key) == null)
-            .Select(async kv =>
-            {
-                var (monitorId, assignment) = (kv.Key, kv.Value);
-                var wallpaper = LibraryService.GetById(assignment.WallpaperId!);
-                if (wallpaper == null)
-                {
-                    Log.Warning("Previously assigned wallpaper {Id} not found in library", assignment.WallpaperId);
-                    return;
-                }
-
-                try
-                {
-                    await WallpaperService.SetWallpaperAsync(monitorId, wallpaper, skipSave: true);
-                }
-                catch (Exception ex)
-                {
-                    Log.Error(ex, "Failed to restore wallpaper '{Name}' on monitor {Monitor}",
-                        wallpaper.Name, monitorId);
-                }
-            });
-
-        await Task.WhenAll(tasks);
-
-        // Single settings save after all monitors are restored.
         await SettingsService.SaveAsync();
     }
 
@@ -573,7 +524,7 @@ public partial class App : Application
         };
 
         var version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
-        string verStr = version != null ? $"v{version.Major}.{version.Minor}.{version.Build}" : "v0.1.77";
+        string verStr = version != null ? $"v{version.Major}.{version.Minor}.{version.Build}" : "v1.0.0";
         var header = new System.Windows.Forms.ToolStripMenuItem($"MorpheX Live  •  {verStr}")
         {
             Enabled = false,

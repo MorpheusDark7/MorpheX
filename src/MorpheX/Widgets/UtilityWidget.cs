@@ -81,6 +81,8 @@ internal sealed class UtilityWidget : Window
         var d = StyleData;
         bool light = _settings.WidgetTheme == 1;
         WidgetStyles.ApplyFrostedGlass(_card, true, d.Radius, new Thickness(18, 14, 18, 14), light);
+        if (_card.Background is { IsFrozen: false } background)
+            background.Opacity = Math.Clamp(d.PanelOpacity, 0, 1);
         Foreground = WidgetStyles.GetWidgetForeground(light);
         _caption.Foreground = Foreground;
         _value.Foreground = WidgetFonts.Ink(d, Foreground);

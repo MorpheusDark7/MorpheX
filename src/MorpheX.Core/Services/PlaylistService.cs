@@ -192,11 +192,7 @@ public sealed class PlaylistService : IPlaylistService
             Log.Information("PlaylistService: Rotating to wallpaper '{Name}' (Order={Order})",
                 nextWallpaper.Name, config.Order);
 
-            var monitors = _monitorService.Monitors;
-            foreach (var monitor in monitors)
-            {
-                await _wallpaperService.SetWallpaperAsync(monitor.DeviceId, nextWallpaper);
-            }
+            await _wallpaperService.SetWallpaperOnAllMonitorsAsync(nextWallpaper);
         }
         catch (Exception ex)
         {

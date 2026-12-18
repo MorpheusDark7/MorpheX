@@ -75,13 +75,7 @@ public partial class DayWidget : Window
             day = day.ToUpperInvariant();
         }
 
-        double trackingMultiplier = settings.DaySpacingMode switch
-        {
-            0 => 0.10, // Compact
-            2 => 0.36, // Ultra Wide
-            _ => (isAnurati ? 0.24 : 0.14)
-        };
-        double baseSpacing = fontSize * (design.Tracking ?? trackingMultiplier);
+        double baseSpacing = fontSize * LetterSpacing(settings);
 
         var glyphs = System.Globalization.StringInfo.GetTextElementEnumerator(day);
         while (glyphs.MoveNext())
@@ -111,6 +105,17 @@ public partial class DayWidget : Window
             TextOptions.SetTextFormattingMode(tb, TextFormattingMode.Display);
             letters.Children.Add(tb);
         }
+    }
+
+    internal static double LetterSpacing(WidgetSettings settings)
+    {
+        var design = settings.Design(WidgetKind.Day);
+        return design.Tracking ?? settings.DaySpacingMode switch
+        {
+            0 => .10,
+            2 => .36,
+            _ => settings.DayFontMode == 0 && design.Font == "" ? .24 : .14
+        };
     }
 
     private static string ResolveDisplayText(WidgetSettings _settings)

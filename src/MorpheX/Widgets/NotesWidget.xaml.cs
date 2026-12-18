@@ -37,7 +37,7 @@ public partial class NotesWidget : Window
         bool isLight = _settings.WidgetTheme == 1;
         WidgetStyles.ApplyFrostedGlass(CardBorder, _settings.NotesShowBackground, cornerRadius: 12, isLightTheme: isLight);
 
-        NoteText.FontSize = _settings.NotesFontSize switch { 0 => 11, 2 => 16, _ => 13 };
+        NoteText.FontSize = _settings.NotesFontSize switch { 0 => 11, 2 => 16, 3 => 18, _ => 13 };
 
         var (textBrush, headerBrush) = _settings.NotesColorMode switch
         {

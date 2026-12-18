@@ -366,7 +366,7 @@ internal sealed class WidgetFrame
                 if (!move) thumb.MouseDoubleClick += (_, e) =>
                 {
                     _service.BeginMove();
-                    Design.Scale = 1;
+                    Design.Scale = 100 / Options.BaseSizePercent(Kind);
                     if (Resizable) (Window.Width, Window.Height) = Kind == WidgetKind.Notes ? (220, 160) : (300, 130);
                     Sync();
                     WidgetWindowHelper.ScheduleWidgetPositionSave(Window);

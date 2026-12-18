@@ -4,6 +4,8 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using MorpheX.Core.Configuration;
+using MorpheX.Core.Desktop;
+using MorpheX.Core.Providers;
 using MorpheX.Core.Models;
 using MorpheX.Core.Services;
 using MorpheX.Services;
@@ -30,8 +32,70 @@ internal static class Program
         }
         CheckLibraryAsync().GetAwaiter().GetResult();
         CheckProfilesAsync().GetAwaiter().GetResult();
+        CheckDisplayLayouts();
+        CheckWallpaperHost();
         CheckTrayClocks();
         Console.WriteLine("MorpheX smoke checks passed.");
+    }
+
+    private static void CheckDisplayLayouts()
+    {
+        var main = new MonitorInfo { DeviceId = "main", IsPrimary = true, Bounds = new(0, 0, 2560, 1440), DpiScale = 1.5 };
+        var left = new MonitorInfo { DeviceId = "left", Bounds = new(-1080, -480, 1080, 1920) };
+        var top = new MonitorInfo { DeviceId = "top", Bounds = new(0, -1080, 1920, 1080), DpiScale = 1.25 };
+        MonitorInfo[] screens = [left, main, top];
+        if (DisplayLayout.SpanBounds(screens) != new System.Drawing.Rectangle(-1080, -1080, 3640, 2520) ||
+            !DisplayLayout.SpanBounds([]).IsEmpty)
+            throw new InvalidOperationException("Span did not cover the physical desktop.");
+        var s = new AppSettings();
+        s.MonitorAssignments["main"] = new() { WallpaperId = "a" };
+        s.MonitorAssignments["left"] = new() { WallpaperId = "b" };
+        s.MonitorAssignments["SPAN"] = new() { WallpaperId = "c" };
+        if (!DisplayLayout.RestoreTargets(screens, s).SequenceEqual([("left", "b"), ("main", "a")]))
+            throw new InvalidOperationException("Per-display assignments changed.");
+        s.Display.PlacementMode = "Duplicate";
+        if (!DisplayLayout.RestoreTargets(screens, s).SequenceEqual([("left", "a"), ("main", "a"), ("top", "a")]))
+            throw new InvalidOperationException("Mirror did not include the new display.");
+        s.Display.MirroredWallpaperId = "b";
+        if (DisplayLayout.RestoreTargets([top], s).Single() != ("top", "b"))
+            throw new InvalidOperationException("Mirror failed after disconnect.");
+        s.Display.PlacementMode = "Span";
+        if (DisplayLayout.RestoreTargets(screens, s).Single() != ("SPAN", "c"))
+            throw new InvalidOperationException("Span restored independent wallpapers.");
+        s.MonitorAssignments["SPAN"].WallpaperId = null;
+        if (DisplayLayout.RestoreTargets(screens, s).Any())
+            throw new InvalidOperationException("Cleared span returned after restart.");
+    }
+
+    private static void CheckWallpaperHost()
+    {
+        // Use an isolated parent HWND instead of changing the user's desktop.
+        using var parent = new HwndSource(new HwndSourceParameters("Wallpaper test")
+        {
+            PositionX = -8000, PositionY = -6000, Width = 960, Height = 540, WindowStyle = unchecked((int)0x80000000)
+        });
+        using var host = new WallpaperHostWindow();
+        if (!host.Create(parent.Handle, -7900, -5900, 320, 180) ||
+            !NativeMethods.GetWindowRect(host.Handle, out var first) ||
+            first.ToRectangle() != new System.Drawing.Rectangle(-7900, -5900, 320, 180))
+            throw new InvalidOperationException("Wallpaper host was offset on creation.");
+        host.Reposition(-7990, -5990, 640, 480);
+        if (!NativeMethods.GetWindowRect(host.Handle, out var moved) ||
+            moved.ToRectangle() != new System.Drawing.Rectangle(-7990, -5990, 640, 480))
+            throw new InvalidOperationException("Wallpaper host was offset after resize.");
+
+        using var source = new System.Drawing.Bitmap(200, 100);
+        using (var g = System.Drawing.Graphics.FromImage(source))
+        {
+            g.Clear(System.Drawing.Color.Red);
+            g.FillRectangle(System.Drawing.Brushes.Blue, 50, 0, 100, 100);
+        }
+        using var fill = ImageWallpaperProvider.ScaleImage(source, 100, 100, ScalingMode.Fill);
+        using var fit = ImageWallpaperProvider.ScaleImage(source, 100, 100, ScalingMode.Fit);
+        using var stretch = ImageWallpaperProvider.ScaleImage(source, 100, 100, ScalingMode.Stretch);
+        if (fill.GetPixel(10, 10).B < 240 || fit.GetPixel(10, 10).ToArgb() != System.Drawing.Color.Black.ToArgb() ||
+            fit.GetPixel(50, 50).B < 240 || stretch.GetPixel(10, 10).R < 240)
+            throw new InvalidOperationException("Crop, fit or stretch rendered the wrong pixels.");
     }
 
     private static async Task CheckLibraryAsync()
@@ -81,7 +145,11 @@ internal static class Program
                 await File.ReadAllTextAsync(file + ".pre-layout.bak") != original)
                 throw new InvalidOperationException("Legacy settings or backup changed.");
 
-            var extra = new WidgetSettings { ClockEnabled = true };
+            if (await File.ReadAllTextAsync(file + ".v0.bak") != original)
+                throw new InvalidOperationException("Missing settings upgrade backup.");
+            var extra = new WidgetSettings { ClockEnabled = true, ClockFontSize = 3 };
+            extra.Design(WidgetKind.Clock).Scale = .8;
+            extra.Design(WidgetKind.Clock).Locked = true;
             extra.Design(WidgetKind.Clock).TimeZone = "UTC";
             live.Copies.Add(new(WidgetKind.Clock, extra));
             live.Design(WidgetKind.Clock).Layout = ClockLayout.Stacked;
@@ -98,6 +166,10 @@ internal static class Program
             await service.SaveAsync();
             await service.LoadAsync();
             var restored = service.Settings.Widgets;
+            var copy = restored.Copies.Single().Options;
+            if (!copy.Design(WidgetKind.Clock).Locked || copy.BaseSizePercent(WidgetKind.Clock) * copy.Design(WidgetKind.Clock).Scale != 140 ||
+                await File.ReadAllTextAsync(file + ".v0.bak") != original)
+                throw new InvalidOperationException("Widget size, lock or original backup changed.");
             if (restored.Copies.Single().Options.Design(WidgetKind.Clock).TimeZone != "UTC" ||
                 restored.Design(WidgetKind.Clock).Layout != ClockLayout.Stacked ||
                 restored.FavoriteFonts.Single() != "preset:18" || restored.NotesText != "original")

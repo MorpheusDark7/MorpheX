@@ -1,8 +1,15 @@
 <Project>
-  <!-- Keep the LGPL binding replaceable alongside the native VLC runtime. -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'win-x64'">
+    <VlcWindowsX64Enabled>true</VlcWindowsX64Enabled>
+    <VlcWindowsX86Enabled>false</VlcWindowsX86Enabled>
+    <VlcWindowsArm64Enabled>false</VlcWindowsArm64Enabled>
+  </PropertyGroup>
+
+  <!-- Keep the binding replaceable and the plugins discoverable on disk. -->
   <Target Name="KeepLibVlcSharpExternal" AfterTargets="ComputeResolvedFilesToPublishList">
     <ItemGroup>
-      <ResolvedFileToPublish Update="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'LibVLCSharp.dll'">
+      <ResolvedFileToPublish Update="@(ResolvedFileToPublish)"
+          Condition="'%(Filename)%(Extension)' == 'LibVLCSharp.dll' Or $([System.String]::Copy('%(RelativePath)').Replace('\','/').StartsWith('libvlc/'))">
         <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
       </ResolvedFileToPublish>
     </ItemGroup>
@@ -127,5 +134,12 @@
     </ItemGroup>
     <RemoveDir Directories="@(UnusedRuntimeDirectory)" />
     <Delete Files="@(UnusedRuntimeFile)" />
+    <ItemGroup>
+      <RequiredVlcFile Include="libvlc.dll;libvlccore.dll" />
+      <RequiredVlcFile Include="plugins/access/libfilesystem_plugin.dll;plugins/demux/libmp4_plugin.dll;plugins/codec/libavcodec_plugin.dll" />
+      <RequiredVlcFile Include="plugins/video_output/libdirect3d11_plugin.dll;plugins/audio_output/libmmdevice_plugin.dll" />
+    </ItemGroup>
+    <Error Condition="!Exists('$(PublishDir)libvlc/win-x64/%(RequiredVlcFile.Identity)')"
+           Text="Missing required VLC playback file: libvlc/win-x64/%(RequiredVlcFile.Identity)" />
   </Target>
 </Project>

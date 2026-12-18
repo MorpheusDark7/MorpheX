@@ -7,6 +7,7 @@ Start with the [build instructions](README.md#build-from-source). For a bug repo
 - Keep desktop and playback logic in MorpheX.Core. Register supported wallpaper types in App.xaml.cs and keep the import filter aligned with the providers.
 - Library and Favorites share WallpaperTile and WallpaperPanel. Let the page own the context menu. Keep the wallpaper on both placement targets so right-click and the menu button resolve the same item.
 - Keep widget settings compatible with existing profiles. Preserve numeric preset IDs. During profile changes, defer settings writes until the incoming desktop is ready.
+- Keep additive settings optional and give them stable defaults. For an incompatible change, increment `AppSettings.CurrentSettingsVersion`, migrate older data in `SettingsService.LoadAsync` after the backup, and extend the profile round-trip tests. Check saved profiles and duplicate widgets as well as the live desktop.
 - A widget may be the first WPF window at tray startup. ThemeService clears an implicit widget main window before applying a backdrop. Only the main shell should receive Mica. Keep transparent widget surfaces outside application window styling.
 - For bundled media, record origin and rights in credits.json. Put matching video posters under Posters and record width, height and duration in seconds. Keep filenames stable because dismissals use them.
 
@@ -18,7 +19,7 @@ Every visible UI change includes updated screenshots of the affected parts of th
 dotnet run --project tests/MorpheX.Smoke -c Release -- --screenshots
 ```
 
-The capture command uses an isolated settings folder, the shipped library and a WPF window outside the visible desktop. It overwrites the eight 1920 × 1080 PNGs in the [gallery](README.md#screenshots). Inspect each image for legibility and sensitive data. Add a capture to [StoreScreenshots.cs](tests/MorpheX.Smoke/StoreScreenshots.cs) for a new important view and update the gallery. Use a clean test desktop for interactions that require the desktop itself. Exclude the earlier font specimen from Store uploads.
+The capture command uses an isolated settings folder, the shipped library and a WPF window outside the visible desktop. It overwrites the twelve 1920 × 1080 PNGs in the [gallery](README.md#screenshots). Inspect each image for legibility and sensitive data. Add a capture to [StoreScreenshots.cs](tests/MorpheX.Smoke/StoreScreenshots.cs) for a new important view and update the gallery. Use a clean test desktop for interactions that require the desktop itself. Exclude the earlier font specimen from Store uploads.
 
 ## Verify changes
 
@@ -35,7 +36,7 @@ Use `dotnet run --project tests/MorpheX.Smoke -c Release -- --widget-check` on a
 
 ## Package for Windows
 
-Use a clean checkout, PowerShell 7 and Inno Setup 6. Run these commands from the repository root.
+Use a clean checkout, .NET SDK 10.0.405, PowerShell 7 and Inno Setup 6. Run these commands from the repository root. The publish step checks for the native x64 VLC libraries and essential playback plugins after trimming the plugin list.
 
 ```powershell
 dotnet publish src/MorpheX/MorpheX.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o ./publish

@@ -61,16 +61,16 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
-                                <TextBlock Text="Wallpaper placement" FontSize="14" FontWeight="SemiBold"
+                                <TextBlock Text="Wallpaper placement" FontSize="18" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                                 <TextBlock Text="Choose what each screen shows."
-                                           FontSize="12" Opacity="0.65" Margin="0,2,0,0"
+                                           FontSize="13" Margin="0,2,0,0"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                             </StackPanel>
                             <Border Grid.Column="1" VerticalAlignment="Center" Padding="10,4" CornerRadius="6"
                                     Background="{DynamicResource MxAccentSubtleBrush}">
-                                <TextBlock x:Name="ActiveModeBadgeText" Text="Per-Display" FontSize="11" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource MxAccentBrush}" />
+                                <TextBlock x:Name="ActiveModeBadgeText" Text="Per display" FontSize="11" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                             </Border>
                         </Grid>
 
@@ -84,18 +84,18 @@
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
 
-                            <!-- Option 1: Per-Display -->
+                            <!-- Option 1: Per display -->
                             <Border x:Name="ModePerDisplayCard" Grid.Column="0"
                                     Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                                     BorderThickness="1.5" CornerRadius="8" Padding="14,12" Cursor="Hand"
-                                    MouseLeftButtonUp="PlacementMode_Click" Tag="PerDisplay">
+                                    Focusable="True" KeyDown="Mode_KeyDown" MouseLeftButtonUp="PlacementMode_Click" Tag="PerDisplay">
                                 <StackPanel>
                                     <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                         <ui:SymbolIcon Symbol="Desktop24" FontSize="18" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,8,0" />
-                                        <TextBlock Text="Per-Display" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="Per display" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                                     </StackPanel>
-                                    <TextBlock Text="Individual wallpaper on each connected display." FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" LineHeight="16" />
+                                    <TextBlock Text="Choose a wallpaper for each screen." FontSize="13" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" />
                                 </StackPanel>
                             </Border>
 
@@ -104,13 +104,13 @@
                                     Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                                     BorderThickness="1.5" CornerRadius="8" Padding="14,12" Cursor="Hand"
-                                    MouseLeftButtonUp="PlacementMode_Click" Tag="Duplicate">
+                                    Focusable="True" KeyDown="Mode_KeyDown" MouseLeftButtonUp="PlacementMode_Click" Tag="Duplicate">
                                 <StackPanel>
                                     <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                         <ui:SymbolIcon Symbol="Copy24" FontSize="18" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,8,0" />
-                                        <TextBlock Text="Duplicate / Mirror" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="Mirror" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                                     </StackPanel>
-                                    <TextBlock Text="Mirror active wallpaper across all connected displays." FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" LineHeight="16" />
+                                    <TextBlock Text="Show the same wallpaper on each screen." FontSize="13" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" />
                                 </StackPanel>
                             </Border>
 
@@ -119,13 +119,13 @@
                                     Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                                     BorderThickness="1.5" CornerRadius="8" Padding="14,12" Cursor="Hand"
-                                    MouseLeftButtonUp="PlacementMode_Click" Tag="Span">
+                                    Focusable="True" KeyDown="Mode_KeyDown" MouseLeftButtonUp="PlacementMode_Click" Tag="Span">
                                 <StackPanel>
                                     <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                         <ui:SymbolIcon Symbol="SlideGrid24" FontSize="18" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,8,0" />
-                                        <TextBlock Text="Span Screen" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="Span" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                                     </StackPanel>
-                                    <TextBlock Text="Span a single widescreen wallpaper across all monitors." FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" LineHeight="16" />
+                                    <TextBlock Text="Extend one wallpaper across the desktop." FontSize="13" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" />
                                 </StackPanel>
                             </Border>
                         </Grid>
@@ -141,16 +141,16 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
-                                <TextBlock Text="Video scaling" FontSize="14" FontWeight="SemiBold"
+                                <TextBlock Text="Wallpaper scaling" FontSize="18" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                                <TextBlock Text="Choose how videos fit the screen."
-                                           FontSize="12" Opacity="0.65" Margin="0,2,0,0" TextWrapping="Wrap"
+                                <TextBlock Text="Apply to all displays, or adjust each one below."
+                                           FontSize="13" Margin="0,2,0,0" TextWrapping="Wrap"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                             </StackPanel>
                             <Border Grid.Column="1" VerticalAlignment="Center" Padding="10,4" CornerRadius="6"
                                     Background="{DynamicResource MxAccentSubtleBrush}">
-                                <TextBlock x:Name="ActiveScalingBadgeText" Text="Crop to Center" FontSize="11" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource MxAccentBrush}" />
+                                <TextBlock x:Name="ActiveScalingBadgeText" Text="Crop to fill" FontSize="11" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                             </Border>
                         </Grid>
 
@@ -164,33 +164,33 @@
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
 
-                            <!-- Option 1: Crop to Center (Fill) -->
+                            <!-- Option 1: Crop to fill (Fill) -->
                             <Border x:Name="ScalingCropCard" Grid.Column="0"
                                     Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                                     BorderThickness="1.5" CornerRadius="8" Padding="14,12" Cursor="Hand"
-                                    MouseLeftButtonUp="ScalingMode_Click" Tag="Fill">
+                                    Focusable="True" KeyDown="Mode_KeyDown" MouseLeftButtonUp="ScalingMode_Click" Tag="Fill">
                                 <StackPanel>
                                     <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                         <ui:SymbolIcon Symbol="Crop24" FontSize="18" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,8,0" />
-                                        <TextBlock Text="Crop to Center" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="Crop to fill" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                                     </StackPanel>
-                                    <TextBlock Text="Fill the screen and crop the edges." FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" LineHeight="16" />
+                                    <TextBlock Text="Fill the screen and crop the edges." FontSize="13" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" />
                                 </StackPanel>
                             </Border>
 
-                            <!-- Option 2: Fit to Screen (Fit) -->
+                            <!-- Option 2: Fit (Fit) -->
                             <Border x:Name="ScalingFitCard" Grid.Column="2"
                                     Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                                     BorderThickness="1.5" CornerRadius="8" Padding="14,12" Cursor="Hand"
-                                    MouseLeftButtonUp="ScalingMode_Click" Tag="Fit">
+                                    Focusable="True" KeyDown="Mode_KeyDown" MouseLeftButtonUp="ScalingMode_Click" Tag="Fit">
                                 <StackPanel>
                                     <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                         <ui:SymbolIcon Symbol="ScaleFill24" FontSize="18" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,8,0" />
-                                        <TextBlock Text="Fit to Screen" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="Fit" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                                     </StackPanel>
-                                    <TextBlock Text="Keep the full image with bars where needed." FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" LineHeight="16" />
+                                    <TextBlock Text="Keep the full image with bars where needed." FontSize="13" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" />
                                 </StackPanel>
                             </Border>
 
@@ -199,13 +199,13 @@
                                     Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                                     BorderThickness="1.5" CornerRadius="8" Padding="14,12" Cursor="Hand"
-                                    MouseLeftButtonUp="ScalingMode_Click" Tag="Stretch">
+                                    Focusable="True" KeyDown="Mode_KeyDown" MouseLeftButtonUp="ScalingMode_Click" Tag="Stretch">
                                 <StackPanel>
                                     <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                         <ui:SymbolIcon Symbol="ArrowMaximize24" FontSize="18" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,8,0" />
-                                        <TextBlock Text="Stretch" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="Stretch" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                                     </StackPanel>
-                                    <TextBlock Text="Fill the screen by changing the aspect ratio." FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" LineHeight="16" />
+                                    <TextBlock Text="Fill the screen by changing the aspect ratio." FontSize="13" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" />
                                 </StackPanel>
                             </Border>
                         </Grid>
@@ -314,7 +314,7 @@
                                         </StackPanel>
 
                                         <ui:Button
-                                            Content="Clear"
+                                            Content="{Binding ClearLabel}"
                                             Appearance="Secondary"
                                             Icon="{ui:SymbolIcon Dismiss24}"
                                             Click="ClearWallpaper_Click"
@@ -322,6 +322,16 @@
                                     </StackPanel>
                                 </Grid>
 
+                                <DockPanel Margin="16,6,16,14">
+                                    <ComboBox DockPanel.Dock="Right" Width="160" Tag="{Binding DeviceId}"
+                                              AutomationProperties.Name="Wallpaper scaling for this display"
+                                              SelectedIndex="{Binding ScalingIndex, Mode=OneWay}" SelectionChanged="DisplayScaling_Changed">
+                                        <ComboBoxItem Content="Crop to fill"/>
+                                        <ComboBoxItem Content="Fit"/>
+                                        <ComboBoxItem Content="Stretch"/>
+                                    </ComboBox>
+                                    <TextBlock Text="Scaling" Style="{StaticResource SettingLabelStyle}" VerticalAlignment="Center"/>
+                                </DockPanel>
                                 <!-- Per-monitor effects section -->
                                 <Border
                                     Margin="16,0,16,4"
@@ -336,7 +346,7 @@
                                             </Grid.ColumnDefinitions>
                                             <TextBlock
                                                 Grid.Column="0"
-                                                Text="Display Effects"
+                                                Text="Display effects"
                                                 FontSize="12"
                                                 FontWeight="SemiBold"
                                                 Foreground="{DynamicResource TextFillColorSecondaryBrush}" />

@@ -53,6 +53,14 @@ public sealed class SettingsService : ISettingsService
                             try { if (!File.Exists(backup)) File.Copy(_settingsPath, backup); }
                             catch (Exception ex) { Log.Warning(ex, "Could not back up legacy settings"); }
                         }
+                        if (loaded.SettingsVersion < AppSettings.CurrentSettingsVersion)
+                        {
+                            // Keep a recoverable copy before applying defaults or a later migration.
+                            var backup = $"{_settingsPath}.v{loaded.SettingsVersion}.bak";
+                            try { if (!File.Exists(backup)) File.Copy(_settingsPath, backup); }
+                            catch (Exception ex) { Log.Warning(ex, "Could not back up previous settings version"); }
+                            loaded.SettingsVersion = AppSettings.CurrentSettingsVersion;
+                        }
                         Settings = loaded;
                         Log.Information("Settings loaded from {Path}", _settingsPath);
                         return;
@@ -125,6 +133,12 @@ public sealed class SettingsService : ISettingsService
 
     private async Task SaveInternalAsync(CancellationToken ct)
     {
+        if (Settings.SettingsVersion > AppSettings.CurrentSettingsVersion)
+        {
+            Log.Warning("Settings belong to a newer version. Keeping the original file.");
+            return;
+        }
+        Settings.SettingsVersion = AppSettings.CurrentSettingsVersion;
         // Keep the active desktop profile's complete live scene in sync with settings.
         if (!string.IsNullOrEmpty(Settings.ActiveProfileId) && Settings.Profiles != null)
         {

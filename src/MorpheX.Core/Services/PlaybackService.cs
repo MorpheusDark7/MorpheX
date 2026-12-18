@@ -78,6 +78,8 @@ public sealed class PlaybackService : IPlaybackService
     {
         _isManuallyPaused = false;
         _wallpaperService.ResumeAll();
+        _monitorPaused.Remove(IWallpaperService.SpanDeviceId);
+        _pausedSince.Remove(IWallpaperService.SpanDeviceId);
         foreach (var monitor in _monitorService.Monitors)
         {
             _monitorPaused[monitor.DeviceId] = false;
@@ -115,8 +117,17 @@ public sealed class PlaybackService : IPlaybackService
             var settings = _settingsService.Settings.Performance;
             bool globalBatteryPause = settings.PauseOnBattery && _batteryDetector.IsOnBattery();
 
-            foreach (var monitor in _monitorService.Monitors)
+            bool spanned = _wallpaperService.GetActiveWallpaper(IWallpaperService.SpanDeviceId) != null;
+            if (!spanned)
             {
+                _monitorPaused.Remove(IWallpaperService.SpanDeviceId);
+                _pausedSince.Remove(IWallpaperService.SpanDeviceId);
+            }
+            bool pauseSpan = globalBatteryPause;
+            var monitors = _monitorService.Monitors;
+            for (int i = 0; i < monitors.Count; i++)
+            {
+                var monitor = monitors[i];
                 bool shouldPause = false;
 
                 if (globalBatteryPause)
@@ -143,24 +154,33 @@ public sealed class PlaybackService : IPlaybackService
                     }
                 }
 
-                bool wasPaused = _monitorPaused.GetValueOrDefault(monitor.DeviceId);
+                // One shared video can only pause or resume as a whole.
+                string target = monitor.DeviceId;
+                if (spanned)
+                {
+                    pauseSpan |= shouldPause;
+                    if (i < monitors.Count - 1) continue;
+                    shouldPause = pauseSpan;
+                    target = IWallpaperService.SpanDeviceId;
+                }
+                bool wasPaused = _monitorPaused.GetValueOrDefault(target);
 
                 if (shouldPause && !wasPaused)
                 {
-                    _wallpaperService.PauseMonitor(monitor.DeviceId);
-                    _monitorPaused[monitor.DeviceId] = true;
-                    _pausedSince[monitor.DeviceId] = DateTime.UtcNow;
+                    _wallpaperService.PauseMonitor(target);
+                    _monitorPaused[target] = true;
+                    _pausedSince[target] = DateTime.UtcNow;
                     Log.Debug("Monitor {Name} paused", monitor.DisplayName);
                 }
                 else if (!shouldPause && wasPaused)
                 {
-                    _wallpaperService.ResumeMonitor(monitor.DeviceId);
-                    _monitorPaused[monitor.DeviceId] = false;
-                    _pausedSince.Remove(monitor.DeviceId);
+                    _wallpaperService.ResumeMonitor(target);
+                    _monitorPaused[target] = false;
+                    _pausedSince.Remove(target);
                     Log.Debug("Monitor {Name} resumed", monitor.DisplayName);
                 }
 
-                if (shouldPause && _pausedSince.TryGetValue(monitor.DeviceId, out var pausedAt))
+                if (shouldPause && _pausedSince.TryGetValue(target, out var pausedAt))
                 {
                     var unloadDelay = GetUnloadDelay(settings.UnloadPausedAfter);
                     if (unloadDelay.HasValue)
@@ -168,14 +188,14 @@ public sealed class PlaybackService : IPlaybackService
                         var elapsed = DateTime.UtcNow - pausedAt;
                         if (elapsed >= unloadDelay.Value)
                         {
-                            var wallpaper = _wallpaperService.GetActiveWallpaper(monitor.DeviceId);
+                            var wallpaper = _wallpaperService.GetActiveWallpaper(target);
                             if (wallpaper != null)
                             {
-                                _wallpaperService.UnloadMonitorResources(monitor.DeviceId);
+                                _wallpaperService.UnloadMonitorResources(target);
                                 Log.Information("Auto-unloaded wallpaper on {Monitor} after {Minutes}m idle",
                                     monitor.DisplayName, (int)elapsed.TotalMinutes);
                             }
-                            _pausedSince.Remove(monitor.DeviceId);
+                            _pausedSince.Remove(target);
                         }
                     }
                 }

@@ -1,4 +1,4 @@
-﻿<Page
+<Page
     x:Class="MorpheX.WidgetsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -7,6 +7,22 @@
     Title="Widgets">
 
     <Page.Resources>
+        <Style x:Key="EditorHeading" TargetType="Label">
+            <Setter Property="Margin" Value="0,28,0,12"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Label">
+                        <DockPanel>
+                            <TextBlock Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" FontWeight="SemiBold" FontSize="18"
+                                       Foreground="{TemplateBinding Foreground}"/>
+                            <Border Height="1" Margin="16,0,0,0" VerticalAlignment="Center"
+                                    Background="{DynamicResource DividerStrokeColorDefaultBrush}"/>
+                        </DockPanel>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <DataTemplate DataType="{x:Type local:WidgetSwatch}">
             <StackPanel Orientation="Horizontal">
                 <Ellipse Width="12" Height="12" Margin="0,0,8,0" Fill="{Binding Color}"
@@ -112,15 +128,39 @@
                     <ui:Button x:Name="VisibilityButton" Click="Visibility_Click" Appearance="Primary"/>
                     <ui:Button Content="Duplicate" Margin="8,0,0,0" Click="Duplicate_Click"/>
                     <ui:Button Content="Center" Margin="8,0,0,0" Click="Center_Click"/>
+                    <ui:Button Content="Size and position" Margin="8,0,0,0" Click="Placement_Click"/>
                     <ui:Button x:Name="DeleteButton" Content="Delete copy" Margin="8,0,0,0" Click="Delete_Click"/>
                 </WrapPanel>
                 <StackPanel x:Name="ClockStyles">
-                    <TextBlock Text="Clock style" Style="{StaticResource SectionHeaderStyle}"/>
+                    <Label Content="Clock style" Style="{StaticResource EditorHeading}"/>
                     <UniformGrid x:Name="StyleChoices" Columns="4"/>
+                </StackPanel>
+                <StackPanel x:Name="WeatherOptionsPanel" Visibility="Collapsed">
+                    <Label Content="Location" Style="{StaticResource EditorHeading}"/>
+                    <TextBlock Text="City searches go to Open-Meteo. Forecasts use approximate coordinates every 30 minutes while enabled. City data by GeoNames. Windows location is a one-time lookup." Style="{StaticResource SettingDescriptionStyle}"/>
+                    <TextBlock x:Name="WeatherLocationStatusText" Style="{StaticResource SettingDescriptionStyle}" Margin="0,8,0,8"/>
+                    <DockPanel>
+                        <Button x:Name="WeatherSearchBtn" DockPanel.Dock="Right" Content="Set city"
+                                Margin="8,0,0,0" Click="WeatherSearchBtn_Click"/>
+                        <ui:TextBox x:Name="WeatherLocationInput" AutomationProperties.Name="City or coordinates"
+                                    PlaceholderText="City or coordinates" KeyDown="WeatherLocationInput_KeyDown"/>
+                    </DockPanel>
+                    <WrapPanel Margin="0,8,0,0">
+                        <Button x:Name="WeatherAutoDetectBtn" Click="WeatherAutoDetectBtn_Click" Content="Use Windows location"/>
+                        <Button Content="Clear location" Click="ClearLocation_Click" Margin="8,0,0,0"/>
+                    </WrapPanel>
                 </StackPanel>
                 <StackPanel x:Name="ToolOptions"/>
                 <StackPanel x:Name="Typography">
-                    <TextBlock Text="Typeface" Style="{StaticResource SectionHeaderStyle}"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto" MaxWidth="300"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Content="Typeface" Style="{StaticResource EditorHeading}"/>
+                        <TextBlock x:Name="FontStatus" Grid.Column="1" Margin="16,28,0,12"
+                                   VerticalAlignment="Center" Style="{StaticResource SettingDescriptionStyle}"/>
+                    </Grid>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="1.1*"/><ColumnDefinition Width="1.6*"/><ColumnDefinition Width="Auto"/>
@@ -129,9 +169,18 @@
                         <ui:TextBox x:Name="FontSearch" Grid.Column="1" PlaceholderText="Search fonts" TextChanged="FilterFonts"/>
                         <ui:Button Grid.Column="2" Content="Import font" Margin="8,0,0,0" Click="ImportFont_Click"/>
                     </Grid>
-                    <ListBox x:Name="FontList" Height="160" Margin="0,8,0,4" SelectionChanged="PickFont"
+                    <ListBox x:Name="FontList" Height="166" Margin="0,12,0,0" Padding="4"
+                             BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                             Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" SelectionChanged="PickFont"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"
                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                <Setter Property="Height" Value="48"/>
+                                <Setter Property="Margin" Value="0,2"/>
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <Grid Margin="6,2">
@@ -146,798 +195,8 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
-                    <TextBlock x:Name="FontStatus" Style="{StaticResource SettingDescriptionStyle}"/>
                 </StackPanel>
                 <StackPanel x:Name="Advanced"/>
-                <StackPanel x:Name="OriginalControls">
-                    <StackPanel Visibility="Collapsed">
-            <TextBlock Text="Clock" Style="{StaticResource SectionHeaderStyle}"/>
-
-            <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1" CornerRadius="8" Padding="16,14" Margin="0,0,0,8">
-                <StackPanel>
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" Margin="0,0,12,0">
-                            <TextBlock Text="Clock Widget" Style="{StaticResource SettingLabelStyle}"/>
-                            <TextBlock Text="Double-click the clock to switch between 12-hour and 24-hour time." Style="{StaticResource SettingDescriptionStyle}"/>
-                        </StackPanel>
-                        <ui:ToggleSwitch x:Name="ClockToggle" Grid.Column="1" VerticalAlignment="Center"
-                            Checked="ClockToggle_Changed" Unchecked="ClockToggle_Changed"/>
-                    </Grid>
-
-                    <Border BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Margin="0,12,0,0" Padding="0,12,0,0">
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-
-                            <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,8,10">
-                                <TextBlock Text="Size" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
-                                <ComboBox x:Name="ClockSizeCombo" SelectionChanged="ClockSetting_Changed">
-                                    <ComboBoxItem Content="Small (40px)" Tag="0"/>
-                                    <ComboBoxItem Content="Medium (64px)" Tag="1"/>
-                                    <ComboBoxItem Content="Large (88px)" Tag="2"/>
-                                    <ComboBoxItem Content="Huge (112px)" Tag="3"/>
-                                    <ComboBoxItem Content="Giant (140px)" Tag="4"/>
-                                </ComboBox>
-                            </StackPanel>
-
-                            <StackPanel Grid.Row="0" Grid.Column="1" Margin="8,0,0,10">
-                                <TextBlock Text="Color Theme" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
-                                <ComboBox x:Name="ClockColorCombo" SelectionChanged="ClockSetting_Changed">
-
-                                    <ComboBoxItem Tag="0"><local:WidgetSwatch Label="Pure White" Color="#FFFFFF" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="1"><local:WidgetSwatch Label="Dim Slate" Color="#8899AA" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="2"><local:WidgetSwatch Label="Electric Cyan" Color="#00FFFF" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="3"><local:WidgetSwatch Label="Neon Mint" Color="#4CAF93" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="4"><local:WidgetSwatch Label="Cyber Violet" Color="#BF7FFF" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="5"><local:WidgetSwatch Label="Sunset Orange" Color="#FFB347" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="6"><local:WidgetSwatch Label="Amber Gold" Color="#FFE05A" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="7"><local:WidgetSwatch Label="Soft Lavender" Color="#C4B5FD" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="8"><local:WidgetSwatch Label="Rose Pink" Color="#FDA4AF" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="9"><local:WidgetSwatch Label="Frost Sky" Color="#B4BEFE" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="10"><local:WidgetSwatch Label="Crimson Red" Color="#FB7185" /></ComboBoxItem>
-
-                                </ComboBox>
-                            </StackPanel>
-
-
-                            <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,8,0" VerticalAlignment="Center">
-                                <CheckBox x:Name="ClockFormatCheck" Content="24-hour format" Margin="0,0,0,4" Checked="ClockOption_Changed" Unchecked="ClockOption_Changed"/>
-                                <CheckBox x:Name="ClockDateCheck" Content="Show date" Margin="0,0,0,4" Checked="ClockOption_Changed" Unchecked="ClockOption_Changed"/>
-                                <CheckBox x:Name="ClockSecondsCheck" Content="Show seconds" Margin="0,0,0,4" Checked="ClockOption_Changed" Unchecked="ClockOption_Changed"/>
-                            </StackPanel>
-                            <StackPanel Grid.Row="1" Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
-                                <CheckBox x:Name="ClockGlowCheck" Content="Neon glow" Margin="0,0,0,4" Checked="ClockOption_Changed" Unchecked="ClockOption_Changed"/>
-                                <CheckBox x:Name="ClockCardCheck" Content="Frosted background" Checked="ClockOption_Changed" Unchecked="ClockOption_Changed"/>
-                            </StackPanel>
-
-                            <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,8,8,0">
-                                <TextBlock Text="Alignment" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
-                                <ComboBox x:Name="ClockAlignmentCombo" SelectionChanged="ClockSetting_Changed">
-                                    <ComboBoxItem Content="Left" Tag="0"/>
-                                    <ComboBoxItem Content="Center" Tag="1"/>
-                                    <ComboBoxItem Content="Right" Tag="2"/>
-                                </ComboBox>
-                            </StackPanel>
-
-                            <StackPanel Grid.Row="2" Grid.Column="1" Margin="8,8,0,0">
-                                <TextBlock Text="Opacity" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
-                                <ComboBox x:Name="ClockOpacityCombo" SelectionChanged="ClockSetting_Changed">
-                                    <ComboBoxItem Content="100% (Solid)" Tag="100"/>
-                                    <ComboBoxItem Content="90%" Tag="90"/>
-                                    <ComboBoxItem Content="80%" Tag="80"/>
-                                    <ComboBoxItem Content="70%" Tag="70"/>
-                                    <ComboBoxItem Content="50% (Transparent)" Tag="50"/>
-                                </ComboBox>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-                </StackPanel>
-            </Border>
-            </StackPanel>
-<StackPanel Visibility="Collapsed">
-            <TextBlock Text="Day of the week" Style="{StaticResource SectionHeaderStyle}"/>
-
-            <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1" CornerRadius="8" Padding="16,14" Margin="0,0,0,8">
-                <StackPanel>
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" Margin="0,0,12,0">
-                            <TextBlock Text="Large Weekday" Style="{StaticResource SettingLabelStyle}"/>
-                            <TextBlock Text="Display the weekday or your own text." Style="{StaticResource SettingDescriptionStyle}"/>
-                        </StackPanel>
-                        <ui:ToggleSwitch x:Name="DayToggle" Grid.Column="1" VerticalAlignment="Center"
-                            Checked="DayToggle_Changed" Unchecked="DayToggle_Changed"/>
-                    </Grid>
-
-                    <Border BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Margin="0,12,0,0" Padding="0,12,0,0">
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-
-                            <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,8,10">
-                                <TextBlock Text="Size" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
-                                <ComboBox x:Name="DaySizeCombo" SelectionChanged="DaySetting_Changed">
-                                    <ComboBoxItem Content="Small (42px)" Tag="0"/>
-                                    <ComboBoxItem Content="Medium (64px)" Tag="1"/>
-                                    <ComboBoxItem Content="Large (86px)" Tag="2"/>
-                                    <ComboBoxItem Content="Huge (110px)" Tag="3"/>
-                                    <ComboBoxItem Content="Giant (140px)" Tag="4"/>
-                                    <ComboBoxItem Content="Massive (180px)" Tag="5"/>
-                                </ComboBox>
-                            </StackPanel>
-
-                            <StackPanel Grid.Row="0" Grid.Column="1" Margin="8,0,0,10">
-                                <TextBlock Text="Color Theme" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
-                                <ComboBox x:Name="DayColorCombo" SelectionChanged="DaySetting_Changed">
-
-                                    <ComboBoxItem Tag="0"><local:WidgetSwatch Label="Pure White" Color="#FFFFFF" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="1"><local:WidgetSwatch Label="Dim Slate" Color="#8899AA" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="2"><local:WidgetSwatch Label="Electric Cyan" Color="#00FFFF" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="3"><local:WidgetSwatch Label="Neon Mint" Color="#4CAF93" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="4"><local:WidgetSwatch Label="Cyber Violet" Color="#BF7FFF" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="5"><local:WidgetSwatch Label="Sunset Orange" Color="#FFB347" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="6"><local:WidgetSwatch Label="Amber Gold" Color="#FFE05A" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="7"><local:WidgetSwatch Label="Rose Pink" Color="#FF7FAA" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="8"><local:WidgetSwatch Label="Crimson Red" Color="#FF4040" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="9"><local:WidgetSwatch Label="Soft Lavender" Color="#C4B5FD" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="10"><local:WidgetSwatch Label="Frost Sky" Color="#B4BEFE" /></ComboBoxItem>
-
-                                </ComboBox>
-                            </StackPanel>
-
-
-                            <StackPanel Grid.Row="1" Grid.Column="1" Margin="8,0,0,10">
-                                <TextBlock Text="Letter Casing" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
-                                <ComboBox x:Name="DayCaseCombo" SelectionChanged="DaySetting_Changed">
-                                    <ComboBoxItem Tag="0" Content="Uppercase" />
-                                    <ComboBoxItem Tag="1" Content="Title Case" />
-                                    <ComboBoxItem Tag="2" Content="lowercase" />
-                                </ComboBox>
-                            </StackPanel>
-
-                            <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,8,10">
-                                <TextBlock Text="Letter Spacing (Tracking)" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
-                                <ComboBox x:Name="DaySpacingCombo" SelectionChanged="DaySetting_Changed">
-                                    <ComboBoxItem Content="Compact" Tag="0"/>
-                                    <ComboBoxItem Content="Wide" Tag="1"/>
-                                    <ComboBoxItem Content="Ultra Wide (Cinematic)" Tag="2"/>
-                                </ComboBox>
-                            </StackPanel>
-
-                            <StackPanel Grid.Row="2" Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
-                                <CheckBox x:Name="DayCardCheck" Content="Frosted Background Card" Margin="0,0,0,4" Checked="DayOption_Changed" Unchecked="DayOption_Changed"/>
-                                <CheckBox x:Name="DayGlowCheck" Content="Neon Glow" Checked="DayOption_Changed" Unchecked="DayOption_Changed"/>
-                            </StackPanel>
-
-                            <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,0,8,0">
-                                <TextBlock Text="Opacity" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
-                                <ComboBox x:Name="DayOpacityCombo" SelectionChanged="DaySetting_Changed">
-                                    <ComboBoxItem Content="100% (Solid)" Tag="100"/>
-                                    <ComboBoxItem Content="90%" Tag="90"/>
-                                    <ComboBoxItem Content="80%" Tag="80"/>
-                                    <ComboBoxItem Content="70%" Tag="70"/>
-                                    <ComboBoxItem Content="50% (Transparent)" Tag="50"/>
-                                </ComboBox>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-
-                    <!-- Custom Text row -->
-                    <Border BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,10,0,0">
-                        <StackPanel>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" Margin="0,0,12,0">
-                                    <TextBlock Text="Custom Text" FontSize="12" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontWeight="SemiBold" Margin="0,0,0,2"/>
-                                    <TextBlock Text="Show your own text instead of the auto weekday name. Max 20 chars." FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
-                                </StackPanel>
-                                <CheckBox x:Name="DayCustomTextCheck" Grid.Column="1" VerticalAlignment="Top"
-                                          Checked="DayCustomText_Changed" Unchecked="DayCustomText_Changed"/>
-                            </Grid>
-                            <!-- Input box — shown only when custom text is on -->
-                            <Grid x:Name="DayCustomTextPanel" Visibility="Collapsed" Margin="0,8,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="36"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBox
-                                    x:Name="DayCustomTextBox"
-                                    Grid.Column="0"
-                                    MaxLength="20"
-                                    FontSize="13"
-                                    Padding="8,6"
-                                    Margin="0,0,8,0"
-                                    TextChanged="DayCustomTextBox_TextChanged"/>
-                                <TextBlock
-                                    x:Name="DayCustomTextCounter"
-                                    Grid.Column="1"
-                                    Text="0/20"
-                                    FontSize="10"
-                                    Foreground="#606080"
-                                    VerticalAlignment="Center"
-                                    TextAlignment="Right"/>
-                            </Grid>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-            </Border>
-            </StackPanel>
-<StackPanel Visibility="Collapsed">
-            <TextBlock Text="System monitor" Style="{StaticResource SectionHeaderStyle}"/>
-
-            <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1" CornerRadius="8" Padding="16,14" Margin="0,0,0,8">
-                <StackPanel>
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" Margin="0,0,12,0">
-                            <TextBlock Text="Simplicity Circles" Style="{StaticResource SettingLabelStyle}"/>
-                            <TextBlock Text="Track CPU, memory, GPU and disk usage." Style="{StaticResource SettingDescriptionStyle}"/>
-                        </StackPanel>
-                        <ui:ToggleSwitch x:Name="SysMonToggle" Grid.Column="1" VerticalAlignment="Center"
-                            Checked="SysMonToggle_Changed" Unchecked="SysMonToggle_Changed"/>
-                    </Grid>
-
-                    <Border BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Margin="0,12,0,0" Padding="0,12,0,0">
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-
-                            <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,8,10">
-                                <TextBlock Text="Dial Size" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
-                                <ComboBox x:Name="SysMonSizeCombo" SelectionChanged="SysMonSetting_Changed">
-                                    <ComboBoxItem Content="Small (44px)" Tag="0"/>
-                                    <ComboBoxItem Content="Medium (56px)" Tag="1"/>
-                                    <ComboBoxItem Content="Large (72px)" Tag="2"/>
-                                    <ComboBoxItem Content="Extra Large (90px)" Tag="3"/>
-                                </ComboBox>
-                            </StackPanel>
-
-                            <StackPanel Grid.Row="0" Grid.Column="1" Margin="8,0,0,10">
-                                <TextBlock Text="Color Theme" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
-                                <ComboBox x:Name="SysMonColorCombo" SelectionChanged="SysMonSetting_Changed">
-
-                                    <ComboBoxItem Tag="0"><local:WidgetSwatch Label="Pure White" Color="#FFFFFF" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="1"><local:WidgetSwatch Label="Cyan Neon" Color="#00FFFF" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="2"><local:WidgetSwatch Label="Emerald Mint" Color="#4CAF93" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="3"><local:WidgetSwatch Label="Cyber Violet" Color="#BF7FFF" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="4"><local:WidgetSwatch Label="Sunset Amber" Color="#FFB347" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="5"><local:WidgetSwatch Label="Soft Lavender" Color="#C4B5FD" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="6"><local:WidgetSwatch Label="Rose Pink" Color="#FDA4AF" /></ComboBoxItem>
-
-                                </ComboBox>
-                            </StackPanel>
-
-                            <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,8,0">
-                                <TextBlock Text="Layout" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
-                                <ComboBox x:Name="SysMonLayoutCombo" SelectionChanged="SysMonSetting_Changed">
-                                    <ComboBoxItem Tag="0" Content="Horizontal Row" />
-                                    <ComboBoxItem Tag="1" Content="Vertical Column" />
-                                    <ComboBoxItem Tag="2" Content="2x2 Grid" />
-                                </ComboBox>
-                            </StackPanel>
-
-                            <StackPanel Grid.Row="1" Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
-                                <CheckBox x:Name="SysMonCardCheck" Content="Frosted Background Card" Margin="0,0,0,4" Checked="SysMonOption_Changed" Unchecked="SysMonOption_Changed"/>
-                                <WrapPanel Margin="0,2,0,4">
-                                    <CheckBox x:Name="SysMonCpuCheck" Content="CPU" Margin="0,0,10,0" Checked="SysMonOption_Changed" Unchecked="SysMonOption_Changed"/>
-                                    <CheckBox x:Name="SysMonRamCheck" Content="RAM" Margin="0,0,10,0" Checked="SysMonOption_Changed" Unchecked="SysMonOption_Changed"/>
-                                    <CheckBox x:Name="SysMonGpuCheck" Content="GPU" Margin="0,0,10,0" Checked="SysMonOption_Changed" Unchecked="SysMonOption_Changed"/>
-                                    <CheckBox x:Name="SysMonDiskCheck" Content="DISK" Checked="SysMonOption_Changed" Unchecked="SysMonOption_Changed"/>
-                                </WrapPanel>
-                                <WrapPanel Margin="0,2,0,0">
-                                    <CheckBox x:Name="SysMonLabelsCheck" Content="Labels" Margin="0,0,10,0" Checked="SysMonOption_Changed" Unchecked="SysMonOption_Changed"/>
-                                    <CheckBox x:Name="SysMonGlowCheck" Content="Neon Glow" Checked="SysMonOption_Changed" Unchecked="SysMonOption_Changed"/>
-                                </WrapPanel>
-                            </StackPanel>
-
-                            <StackPanel Grid.Row="2" Grid.Column="1" Margin="8,8,0,0">
-                                <TextBlock Text="Opacity" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
-                                <ComboBox x:Name="SysMonOpacityCombo" SelectionChanged="SysMonSetting_Changed">
-                                    <ComboBoxItem Content="100% (Solid)" Tag="100"/>
-                                    <ComboBoxItem Content="90%" Tag="90"/>
-                                    <ComboBoxItem Content="80%" Tag="80"/>
-                                    <ComboBoxItem Content="70%" Tag="70"/>
-                                    <ComboBoxItem Content="50% (Transparent)" Tag="50"/>
-                                </ComboBox>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-                </StackPanel>
-            </Border>
-            </StackPanel>
-<StackPanel Visibility="Collapsed">
-            <TextBlock Text="Media and visualizer" Style="{StaticResource SectionHeaderStyle}"/>
-
-            <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1" CornerRadius="8" Padding="16,14" Margin="0,0,0,8">
-                <StackPanel>
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" Margin="0,0,12,0">
-                            <TextBlock Text="Audio Visualizer &amp; Media" Style="{StaticResource SettingLabelStyle}"/>
-                            <TextBlock Text="Live equalizer spectrum with optional track details &amp; controls. Resize from corner." Style="{StaticResource SettingDescriptionStyle}"/>
-                        </StackPanel>
-                        <ui:ToggleSwitch x:Name="MediaToggle" Grid.Column="1" VerticalAlignment="Center"
-                            Checked="MediaToggle_Changed" Unchecked="MediaToggle_Changed"/>
-                    </Grid>
-
-                    <Border BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Margin="0,12,0,0" Padding="0,12,0,0">
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-
-                            <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,8,10">
-                                <TextBlock Text="Visualizer Style" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
-                                <ComboBox x:Name="VisualizerStyleCombo" SelectionChanged="MediaSetting_Changed">
-
-                                    <!-- Equalizer Bars -->
-                                    <ComboBoxItem Tag="0" Content="Equalizer Bars" />
-
-                                    <!-- Mirrored Center -->
-                                    <ComboBoxItem Tag="1" Content="Mirrored Center" />
-
-                                    <!-- Waveform Curve -->
-                                    <ComboBoxItem Tag="2" Content="Waveform Curve" />
-
-                                </ComboBox>
-                            </StackPanel>
-
-                            <StackPanel Grid.Row="0" Grid.Column="1" Margin="8,0,0,10">
-                                <TextBlock Text="Color Theme" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
-                                <ComboBox x:Name="VisualizerColorCombo" SelectionChanged="MediaSetting_Changed">
-
-                                    <ComboBoxItem Tag="0"><local:WidgetSwatch Label="Minimalist White" Color="#FFFFFF" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="1"><local:WidgetSwatch Label="Cyber Neon Cyan" Color="#00FFFF" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="2"><local:WidgetSwatch Label="Violet Glow" Color="#BF7FFF" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="3"><local:WidgetSwatch Label="Emerald Mint" Color="#4CAF93" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="4"><local:WidgetSwatch Label="Sunset Amber" Color="#FFB347" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="5"><local:WidgetSwatch Label="Soft Lavender" Color="#C4B5FD" /></ComboBoxItem>
-
-                                    <ComboBoxItem Tag="6"><local:WidgetSwatch Label="Rose Pink" Color="#FDA4AF" /></ComboBoxItem>
-
-                                </ComboBox>
-                            </StackPanel>
-
-                            <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,4,0,0">
-                                <CheckBox x:Name="MediaCardCheck" Content="Frosted Background Card" Margin="0,0,16,0" Checked="MediaOption_Changed" Unchecked="MediaOption_Changed"/>
-                                <CheckBox x:Name="MediaDetailsCheck" Content="Track Details" Margin="0,0,16,0" Checked="MediaOption_Changed" Unchecked="MediaOption_Changed"/>
-                                <CheckBox x:Name="MediaGlowCheck" Content="Neon Glow" Checked="MediaOption_Changed" Unchecked="MediaOption_Changed"/>
-                            </StackPanel>
-
-                            <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,10,8,0">
-                                <Grid Margin="0,0,0,4">
-                                    <TextBlock Text="Equalizer Sensitivity / Bar Height" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                    <TextBlock x:Name="VisualizerSensitivityText" Text="1.0x" FontSize="11" FontWeight="SemiBold" Foreground="#38BDF8" HorizontalAlignment="Right"/>
-                                </Grid>
-                                <Slider x:Name="VisualizerSensitivitySlider" Minimum="0.2" Maximum="3.0" Value="1.0"
-                                        SmallChange="0.1" LargeChange="0.2" TickFrequency="0.1" IsSnapToTickEnabled="True"
-                                        ValueChanged="VisualizerSensitivitySlider_ValueChanged"/>
-                            </StackPanel>
-
-                            <StackPanel Grid.Row="2" Grid.Column="1" Margin="8,10,0,0">
-                                <TextBlock Text="Widget Opacity" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
-                                <ComboBox x:Name="VisualizerOpacityCombo" SelectionChanged="MediaSetting_Changed">
-                                    <ComboBoxItem Content="100% (Solid)" Tag="100"/>
-                                    <ComboBoxItem Content="90%" Tag="90"/>
-                                    <ComboBoxItem Content="80%" Tag="80"/>
-                                    <ComboBoxItem Content="70%" Tag="70"/>
-                                    <ComboBoxItem Content="50% (Transparent)" Tag="50"/>
-                                </ComboBox>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-                </StackPanel>
-            </Border>
-            </StackPanel>
-<StackPanel Visibility="Collapsed">
-            <TextBlock Text="Calendar" Style="{StaticResource SectionHeaderStyle}"/>
-
-            <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1" CornerRadius="8" Padding="16,14" Margin="0,0,0,8">
-                <StackPanel>
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" Margin="0,0,12,0">
-                            <TextBlock Text="Monthly Calendar" Style="{StaticResource SettingLabelStyle}"/>
-                            <TextBlock Text="See the current month with today highlighted." Style="{StaticResource SettingDescriptionStyle}"/>
-                        </StackPanel>
-                        <ui:ToggleSwitch x:Name="CalendarToggle" Grid.Column="1" VerticalAlignment="Center"
-                            Checked="CalendarToggle_Changed" Unchecked="CalendarToggle_Changed"/>
-                    </Grid>
-
-                    <Border BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Margin="0,12,0,0" Padding="0,12,0,0">
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-
-                            <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,8,10">
-                                <TextBlock Text="Color Theme" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
-                                <ComboBox x:Name="CalendarColorCombo" SelectionChanged="CalendarSetting_Changed">
-                                    <ComboBoxItem Content="Pure White" Tag="0"/>
-                                    <ComboBoxItem Content="Dim Slate" Tag="1"/>
-                                    <ComboBoxItem Content="Electric Cyan" Tag="2"/>
-                                    <ComboBoxItem Content="Neon Mint" Tag="3"/>
-                                    <ComboBoxItem Content="Cyber Violet" Tag="4"/>
-                                    <ComboBoxItem Content="Sunset Amber" Tag="5"/>
-                                    <ComboBoxItem Content="Soft Lavender" Tag="6"/>
-                                </ComboBox>
-                            </StackPanel>
-
-                            <StackPanel Grid.Row="0" Grid.Column="1" Margin="8,0,0,10">
-                                <TextBlock Text="Font / Card Size" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
-                                <ComboBox x:Name="CalendarSizeCombo" SelectionChanged="CalendarSetting_Changed">
-                                    <ComboBoxItem Content="Small (Compact)" Tag="0"/>
-                                    <ComboBoxItem Content="Normal (Default)" Tag="1"/>
-                                    <ComboBoxItem Content="Large (Roomy)" Tag="2"/>
-                                </ComboBox>
-                            </StackPanel>
-
-                            <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                                <CheckBox x:Name="CalendarCardCheck" Content="Frosted Card" Margin="0,0,16,0" Checked="CalendarOption_Changed" Unchecked="CalendarOption_Changed"/>
-                                <CheckBox x:Name="CalendarMondayCheck" Content="Monday First" Checked="CalendarOption_Changed" Unchecked="CalendarOption_Changed"/>
-                            </StackPanel>
-
-                            <StackPanel Grid.Row="1" Grid.Column="1" Margin="8,0,0,0">
-                                <TextBlock Text="Opacity" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
-                                <ComboBox x:Name="CalendarOpacityCombo" SelectionChanged="CalendarSetting_Changed">
-                                    <ComboBoxItem Content="100% (Solid)" Tag="100"/>
-                                    <ComboBoxItem Content="90%" Tag="90"/>
-                                    <ComboBoxItem Content="80%" Tag="80"/>
-                                    <ComboBoxItem Content="70%" Tag="70"/>
-                                    <ComboBoxItem Content="50% (Transparent)" Tag="50"/>
-                                </ComboBox>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-                </StackPanel>
-            </Border>
-            </StackPanel>
-<StackPanel Visibility="Collapsed">
-            <TextBlock Text="Notes" Style="{StaticResource SectionHeaderStyle}"/>
-
-            <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1" CornerRadius="8" Padding="16,14" Margin="0,0,0,8">
-                <StackPanel>
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" Margin="0,0,12,0">
-                            <TextBlock Text="Sticky Notes" Style="{StaticResource SettingLabelStyle}"/>
-                            <TextBlock Text="Editable desktop note with auto-save. Resizable from bottom-right corner." Style="{StaticResource SettingDescriptionStyle}"/>
-                        </StackPanel>
-                        <ui:ToggleSwitch x:Name="NotesToggle" Grid.Column="1" VerticalAlignment="Center"
-                            Checked="NotesToggle_Changed" Unchecked="NotesToggle_Changed"/>
-                    </Grid>
-
-                    <Border BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Margin="0,12,0,0" Padding="0,12,0,0">
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-
-                            <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,8,10">
-                                <TextBlock Text="Color Theme" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
-                                <ComboBox x:Name="NotesColorCombo" SelectionChanged="NotesSetting_Changed">
-                                    <ComboBoxItem Content="Dark Glass (Default)" Tag="0"/>
-                                    <ComboBoxItem Content="Deep Charcoal" Tag="1"/>
-                                    <ComboBoxItem Content="Warm Notepad Amber" Tag="2"/>
-                                    <ComboBoxItem Content="Neon Slate Cyan" Tag="3"/>
-                                </ComboBox>
-                            </StackPanel>
-
-                            <StackPanel Grid.Row="0" Grid.Column="1" Margin="8,0,0,10">
-                                <TextBlock Text="Font Size" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
-                                <ComboBox x:Name="NotesSizeCombo" SelectionChanged="NotesSetting_Changed">
-                                    <ComboBoxItem Content="Small (11px)" Tag="0"/>
-                                    <ComboBoxItem Content="Normal (13px)" Tag="1"/>
-                                    <ComboBoxItem Content="Large (15px)" Tag="2"/>
-                                    <ComboBoxItem Content="Extra Large (18px)" Tag="3"/>
-                                </ComboBox>
-                            </StackPanel>
-
-                            <StackPanel Grid.Row="1" Grid.Column="0" VerticalAlignment="Center">
-                                <CheckBox x:Name="NotesCardCheck" Content="Frosted Background Card" Checked="NotesOption_Changed" Unchecked="NotesOption_Changed"/>
-                            </StackPanel>
-
-                            <StackPanel Grid.Row="1" Grid.Column="1" Margin="8,0,0,0">
-                                <TextBlock Text="Opacity" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
-                                <ComboBox x:Name="NotesOpacityCombo" SelectionChanged="NotesSetting_Changed">
-                                    <ComboBoxItem Content="100% (Solid)" Tag="100"/>
-                                    <ComboBoxItem Content="90%" Tag="90"/>
-                                    <ComboBoxItem Content="80%" Tag="80"/>
-                                    <ComboBoxItem Content="70%" Tag="70"/>
-                                    <ComboBoxItem Content="50% (Transparent)" Tag="50"/>
-                                </ComboBox>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-                </StackPanel>
-            </Border>
-            </StackPanel>
-<StackPanel Visibility="Collapsed">
-            <TextBlock Text="Daily quote" Style="{StaticResource SectionHeaderStyle}"/>
-
-            <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1" CornerRadius="8" Padding="16,14" Margin="0,0,0,8">
-                <StackPanel>
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" Margin="0,0,12,0">
-                            <TextBlock Text="Motivational Quote" Style="{StaticResource SettingLabelStyle}"/>
-                            <TextBlock Text="Double-click to cycle through 30 short reflections." Style="{StaticResource SettingDescriptionStyle}"/>
-                        </StackPanel>
-                        <ui:ToggleSwitch x:Name="QuoteToggle" Grid.Column="1" VerticalAlignment="Center"
-                            Checked="QuoteToggle_Changed" Unchecked="QuoteToggle_Changed"/>
-                    </Grid>
-
-                    <Border BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Margin="0,12,0,0" Padding="0,12,0,0">
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-
-                            <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,8,10">
-                                <TextBlock Text="Color Theme" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
-                                <ComboBox x:Name="QuoteColorCombo" SelectionChanged="QuoteSetting_Changed">
-                                    <ComboBoxItem Content="Minimalist White" Tag="0"/>
-                                    <ComboBoxItem Content="Electric Cyan" Tag="1"/>
-                                    <ComboBoxItem Content="Cyber Violet" Tag="2"/>
-                                    <ComboBoxItem Content="Emerald Mint" Tag="3"/>
-                                    <ComboBoxItem Content="Sunset Amber" Tag="4"/>
-                                    <ComboBoxItem Content="Soft Lavender" Tag="5"/>
-                                </ComboBox>
-                            </StackPanel>
-
-
-                            <StackPanel Grid.Row="0" Grid.Column="1" Margin="8,0,0,10">
-                                <TextBlock Text="Font Size" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
-                                <ComboBox x:Name="QuoteSizeCombo" SelectionChanged="QuoteSetting_Changed">
-                                    <ComboBoxItem Content="Small (12px)" Tag="0"/>
-                                    <ComboBoxItem Content="Normal (14px)" Tag="1"/>
-                                    <ComboBoxItem Content="Large (16px)" Tag="2"/>
-                                </ComboBox>
-                            </StackPanel>
-
-                            <StackPanel Grid.Row="1" Grid.Column="1" Margin="8,0,0,10">
-                                <TextBlock Text="Opacity" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
-                                <ComboBox x:Name="QuoteOpacityCombo" SelectionChanged="QuoteSetting_Changed">
-                                    <ComboBoxItem Content="100% (Solid)" Tag="100"/>
-                                    <ComboBoxItem Content="90%" Tag="90"/>
-                                    <ComboBoxItem Content="80%" Tag="80"/>
-                                    <ComboBoxItem Content="70%" Tag="70"/>
-                                    <ComboBoxItem Content="50% (Transparent)" Tag="50"/>
-                                </ComboBox>
-                            </StackPanel>
-
-                            <StackPanel Grid.Row="1" Grid.Column="0" VerticalAlignment="Center">
-                                <CheckBox x:Name="QuoteCardCheck" Content="Frosted Background Card" Checked="QuoteOption_Changed" Unchecked="QuoteOption_Changed"/>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-                </StackPanel>
-            </Border>
-            </StackPanel>
-<StackPanel Visibility="Collapsed">
-            <TextBlock Text="Weather" Style="{StaticResource SectionHeaderStyle}"/>
-
-            <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1" CornerRadius="8" Padding="16,14" Margin="0,0,0,8">
-                <StackPanel>
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" Margin="0,0,12,0">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="Weather Widget" Style="{StaticResource SettingLabelStyle}"/>
-                                <ui:SymbolIcon Symbol="Globe24" FontSize="15" Margin="8,0,0,0"
-                                               ToolTip="Requires internet access" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                            </StackPanel>
-                            <TextBlock Text="Open-Meteo receives approximate coordinates every 30 minutes while enabled." Style="{StaticResource SettingDescriptionStyle}"/>
-                        </StackPanel>
-                        <ui:ToggleSwitch x:Name="WeatherToggle" Grid.Column="1" VerticalAlignment="Center"
-                            Checked="WeatherToggle_Changed" Unchecked="WeatherToggle_Changed"/>
-                    </Grid>
-
-                    <!-- Weather Customization Panel -->
-                    <StackPanel x:Name="WeatherOptionsPanel" Margin="0,14,0,0">
-                        <Border BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
-                            <StackPanel>
-                                <!-- Location Search & Selection Row -->
-                                <TextBlock Text="Forecast location" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,2"/>
-                                <TextBlock Text="City searches go to Open-Meteo. Location data by GeoNames. Windows location is a one-time lookup." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8"/>
-
-                                <Grid Margin="0,0,0,6">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBox x:Name="WeatherLocationInput" AutomationProperties.Name="City or coordinates" Grid.Column="0"
-                                             FontSize="12" Padding="8,6" Margin="0,0,8,0"
-                                             KeyDown="WeatherLocationInput_KeyDown"/>
-                                    <Button x:Name="WeatherSearchBtn" Grid.Column="1"
-                                            Content="Set City"
-                                            Padding="12,6" Margin="0,0,8,0"
-                                            Click="WeatherSearchBtn_Click"/>
-                                    <Button x:Name="WeatherAutoDetectBtn" Grid.Column="2"
-                                            Padding="12,6"
-                                            Click="WeatherAutoDetectBtn_Click">
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <ui:SymbolIcon Symbol="Location24" Margin="0,0,6,0" FontSize="13"/>
-                                            <TextBlock Text="Use Windows location"/>
-                                        </StackPanel>
-                                    </Button>
-                                </Grid>
-
-                                <Button Content="Clear location" HorizontalAlignment="Left" Click="ClearLocation_Click" Margin="0,4,0,6"/>
-                                <TextBlock x:Name="WeatherLocationStatusText"
-                                           Text="Current: Not set"
-                                           FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
-
-                                <!-- Appearance & Details Grid -->
-                                <Grid Margin="0,4,0,0">
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto"/>
-                                        <RowDefinition Height="Auto"/>
-                                        <RowDefinition Height="Auto"/>
-                                    </Grid.RowDefinitions>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-
-                                    <!-- Units -->
-                                    <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,8,12">
-                                        <TextBlock Text="Temperature Unit" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
-                                        <ComboBox x:Name="WeatherUnitsCombo" SelectionChanged="WeatherOption_Changed">
-                                            <ComboBoxItem Content="°C (Celsius)" Tag="0"/>
-                                            <ComboBoxItem Content="°F (Fahrenheit)" Tag="1"/>
-                                        </ComboBox>
-                                    </StackPanel>
-
-                                    <!-- Scale -->
-                                    <StackPanel Grid.Row="0" Grid.Column="1" Margin="8,0,0,12">
-                                        <TextBlock Text="Widget Size / Scale" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
-                                        <ComboBox x:Name="WeatherScaleCombo" SelectionChanged="WeatherOption_Changed">
-                                            <ComboBoxItem Content="Small (85%)" Tag="0"/>
-                                            <ComboBoxItem Content="Normal (100%)" Tag="1"/>
-                                            <ComboBoxItem Content="Large (120%)" Tag="2"/>
-                                        </ComboBox>
-                                    </StackPanel>
-
-                                    <!-- Details Toggles -->
-                                    <WrapPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Margin="0,4,0,8">
-                                        <CheckBox x:Name="WeatherHiLoCheck" Content="Hi / Lo Temp" Margin="0,0,16,8"
-                                                  Checked="WeatherOption_Changed" Unchecked="WeatherOption_Changed"/>
-                                        <CheckBox x:Name="WeatherHumidityCheck" Content="Humidity" Margin="0,0,16,8"
-                                                  Checked="WeatherOption_Changed" Unchecked="WeatherOption_Changed"/>
-                                        <CheckBox x:Name="WeatherWindCheck" Content="Wind Speed" Margin="0,0,16,8"
-                                                  Checked="WeatherOption_Changed" Unchecked="WeatherOption_Changed"/>
-                                        <CheckBox x:Name="WeatherCardBgCheck" Content="Frosted Background Card" Margin="0,0,0,8"
-                                                  Checked="WeatherOption_Changed" Unchecked="WeatherOption_Changed"/>
-                                    </WrapPanel>
-
-                                    <!-- Theme & Opacity -->
-                                    <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,0,8,0">
-                                        <TextBlock Text="Color Theme" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
-                                        <ComboBox x:Name="WeatherColorCombo" SelectionChanged="WeatherOption_Changed">
-                                            <ComboBoxItem Content="Minimalist White" Tag="0"/>
-                                            <ComboBoxItem Content="Electric Cyan" Tag="1"/>
-                                            <ComboBoxItem Content="Emerald Mint" Tag="2"/>
-                                            <ComboBoxItem Content="Sunset Amber" Tag="3"/>
-                                            <ComboBoxItem Content="Cyber Violet" Tag="4"/>
-                                            <ComboBoxItem Content="Slate Grey" Tag="5"/>
-                                        </ComboBox>
-                                    </StackPanel>
-
-                                    <StackPanel Grid.Row="2" Grid.Column="1" Margin="8,0,0,0">
-                                        <TextBlock Text="Opacity" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
-                                        <ComboBox x:Name="WeatherOpacityCombo" SelectionChanged="WeatherOption_Changed">
-                                            <ComboBoxItem Content="100% (Solid)" Tag="100"/>
-                                            <ComboBoxItem Content="90%" Tag="90"/>
-                                            <ComboBoxItem Content="80%" Tag="80"/>
-                                            <ComboBoxItem Content="70%" Tag="70"/>
-                                            <ComboBoxItem Content="50% (Transparent)" Tag="50"/>
-                                        </ComboBox>
-                                    </StackPanel>
-                                </Grid>
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-                </StackPanel>
-            </Border>
-            </StackPanel>
-                </StackPanel>
                 <StackPanel x:Name="Placement"/>
             </StackPanel>
         </StackPanel>

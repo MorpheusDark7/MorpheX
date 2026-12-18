@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using ComboBox = System.Windows.Controls.ComboBox;
 using ComboBoxItem = System.Windows.Controls.ComboBoxItem;
 using Application = System.Windows.Application;
 using MorpheX.Core.Configuration;
@@ -53,93 +52,15 @@ public partial class WidgetsPage : Page
         try
         {
             LockWidgetsToggle.IsChecked = Root.WidgetsLocked;
-            SelectComboItem(WidgetThemeCombo, w.WidgetTheme);
-
-            // Clock
-            ClockToggle.IsChecked       = w.ClockEnabled;
-            ClockFormatCheck.IsChecked  = w.ClockIs24Hour;
-            ClockDateCheck.IsChecked    = w.ClockShowDate;
-            ClockSecondsCheck.IsChecked = w.ClockShowSeconds;
-            ClockGlowCheck.IsChecked    = w.ClockGlow;
-            ClockCardCheck.IsChecked    = w.ClockShowBackground;
-            SelectComboItem(ClockSizeCombo,      w.ClockFontSize);
-            SelectComboItem(ClockColorCombo,     w.ClockColorMode);
-            SelectComboItem(ClockAlignmentCombo, w.ClockTextAlignment);
-            SelectOpacityCombo(ClockOpacityCombo, w.ClockOpacity);
-
-            // Day Name
-            DayToggle.IsChecked     = w.DayEnabled;
-            DayCardCheck.IsChecked  = w.DayShowBackground;
-            DayGlowCheck.IsChecked  = w.DayGlow;
-            SelectComboItem(DaySizeCombo,    w.DayFontSize);
-            SelectComboItem(DayColorCombo,   w.DayColorMode);
-            SelectComboItem(DayCaseCombo,    w.DayCaseMode);
-            SelectComboItem(DaySpacingCombo, w.DaySpacingMode);
-            SelectOpacityCombo(DayOpacityCombo, w.DayOpacity);
-            DayCustomTextCheck.IsChecked = w.DayUseCustomText;
-            DayCustomTextBox.Text        = w.DayCustomText ?? string.Empty;
-            DayCustomTextPanel.Visibility = w.DayUseCustomText ? Visibility.Visible : Visibility.Collapsed;
-            UpdateDayCustomCounter(w.DayCustomText?.Length ?? 0);
-
-            // System Monitor (Simplicity Circles)
-            SysMonToggle.IsChecked      = w.SystemMonitorEnabled;
-            SysMonCardCheck.IsChecked   = w.SysMonShowBackground;
-            SysMonCpuCheck.IsChecked    = w.SysMonShowCpu;
-            SysMonRamCheck.IsChecked    = w.SysMonShowRam;
-            SysMonGpuCheck.IsChecked    = w.SysMonShowGpu;
-            SysMonDiskCheck.IsChecked   = w.SysMonShowDisk;
-            SysMonLabelsCheck.IsChecked = w.SysMonShowLabels;
-            SysMonGlowCheck.IsChecked   = w.SysMonGlow;
-            SelectComboItem(SysMonSizeCombo,     w.SysMonSize);
-            SelectComboItem(SysMonColorCombo,    w.SysMonColorMode);
-            SelectComboItem(SysMonLayoutCombo,   w.SysMonOrientation);
-            SelectOpacityCombo(SysMonOpacityCombo, w.SysMonOpacity);
-
-            // Media & Visualizer
-            MediaToggle.IsChecked       = w.MediaEnabled;
-            MediaCardCheck.IsChecked    = w.MediaShowBackground;
-            MediaDetailsCheck.IsChecked = w.MediaShowTrackDetails;
-            MediaGlowCheck.IsChecked    = w.VisualizerGlow;
-            SelectComboItem(VisualizerStyleCombo, w.VisualizerStyle);
-            SelectComboItem(VisualizerColorCombo, w.VisualizerColorMode);
-            SelectOpacityCombo(VisualizerOpacityCombo, w.VisualizerOpacity);
-            VisualizerSensitivitySlider.Value = Math.Clamp(w.VisualizerSensitivity, 0.2, 3.0);
-            VisualizerSensitivityText.Text = $"{w.VisualizerSensitivity:0.0}x";
-
-            // Calendar
-            CalendarToggle.IsChecked      = w.CalendarEnabled;
-            CalendarCardCheck.IsChecked   = w.CalendarShowBackground;
-            CalendarMondayCheck.IsChecked = w.CalendarStartOnMonday;
-            SelectComboItem(CalendarSizeCombo,     w.CalendarFontSize);
-            SelectComboItem(CalendarColorCombo,    w.CalendarColorMode);
-            SelectOpacityCombo(CalendarOpacityCombo, w.CalendarOpacity);
-
-            // Notes
-            NotesToggle.IsChecked    = w.NotesEnabled;
-            NotesCardCheck.IsChecked = w.NotesShowBackground;
-            SelectComboItem(NotesSizeCombo,    w.NotesFontSize);
-            SelectComboItem(NotesColorCombo,   w.NotesColorMode);
-            SelectOpacityCombo(NotesOpacityCombo, w.NotesOpacity);
-
-            // Quote
-            QuoteToggle.IsChecked    = w.QuoteEnabled;
-            QuoteCardCheck.IsChecked = w.QuoteShowBackground;
-            SelectComboItem(QuoteSizeCombo,    w.QuoteFontSize);
-            SelectComboItem(QuoteColorCombo,   w.QuoteColorMode);
-            SelectOpacityCombo(QuoteOpacityCombo, w.QuoteOpacity);
-
-            // Weather
-            WeatherToggle.IsChecked  = w.WeatherEnabled;
-            WeatherOptionsPanel.Visibility = w.WeatherEnabled ? Visibility.Visible : Visibility.Collapsed;
-            SelectComboItem(WeatherUnitsCombo, w.WeatherUseFahrenheit ? 1 : 0);
-            SelectComboItem(WeatherScaleCombo, w.WeatherScale);
-            SelectComboItem(WeatherColorCombo, w.WeatherColorMode);
-            SelectOpacityCombo(WeatherOpacityCombo, w.WeatherOpacity);
-            WeatherHiLoCheck.IsChecked = w.WeatherShowHiLo;
-            WeatherHumidityCheck.IsChecked = w.WeatherShowHumidity;
-            WeatherWindCheck.IsChecked = w.WeatherShowWind;
-            WeatherCardBgCheck.IsChecked = w.WeatherShowBackground;
-            UpdateWeatherLocationStatusText(w);
+            WidgetThemeCombo.SelectedIndex = Root.WidgetTheme;
+            WeatherOptionsPanel.Visibility = _kind == WidgetKind.Weather ? Visibility.Visible : Visibility.Collapsed;
+            if (_kind == WidgetKind.Weather)
+            {
+                UpdateWeatherLocationStatusText(w);
+                if (!w.WeatherEnabled)
+                    WeatherLocationStatusText.Text = "Add Weather to the desktop to set a location.";
+                WeatherLocationInput.IsEnabled = WeatherSearchBtn.IsEnabled = WeatherAutoDetectBtn.IsEnabled = w.WeatherEnabled;
+            }
         }
         finally
         {
@@ -154,35 +75,6 @@ public partial class WidgetsPage : Page
             mw.NavigateTo(typeof(ProfilesPage));
         }
     }
-
-    private static void SelectComboItem(ComboBox combo, int value)
-    {
-        foreach (ComboBoxItem item in combo.Items)
-        {
-            if (item.Tag is string s && int.TryParse(s, out int v) && v == value)
-            {
-                combo.SelectedItem = item;
-                return;
-            }
-        }
-    }
-
-    private static void SelectOpacityCombo(ComboBox? combo, double opacity)
-    {
-        if (combo == null) return;
-        int target = (int)Math.Round(opacity * 100);
-        foreach (ComboBoxItem item in combo.Items)
-        {
-            if (item.Tag is string s && int.TryParse(s, out int v) && Math.Abs(v - target) <= 5)
-            {
-                combo.SelectedItem = item;
-                return;
-            }
-        }
-        if (combo.Items.Count > 0) combo.SelectedIndex = 0;
-    }
-
-    // ── Master / Lock ────────────────────────────────────────────────────────
 
     private void LockWidgetsToggle_Changed(object sender, RoutedEventArgs e)
     {
@@ -205,363 +97,7 @@ public partial class WidgetsPage : Page
         }
     }
 
-    // ── Clock ────────────────────────────────────────────────────────────────
-
-    private void ClockToggle_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_isInitializing) return;
-        var app = (App)Application.Current;
-        Selected.ClockEnabled = ClockToggle.IsChecked == true;
-        app.WidgetService.ApplySettings();
-        RefreshSelection();
-        QueueSave();
-    }
-
-    private void ClockSetting_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        if (_isInitializing) return;
-        var app = (App)Application.Current;
-        var w = Selected;
-
-        if (ClockSizeCombo.SelectedItem is ComboBoxItem si && int.TryParse(si.Tag?.ToString(), out int sz))
-            w.ClockFontSize = sz;
-        if (ClockColorCombo.SelectedItem is ComboBoxItem ci && int.TryParse(ci.Tag?.ToString(), out int col))
-            w.ClockColorMode = col;
-        if (ClockAlignmentCombo?.SelectedItem is ComboBoxItem alignment && int.TryParse(alignment.Tag?.ToString(), out int al))
-            w.ClockTextAlignment = al;
-        if (ClockOpacityCombo?.SelectedItem is ComboBoxItem oi && double.TryParse(oi.Tag?.ToString(), out double op))
-            w.ClockOpacity = op / 100.0;
-
-        RefreshSelection();
-        QueueSave();
-    }
-
-    private void ClockOption_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_isInitializing) return;
-        var app = (App)Application.Current;
-        var w = Selected;
-
-        w.ClockIs24Hour       = ClockFormatCheck.IsChecked == true;
-        w.ClockShowDate       = ClockDateCheck.IsChecked == true;
-        w.ClockShowSeconds    = ClockSecondsCheck.IsChecked == true;
-        w.ClockGlow           = ClockGlowCheck.IsChecked == true;
-        w.ClockShowBackground = ClockCardCheck.IsChecked == true;
-
-        RefreshSelection();
-        QueueSave();
-    }
-
-    // ── Day Name ─────────────────────────────────────────────────────────────
-
-    private void DayToggle_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_isInitializing) return;
-        var app = (App)Application.Current;
-        Selected.DayEnabled = DayToggle.IsChecked == true;
-        app.WidgetService.ApplySettings();
-        RefreshSelection();
-        QueueSave();
-    }
-
-    private void DaySetting_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        if (_isInitializing) return;
-        var app = (App)Application.Current;
-        var w = Selected;
-
-        if (DaySizeCombo.SelectedItem is ComboBoxItem si && int.TryParse(si.Tag?.ToString(), out int sz))
-            w.DayFontSize = sz;
-        if (DayColorCombo.SelectedItem is ComboBoxItem ci && int.TryParse(ci.Tag?.ToString(), out int col))
-            w.DayColorMode = col;
-        if (DayCaseCombo.SelectedItem is ComboBoxItem cse && int.TryParse(cse.Tag?.ToString(), out int cs))
-            w.DayCaseMode = cs;
-        if (DaySpacingCombo.SelectedItem is ComboBoxItem sp && int.TryParse(sp.Tag?.ToString(), out int space))
-        {
-            if (sender == DaySpacingCombo) Design.Tracking = null;
-            w.DaySpacingMode = space;
-        }
-        if (DayOpacityCombo?.SelectedItem is ComboBoxItem oi && double.TryParse(oi.Tag?.ToString(), out double op))
-            w.DayOpacity = op / 100.0;
-
-        RefreshSelection();
-        QueueSave();
-    }
-
-    private void DayOption_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_isInitializing) return;
-        var app = (App)Application.Current;
-        var w = Selected;
-
-        w.DayShowBackground = DayCardCheck.IsChecked == true;
-        w.DayGlow           = DayGlowCheck.IsChecked == true;
-
-        RefreshSelection();
-        QueueSave();
-    }
-
-    private void DayCustomText_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_isInitializing) return;
-        var app = (App)Application.Current;
-        var w = Selected;
-
-        bool on = DayCustomTextCheck.IsChecked == true;
-        w.DayUseCustomText = on;
-        DayCustomTextPanel.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-
-        RefreshSelection();
-        QueueSave();
-    }
-
-    private void DayCustomTextBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
-    {
-        if (_isInitializing) return;
-        var app = (App)Application.Current;
-        var w = Selected;
-
-        string txt = DayCustomTextBox.Text;
-        // Enforce 20-char safe limit in code too
-        if (txt.Length > 20) { txt = txt[..20]; DayCustomTextBox.Text = txt; DayCustomTextBox.SelectionStart = 20; }
-        w.DayCustomText = txt;
-        UpdateDayCustomCounter(txt.Length);
-
-        RefreshSelection();
-        QueueSave();
-    }
-
-    private void UpdateDayCustomCounter(int length)
-    {
-        DayCustomTextCounter.Text = $"{length}/20";
-        DayCustomTextCounter.Foreground = length >= 18
-            ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(251, 146, 60))
-            : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(96, 96, 128));
-    }
-
-    // ── System Monitor (Simplicity Circles) ───────────────────────────────────
-
-    private void SysMonToggle_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_isInitializing) return;
-        var app = (App)Application.Current;
-        Selected.SystemMonitorEnabled = SysMonToggle.IsChecked == true;
-        app.WidgetService.ApplySettings();
-        RefreshSelection();
-        QueueSave();
-    }
-
-    private void SysMonSetting_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        if (_isInitializing) return;
-        var app = (App)Application.Current;
-        var w = Selected;
-
-        if (SysMonSizeCombo.SelectedItem is ComboBoxItem si && int.TryParse(si.Tag?.ToString(), out int sz))
-            w.SysMonSize = sz;
-        if (SysMonColorCombo.SelectedItem is ComboBoxItem ci && int.TryParse(ci.Tag?.ToString(), out int col))
-            w.SysMonColorMode = col;
-        if (SysMonLayoutCombo.SelectedItem is ComboBoxItem li && int.TryParse(li.Tag?.ToString(), out int lay))
-            w.SysMonOrientation = lay;
-        if (SysMonOpacityCombo?.SelectedItem is ComboBoxItem oi && double.TryParse(oi.Tag?.ToString(), out double op))
-            w.SysMonOpacity = op / 100.0;
-
-        RefreshSelection();
-        QueueSave();
-    }
-
-    private void SysMonOption_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_isInitializing) return;
-        var app = (App)Application.Current;
-        var w = Selected;
-
-        w.SysMonShowBackground = SysMonCardCheck.IsChecked == true;
-        w.SysMonShowCpu        = SysMonCpuCheck.IsChecked == true;
-        w.SysMonShowRam        = SysMonRamCheck.IsChecked == true;
-        w.SysMonShowGpu        = SysMonGpuCheck.IsChecked == true;
-        w.SysMonShowDisk       = SysMonDiskCheck.IsChecked == true;
-        w.SysMonShowLabels     = SysMonLabelsCheck.IsChecked == true;
-        w.SysMonGlow           = SysMonGlowCheck.IsChecked == true;
-
-        RefreshSelection();
-        QueueSave();
-    }
-
-    // ── Audio Visualizer & Media ─────────────────────────────────────────────
-
-    private void MediaToggle_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_isInitializing) return;
-        var app = (App)Application.Current;
-        Selected.MediaEnabled = MediaToggle.IsChecked == true;
-        app.WidgetService.ApplySettings();
-        RefreshSelection();
-        QueueSave();
-    }
-
-    private void VisualizerSensitivitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (VisualizerSensitivityText != null)
-            VisualizerSensitivityText.Text = $"{e.NewValue:0.0}x";
-
-        if (_isInitializing) return;
-        var app = (App)Application.Current;
-        Selected.VisualizerSensitivity = Math.Round(e.NewValue, 2);
-        RefreshSelection();
-        QueueSave();
-    }
-
-    private void MediaSetting_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        if (_isInitializing) return;
-        var app = (App)Application.Current;
-        var w = Selected;
-
-        if (VisualizerStyleCombo.SelectedItem is ComboBoxItem si && int.TryParse(si.Tag?.ToString(), out int st))
-            w.VisualizerStyle = st;
-        if (VisualizerColorCombo.SelectedItem is ComboBoxItem ci && int.TryParse(ci.Tag?.ToString(), out int col))
-            w.VisualizerColorMode = col;
-        if (VisualizerOpacityCombo?.SelectedItem is ComboBoxItem oi && double.TryParse(oi.Tag?.ToString(), out double op))
-            w.VisualizerOpacity = op / 100.0;
-
-        RefreshSelection();
-        QueueSave();
-    }
-
-    private void MediaOption_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_isInitializing) return;
-        var app = (App)Application.Current;
-        var w = Selected;
-
-        w.MediaShowBackground   = MediaCardCheck.IsChecked == true;
-        w.MediaShowTrackDetails = MediaDetailsCheck.IsChecked == true;
-        w.VisualizerGlow        = MediaGlowCheck.IsChecked == true;
-
-        RefreshSelection();
-        QueueSave();
-    }
-
-    // ── Calendar, Notes, Quote ───────────────────────────────────────────────
-
-    private void CalendarToggle_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_isInitializing) return;
-        var app = (App)Application.Current;
-        Selected.CalendarEnabled = CalendarToggle.IsChecked == true;
-        app.WidgetService.ApplySettings();
-        RefreshSelection();
-        QueueSave();
-    }
-
-    private void CalendarSetting_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        if (_isInitializing) return;
-        var app = (App)Application.Current;
-        var w = Selected;
-
-        if (CalendarSizeCombo?.SelectedItem is ComboBoxItem si && int.TryParse(si.Tag?.ToString(), out int sz))
-            w.CalendarFontSize = sz;
-        if (CalendarColorCombo?.SelectedItem is ComboBoxItem ci && int.TryParse(ci.Tag?.ToString(), out int col))
-            w.CalendarColorMode = col;
-        if (CalendarOpacityCombo?.SelectedItem is ComboBoxItem oi && double.TryParse(oi.Tag?.ToString(), out double op))
-            w.CalendarOpacity = op / 100.0;
-
-        RefreshSelection();
-        QueueSave();
-    }
-
-    private void CalendarOption_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_isInitializing) return;
-        var app = (App)Application.Current;
-        var w = Selected;
-
-        w.CalendarShowBackground = CalendarCardCheck.IsChecked == true;
-        w.CalendarStartOnMonday  = CalendarMondayCheck.IsChecked == true;
-
-        RefreshSelection();
-        QueueSave();
-    }
-
-    private void NotesToggle_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_isInitializing) return;
-        var app = (App)Application.Current;
-        Selected.NotesEnabled = NotesToggle.IsChecked == true;
-        app.WidgetService.ApplySettings();
-        RefreshSelection();
-        QueueSave();
-    }
-
-    private void NotesSetting_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        if (_isInitializing) return;
-        var app = (App)Application.Current;
-        var w = Selected;
-
-        if (NotesSizeCombo?.SelectedItem is ComboBoxItem si && int.TryParse(si.Tag?.ToString(), out int sz))
-            w.NotesFontSize = sz;
-        if (NotesColorCombo?.SelectedItem is ComboBoxItem ci && int.TryParse(ci.Tag?.ToString(), out int col))
-            w.NotesColorMode = col;
-        if (NotesOpacityCombo?.SelectedItem is ComboBoxItem oi && double.TryParse(oi.Tag?.ToString(), out double op))
-            w.NotesOpacity = op / 100.0;
-
-        RefreshSelection();
-        QueueSave();
-    }
-
-    private void NotesOption_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_isInitializing) return;
-        var app = (App)Application.Current;
-        var w = Selected;
-
-        w.NotesShowBackground = NotesCardCheck.IsChecked == true;
-
-        RefreshSelection();
-        QueueSave();
-    }
-
-    private void QuoteToggle_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_isInitializing) return;
-        var app = (App)Application.Current;
-        Selected.QuoteEnabled = QuoteToggle.IsChecked == true;
-        app.WidgetService.ApplySettings();
-        RefreshSelection();
-        QueueSave();
-    }
-
-    private void QuoteSetting_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        if (_isInitializing) return;
-        var app = (App)Application.Current;
-        var w = Selected;
-
-        if (QuoteSizeCombo?.SelectedItem is ComboBoxItem si && int.TryParse(si.Tag?.ToString(), out int sz))
-            w.QuoteFontSize = sz;
-        if (QuoteColorCombo?.SelectedItem is ComboBoxItem ci && int.TryParse(ci.Tag?.ToString(), out int col))
-            w.QuoteColorMode = col;
-        if (QuoteOpacityCombo?.SelectedItem is ComboBoxItem oi && double.TryParse(oi.Tag?.ToString(), out double op))
-            w.QuoteOpacity = op / 100.0;
-
-        RefreshSelection();
-        QueueSave();
-    }
-
-    private void QuoteOption_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_isInitializing) return;
-        var app = (App)Application.Current;
-        var w = Selected;
-
-        w.QuoteShowBackground = QuoteCardCheck.IsChecked == true;
-
-        RefreshSelection();
-        QueueSave();
-    }
+    private void Placement_Click(object sender, RoutedEventArgs e) => Scroll.ScrollToEnd();
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
@@ -587,21 +123,13 @@ public partial class WidgetsPage : Page
                 return;
             }
             if (_lockToggle != null) _lockToggle.IsChecked = Root.WidgetsLocked || Design.Locked;
-            PopulateControlsFromSettings(Selected);
+            _building = true;
+            try { _syncDimensions?.Invoke(); }
+            finally { _building = false; }
+            if (_kind == WidgetKind.Weather && WeatherLocationInput.IsEnabled != Selected.WeatherEnabled)
+                PopulateControlsFromSettings(Selected);
             VisibilityButton.Content = Selected.Enabled(_kind) ? "Hide widget" : "Add to desktop";
         });
-    }
-
-    private void WeatherToggle_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_isInitializing) return;
-        var app = (App)Application.Current;
-        bool enabled = WeatherToggle.IsChecked == true;
-        Selected.WeatherEnabled = enabled;
-        WeatherOptionsPanel.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
-        app.WidgetService.ApplySettings();
-        RefreshSelection();
-        QueueSave();
     }
 
     private void UpdateWeatherLocationStatusText(WidgetSettings w)
@@ -619,40 +147,6 @@ public partial class WidgetsPage : Page
         {
             WeatherLocationStatusText.Text = "Choose a city or use Windows location.";
         }
-    }
-
-    private void WeatherOption_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_isInitializing) return;
-        var app = (App)Application.Current;
-        var w = Selected;
-
-        if (WeatherUnitsCombo?.SelectedItem is ComboBoxItem ui && int.TryParse(ui.Tag?.ToString(), out int u))
-            w.WeatherUseFahrenheit = u == 1;
-
-        if (WeatherScaleCombo?.SelectedItem is ComboBoxItem sc && int.TryParse(sc.Tag?.ToString(), out int s))
-            w.WeatherScale = s;
-
-        if (WeatherHiLoCheck != null)
-            w.WeatherShowHiLo = WeatherHiLoCheck.IsChecked == true;
-
-        if (WeatherHumidityCheck != null)
-            w.WeatherShowHumidity = WeatherHumidityCheck.IsChecked == true;
-
-        if (WeatherWindCheck != null)
-            w.WeatherShowWind = WeatherWindCheck.IsChecked == true;
-
-        if (WeatherCardBgCheck != null)
-            w.WeatherShowBackground = WeatherCardBgCheck.IsChecked == true;
-
-        if (WeatherColorCombo?.SelectedItem is ComboBoxItem ci && int.TryParse(ci.Tag?.ToString(), out int col))
-            w.WeatherColorMode = col;
-
-        if (WeatherOpacityCombo?.SelectedItem is ComboBoxItem oi && double.TryParse(oi.Tag?.ToString(), out double op))
-            w.WeatherOpacity = op / 100.0;
-
-        RefreshSelection();
-        QueueSave();
     }
 
     private async void WeatherSearchBtn_Click(object sender, RoutedEventArgs e)

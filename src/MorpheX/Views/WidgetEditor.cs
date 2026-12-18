@@ -18,7 +18,6 @@ namespace MorpheX;
 public partial class WidgetsPage
 {
     private WidgetFrame? Frame => Host.WidgetService.Find(_kind, Selected);
-    private static readonly K[] Sections = [K.Clock, K.Day, K.SystemMonitor, K.Media, K.Calendar, K.Notes, K.Quote, K.Weather];
     private bool _building;
     private readonly List<Button> _styleButtons = [];
 
@@ -35,8 +34,6 @@ public partial class WidgetsPage
         Backdrop.Background = BackgroundFor("violet-hour");
         WeatherLocationInput.Clear();
         PopulateControlsFromSettings(Selected);
-        for (int i = 0; i < Sections.Length; i++)
-            OriginalControls.Children[i].Visibility = kind == Sections[i] ? Visibility.Visible : Visibility.Collapsed;
         ClockStyles.Visibility = kind == K.Clock ? Visibility.Visible : Visibility.Collapsed;
         Typography.Visibility = kind is K.Clock or K.Day or K.Quote ? Visibility.Visible : Visibility.Collapsed;
         if (kind == K.Clock && _styleButtons.Count == 0) BuildStyleChoices();
@@ -89,6 +86,8 @@ public partial class WidgetsPage
         {
             var letters = new StackPanel();
             DayWidget.DrawLetters(letters, Selected);
+            letters.LayoutTransform = new ScaleTransform(Design.Scale, Design.Scale);
+            letters.Opacity = Selected.DayOpacity;
             Preview.Content = letters;
         }
         else if (Frame is { } frame)
@@ -115,7 +114,7 @@ public partial class WidgetsPage
             string key = Design.Font.Length > 0 ? Design.Font : "preset:" + id;
             var selected = _fonts.Find(f => f.Key == key);
             var fallback = _fonts.Find(f => f.Key == "preset:" + id) ?? _fonts[0];
-            FontStatus.Text = selected != null ? "Selected    " + selected.Name
+            FontStatus.Text = selected != null ? "Selected · " + selected.Name
                 : $"Font unavailable for text. Using {fallback.Name}.";
         }
     }

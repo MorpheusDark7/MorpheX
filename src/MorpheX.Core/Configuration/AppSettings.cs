@@ -5,6 +5,8 @@ namespace MorpheX.Core.Configuration;
 
 public sealed class AppSettings
 {
+    public const int CurrentSettingsVersion = 1;
+    public int SettingsVersion { get; set; }
     public GeneralSettings General { get; set; } = new();
     public PlaybackSettings Playback { get; set; } = new();
     public AudioSettings Audio { get; set; } = new();
@@ -365,6 +367,7 @@ public sealed class DisplaySettings
     /// "Span" = stretch single wallpaper across entire virtual screen span.
     /// </summary>
     public string PlacementMode { get; set; } = "PerDisplay";
+    public string? MirroredWallpaperId { get; set; }
 }
 
 public sealed class AppearanceSettings

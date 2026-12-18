@@ -69,6 +69,19 @@ public sealed partial class WidgetSettings
     public List<WidgetCopy> Copies { get; set; } = [];
     public List<string> FavoriteFonts { get; set; } = [];
 
+    // Older layouts combine a size preset with independent drag scaling. Keep the
+    // preset intact so opening the editor never rewrites font metrics or padding.
+    public double BaseSizePercent(WidgetKind kind) => kind switch
+    {
+        WidgetKind.Clock => 100d / 64 * (ClockFontSize switch { 0 => 40, 2 => 88, 3 => 112, 4 => 140, _ => 64 }),
+        WidgetKind.Day => 100d / 64 * (DayFontSize switch { 0 => 42, 2 => 86, 3 => 110, 4 => 140, 5 => 180, _ => 64 }),
+        WidgetKind.SystemMonitor => 100d / 56 * (SysMonSize switch { 0 => 44, 2 => 72, 3 => 90, _ => 56 }),
+        WidgetKind.Calendar => 100d / 26 * (CalendarFontSize switch { 0 => 22, 2 => 32, _ => 26 }),
+        WidgetKind.Quote => 100d / 13 * (QuoteFontSize switch { 0 => 11, 2 => 16, _ => 13 }),
+        WidgetKind.Weather => WeatherScale switch { 0 => 85, 2 => 120, _ => 100 },
+        _ => 100
+    };
+
     public WidgetDesign Design(WidgetKind kind)
     {
         if (!Designs.TryGetValue(kind, out var style) || style == null)

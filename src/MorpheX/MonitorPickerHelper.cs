@@ -14,6 +14,13 @@ namespace MorpheX;
 
 public static class MonitorPickerHelper
 {
+    internal static string PlacementHint => ((App)Application.Current).SettingsService.Settings.Display.PlacementMode switch
+    {
+        "Span" => "Span across displays",
+        "Duplicate" => "Mirror on all displays",
+        _ => "Per display"
+    };
+
     public static async Task ApplyWallpaperWithPickerAsync(WallpaperInfo wallpaper, Action? onComplete = null)
     {
         var app = (App)Application.Current;
@@ -32,9 +39,20 @@ public static class MonitorPickerHelper
             return;
         }
 
-        if (string.Equals(app.SettingsService.Settings.Display.PlacementMode, "Span", StringComparison.OrdinalIgnoreCase))
+        var placement = app.SettingsService.Settings.Display.PlacementMode;
+        if (string.Equals(placement, "Span", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(placement, "Duplicate", StringComparison.OrdinalIgnoreCase))
         {
-            await app.WallpaperService.SetSpannedWallpaperAsync(wallpaper);
+            try
+            {
+                await app.WallpaperService.SetWallpaperOnAllMonitorsAsync(wallpaper);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Could not apply wallpaper to all displays");
+                Views.ModernDialogWindow.Error("Displays", "Could not apply wallpaper", ex.Message);
+                return;
+            }
             onComplete?.Invoke();
             return;
         }
@@ -69,6 +87,9 @@ public static class MonitorPickerHelper
         }
     }
 
+    private static System.Windows.Media.Brush ThemeBrush(string key) =>
+        Application.Current.TryFindResource(key) as System.Windows.Media.Brush ?? System.Windows.SystemColors.WindowBrush;
+
     private static void ShowMonitorPicker(IReadOnlyList<MonitorInfo> monitors,
                                           WallpaperInfo wallpaper,
                                           Action? onComplete)
@@ -77,7 +98,7 @@ public static class MonitorPickerHelper
 
         var dialog = new Window
         {
-            Title = "Select Monitor",
+            Title = "Choose a display",
             Width = 400,
             SizeToContent = SizeToContent.Height,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
@@ -90,9 +111,9 @@ public static class MonitorPickerHelper
 
         var outerBorder = new Border
         {
-            Background = new SolidColorBrush(Color.FromArgb(240, 32, 32, 32)),
+            Background = ThemeBrush("MxStatusBarBrush"),
             CornerRadius = new CornerRadius(12),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(60, 255, 255, 255)),
+            BorderBrush = ThemeBrush("DividerStrokeColorDefaultBrush"),
             BorderThickness = new Thickness(1),
             Padding = new Thickness(24),
             Effect = new System.Windows.Media.Effects.DropShadowEffect
@@ -108,10 +129,10 @@ public static class MonitorPickerHelper
 
         var titleText = new TextBlock
         {
-            Text = "Apply Wallpaper To",
+            Text = "Choose a display",
             FontSize = 18,
             FontWeight = FontWeights.SemiBold,
-            Foreground = Brushes.White,
+            Foreground = ThemeBrush("TextFillColorPrimaryBrush"),
             Margin = new Thickness(0, 0, 0, 4)
         };
         mainStack.Children.Add(titleText);
@@ -120,7 +141,7 @@ public static class MonitorPickerHelper
         {
             Text = $"\"{wallpaper.Name}\"",
             FontSize = 13,
-            Foreground = new SolidColorBrush(Color.FromRgb(160, 160, 160)),
+            Foreground = ThemeBrush("TextFillColorSecondaryBrush"),
             Margin = new Thickness(0, 0, 0, 16),
             TextTrimming = TextTrimming.CharacterEllipsis
         };
@@ -148,13 +169,13 @@ public static class MonitorPickerHelper
         var sep = new Border
         {
             Height = 1,
-            Background = new SolidColorBrush(Color.FromArgb(40, 255, 255, 255)),
+            Background = ThemeBrush("DividerStrokeColorDefaultBrush"),
             Margin = new Thickness(0, 8, 0, 8)
         };
         mainStack.Children.Add(sep);
 
         var allBtn = CreateMonitorButton(
-            "All Monitors",
+            "All displays",
             $"Apply to all {monitors.Count} displays",
             Color.FromRgb(16, 124, 65));
 
@@ -181,9 +202,9 @@ public static class MonitorPickerHelper
             HorizontalAlignment = HorizontalAlignment.Stretch,
             Margin = new Thickness(0, 12, 0, 0),
             Padding = new Thickness(0, 8, 0, 8),
-            Background = new SolidColorBrush(Color.FromRgb(45, 45, 45)),
-            Foreground = new SolidColorBrush(Color.FromRgb(180, 180, 180)),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(40, 255, 255, 255)),
+            Background = ThemeBrush("CardBackgroundFillColorDefaultBrush"),
+            Foreground = ThemeBrush("TextFillColorSecondaryBrush"),
+            BorderBrush = ThemeBrush("DividerStrokeColorDefaultBrush"),
             Cursor = System.Windows.Input.Cursors.Hand
         };
         cancelBtn.Click += (_, _) => dialog.Close();
@@ -209,9 +230,9 @@ public static class MonitorPickerHelper
             HorizontalContentAlignment = HorizontalAlignment.Left,
             Margin = new Thickness(0, 0, 0, 6),
             Padding = new Thickness(12, 10, 12, 10),
-            Background = new SolidColorBrush(Color.FromRgb(45, 45, 45)),
-            Foreground = Brushes.White,
-            BorderBrush = new SolidColorBrush(Color.FromArgb(40, 255, 255, 255)),
+            Background = ThemeBrush("CardBackgroundFillColorDefaultBrush"),
+            Foreground = ThemeBrush("TextFillColorPrimaryBrush"),
+            BorderBrush = ThemeBrush("DividerStrokeColorDefaultBrush"),
             Cursor = System.Windows.Input.Cursors.Hand
         };
 
@@ -249,13 +270,13 @@ public static class MonitorPickerHelper
             Text = title,
             FontSize = 14,
             FontWeight = FontWeights.Medium,
-            Foreground = Brushes.White
+            Foreground = ThemeBrush("TextFillColorPrimaryBrush")
         });
         textStack.Children.Add(new TextBlock
         {
             Text = subtitle,
             FontSize = 11,
-            Foreground = new SolidColorBrush(Color.FromRgb(140, 140, 140)),
+            Foreground = ThemeBrush("TextFillColorSecondaryBrush"),
             Margin = new Thickness(0, 2, 0, 0)
         });
         Grid.SetColumn(textStack, 1);
@@ -264,9 +285,9 @@ public static class MonitorPickerHelper
         btn.Content = grid;
 
         btn.MouseEnter += (_, _) =>
-            btn.Background = new SolidColorBrush(Color.FromRgb(60, 60, 60));
+            btn.Background = ThemeBrush("MxAccentSubtleBrush");
         btn.MouseLeave += (_, _) =>
-            btn.Background = new SolidColorBrush(Color.FromRgb(45, 45, 45));
+            btn.Background = ThemeBrush("CardBackgroundFillColorDefaultBrush");
 
         return btn;
     }

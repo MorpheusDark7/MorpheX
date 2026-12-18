@@ -387,10 +387,21 @@ public sealed class ProfileService
             IEnumerable<KeyValuePair<string, string>> entries;
             if (string.Equals(placement, "Duplicate", StringComparison.OrdinalIgnoreCase))
             {
-                string? sharedId = savedWallpapers.FirstOrDefault(entry => entry.Key != WallpaperService.SpanDeviceId).Value;
-                entries = savedWallpapers.Keys
-                    .Where(key => key != WallpaperService.SpanDeviceId)
-                    .Select(key => new KeyValuePair<string, string>(key, sharedId ?? string.Empty));
+                string? sharedId = wallpaperSettings.Display.MirroredWallpaperId ??
+                    savedWallpapers.FirstOrDefault(entry => entry.Key != WallpaperService.SpanDeviceId).Value;
+                if (string.IsNullOrEmpty(sharedId)) return false;
+                var shared = ResolveWallpaper(libraryService, sharedId);
+                if (!IsWallpaperAvailable(shared)) return true;
+                try
+                {
+                    await wallpaperService.SetWallpaperOnAllMonitorsAsync(shared!);
+                    return false;
+                }
+                catch (Exception ex)
+                {
+                    Log.Warning(ex, "Could not mirror the profile wallpaper");
+                    return true;
+                }
             }
             else
             {

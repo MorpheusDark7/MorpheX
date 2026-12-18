@@ -141,7 +141,7 @@ public partial class SettingsPage : Page
         PlaylistSkipPausedToggle.IsChecked = settings.Playlist.SkipWhenPaused;
 
         var version = Assembly.GetExecutingAssembly().GetName().Version;
-        VersionText.Text = $"Version {version?.ToString(3) ?? "0.1.77"}";
+        VersionText.Text = $"Version {version?.ToString(3) ?? "1.0.0"}";
 
         if (app.AvailableUpdate != null)
         {
@@ -174,7 +174,7 @@ public partial class SettingsPage : Page
         await app.SettingsService.SaveAsync();
     }
 
-    private async void ScalingModeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void ScalingModeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_isInitializing) return;
         if (ScalingModeCombo.SelectedItem is ComboBoxItem item &&

@@ -55,6 +55,7 @@ public partial class FavoritesPage : Page
 
         FavoritesGrid.ItemsSource = favorites;
         FavoriteCountText.Text = $"{favorites.Count} favorite{(favorites.Count != 1 ? "s" : "")}";
+        FavoriteCountText.Text += "   ·   " + MonitorPickerHelper.PlacementHint;
         EmptyState.Visibility = favorites.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 

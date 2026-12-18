@@ -118,6 +118,7 @@ public partial class LibraryPage : Page
         WallpaperCountText.Text = isSearching
             ? $"{results.Count} of {_allWallpapers.Count} wallpaper{(_allWallpapers.Count != 1 ? "s" : "")}"
             : $"{_allWallpapers.Count} wallpaper{(_allWallpapers.Count != 1 ? "s" : "")}";
+        WallpaperCountText.Text += "   ·   " + MonitorPickerHelper.PlacementHint;
         EmptyState.Visibility = (!isSearching && _allWallpapers.Count == 0) ? Visibility.Visible : Visibility.Collapsed;
         SearchEmptyState.Visibility = (isSearching && results.Count == 0) ? Visibility.Visible : Visibility.Collapsed;
     }

@@ -183,7 +183,10 @@ public sealed class MonitorService : IMonitorService
                 if (_monitors[i].DeviceId != newMonitors[i].DeviceId ||
                     _monitors[i].Bounds   != newMonitors[i].Bounds   ||
                     _monitors[i].WorkArea != newMonitors[i].WorkArea  ||
-                    _monitors[i].Handle   != newMonitors[i].Handle)
+                    _monitors[i].Handle   != newMonitors[i].Handle ||
+                    _monitors[i].DpiScale != newMonitors[i].DpiScale ||
+                    _monitors[i].IsPrimary != newMonitors[i].IsPrimary ||
+                    _monitors[i].RefreshRate != newMonitors[i].RefreshRate)
                 {
                     changed = true;
                     break;

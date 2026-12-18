@@ -111,6 +111,12 @@ public sealed class WallpaperService : IWallpaperService
     public async Task SetWallpaperAsync(string monitorDeviceId, WallpaperInfo wallpaper,
                                          CancellationToken ct = default, bool skipSave = false)
     {
+        // Reload, resume and Explorer recovery also pass the shared span target.
+        if (monitorDeviceId == SpanDeviceId)
+        {
+            await SetSpannedWallpaperAsync(wallpaper, ct, skipSave);
+            return;
+        }
         var monitor = _monitorService.Monitors.FirstOrDefault(m => m.DeviceId == monitorDeviceId);
         if (monitor == null)
         {
@@ -352,10 +358,19 @@ public sealed class WallpaperService : IWallpaperService
 
     public async Task SetWallpaperOnAllMonitorsAsync(WallpaperInfo wallpaper, CancellationToken ct = default)
     {
+        var display = _settingsService.Settings.Display;
+        if (display.PlacementMode.Equals("Span", StringComparison.OrdinalIgnoreCase))
+        {
+            await SetSpannedWallpaperAsync(wallpaper, ct);
+            return;
+        }
         foreach (var monitor in _monitorService.Monitors)
         {
-            await SetWallpaperAsync(monitor.DeviceId, wallpaper, ct);
+            await SetWallpaperAsync(monitor.DeviceId, wallpaper, ct, skipSave: true);
         }
+        if (display.PlacementMode.Equals("Duplicate", StringComparison.OrdinalIgnoreCase))
+            display.MirroredWallpaperId = wallpaper.Id;
+        await _settingsService.SaveAsync(ct);
     }
 
     public async Task SetSpannedWallpaperAsync(WallpaperInfo wallpaper,
@@ -392,12 +407,8 @@ public sealed class WallpaperService : IWallpaperService
             _workerW.Initialize();
         }
 
-        int minX = monitors.Min(m => m.Bounds.Left);
-        int minY = monitors.Min(m => m.Bounds.Top);
-        int maxX = monitors.Max(m => m.Bounds.Right);
-        int maxY = monitors.Max(m => m.Bounds.Bottom);
-        int spanWidth = maxX - minX;
-        int spanHeight = maxY - minY;
+        var bounds = DisplayLayout.SpanBounds(monitors);
+        int minX = bounds.X, minY = bounds.Y, spanWidth = bounds.Width, spanHeight = bounds.Height;
 
         var host = new WallpaperHostWindow();
         bool isLayered = wallpaper.Type is WallpaperType.Image or WallpaperType.AnimatedImage or WallpaperType.Scene;
@@ -487,15 +498,20 @@ public sealed class WallpaperService : IWallpaperService
         }
         assign.ScalingMode = mode;
         _ = _settingsService.SaveAsync();
+        UpdateScaling(monitorDeviceId, mode);
+    }
 
+    private void UpdateScaling(string monitorDeviceId, ScalingMode mode)
+    {
         if (_monitorStates.TryGetValue(monitorDeviceId, out var state) && state.Provider != null)
         {
             int w, h;
             if (monitorDeviceId == SpanDeviceId)
             {
-                var monitors = _monitorService.Monitors;
-                w = monitors.Count > 0 ? (monitors.Max(m => m.Bounds.Right) - monitors.Min(m => m.Bounds.Left)) : 1920;
-                h = monitors.Count > 0 ? (monitors.Max(m => m.Bounds.Bottom) - monitors.Min(m => m.Bounds.Top)) : 1080;
+                var span = DisplayLayout.SpanBounds(_monitorService.Monitors);
+                if (span.IsEmpty) return;
+                w = span.Width;
+                h = span.Height;
             }
             else
             {
@@ -511,9 +527,13 @@ public sealed class WallpaperService : IWallpaperService
     public void ApplyScalingToAll(ScalingMode mode)
     {
         _settingsService.Settings.Display.DefaultScalingMode = mode;
+        // Include dormant assignments so switching between Span and Mirror cannot
+        // resurrect a previous scaling mode. Write the settings file just once.
+        foreach (var saved in _settingsService.Settings.MonitorAssignments.Values)
+            saved.ScalingMode = mode;
         foreach (var deviceId in _monitorStates.Keys.ToList())
         {
-            ApplyScalingToMonitor(deviceId, mode);
+            UpdateScaling(deviceId, mode);
         }
         _ = _settingsService.SaveAsync();
     }
@@ -748,12 +768,8 @@ public sealed class WallpaperService : IWallpaperService
 
         if (_monitorStates.TryGetValue(SpanDeviceId, out var spanState))
         {
-            int minX = _monitorService.Monitors.Min(m => m.Bounds.Left);
-            int minY = _monitorService.Monitors.Min(m => m.Bounds.Top);
-            int maxX = _monitorService.Monitors.Max(m => m.Bounds.Right);
-            int maxY = _monitorService.Monitors.Max(m => m.Bounds.Bottom);
-            int spanWidth = maxX - minX;
-            int spanHeight = maxY - minY;
+            var bounds = DisplayLayout.SpanBounds(_monitorService.Monitors);
+            int minX = bounds.X, minY = bounds.Y, spanWidth = bounds.Width, spanHeight = bounds.Height;
 
             spanState.Host?.Reposition(minX, minY, spanWidth, spanHeight);
             spanState.Provider?.Resize(spanWidth, spanHeight);

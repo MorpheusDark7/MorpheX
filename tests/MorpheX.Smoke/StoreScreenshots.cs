@@ -75,6 +75,21 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
             Save(window, "library");
             window.Width = 1280;
             window.Height = 720;
+            window.NavigateTo(typeof(FavoritesPage));
+            Save(window, "favorites");
+            window.NavigateTo(typeof(DisplaysPage));
+            // Sample hardware keeps device names and display details out of Store captures.
+            Pump();
+            var displays = (DisplaysPage)window.CurrentPage!;
+            ((TextBlock)displays.FindName("DisplaysCountText")).Text = "2 displays detected";
+            ((ItemsControl)displays.FindName("DisplaysList")).ItemsSource = new[]
+            {
+                new DisplayViewModel { DisplayName = "Display 1", PrimaryVisibility = Visibility.Visible,
+                    SpecsString = "2560 × 1440  ·  144 Hz  ·  125%", ActiveWallpaperString = "Silk Current" },
+                new DisplayViewModel { DisplayName = "Display 2", SpecsString = "1920 × 1080  ·  60 Hz  ·  100%",
+                    ActiveWallpaperString = "Violet Hour" }
+            };
+            Save(window, "displays");
             window.NavigateTo(typeof(WidgetsPage));
             Save(window, "widgets");
             var page = (WidgetsPage)window.CurrentPage!;
@@ -92,8 +107,11 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
             page.OpenEditor(WidgetKind.Day);
             ((ComboBox)page.FindName("FontCategory")).SelectedItem = "Futuristic";
             Save(window, "typefaces");
-            page.OpenEditor(WidgetKind.Focus);
             var editorScroll = (ScrollViewer)page.FindName("Scroll");
+            var typography = (FrameworkElement)page.FindName("Typography");
+            editorScroll.ScrollToVerticalOffset(typography.TranslatePoint(new Point(), editorScroll).Y);
+            Save(window, "lettering");
+            page.OpenEditor(WidgetKind.Focus);
             window.UpdateLayout();
             editorScroll.ScrollToEnd();
             Save(window, "placement");
@@ -105,15 +123,36 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
             // Exercise every editor at the smallest supported window size as well.
             window.Width = 720;
             window.Height = 560;
-            foreach (var kind in Enum.GetValues<WidgetKind>())
+            foreach (bool dark in new[] { true, false })
             {
-                page.OpenEditor(kind);
-                window.UpdateLayout();
-                CheckEditorText(page, dark: true);
-                if (page.FindName("Scroll") is not ScrollViewer scroll ||
-                    scroll.ExtentWidth > scroll.ViewportWidth + 1)
-                    throw new InvalidOperationException($"Unexpected editor overflow for {kind}.");
+                ThemeService.ApplyTheme(dark ? "Dark" : "Light");
+                Pump();
+                foreach (var kind in Enum.GetValues<WidgetKind>())
+                {
+                    page.OpenEditor(kind);
+                    window.UpdateLayout();
+                    CheckEditorText(page, dark);
+                    var placement = (Panel)page.FindName("Placement");
+                    var dimensions = placement.Children.OfType<DockPanel>()
+                        .SelectMany(row => row.Children.OfType<DockPanel>())
+                        .SelectMany(box => box.Children.OfType<Slider>()).ToArray();
+                    if (dimensions.Length != (kind is WidgetKind.Media or WidgetKind.Notes ? 2 : 1))
+                        throw new InvalidOperationException($"Unexpected size controls for {kind}.");
+                    if (kind == WidgetKind.Clock)
+                    {
+                        var size = dimensions.Single();
+                        var clock = app.SettingsService.Settings.Widgets.Design(kind);
+                        double previous = size.Value;
+                        size.Value = 135;
+                        if (Math.Abs(clock.Scale - 1.35) > .001) throw new InvalidOperationException("Clock size did not update.");
+                        size.Value = previous;
+                    }
+                    if (page.FindName("Scroll") is not ScrollViewer scroll ||
+                        scroll.ExtentWidth > scroll.ViewportWidth + 1)
+                        throw new InvalidOperationException($"Unexpected editor overflow for {kind}.");
+                }
             }
+            ThemeService.ApplyTheme("Dark");
             window.Width = 1280;
             window.Height = 720;
             profile.Widgets.ClockEnabled = true;
@@ -128,6 +167,8 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
             Save(window, "profiles");
             window.NavigateTo(typeof(EffectsPage));
             Save(window, "effects");
+            window.NavigateTo(typeof(KeybindsPage));
+            Save(window, "keybinds");
             ThemeService.ApplyTheme("Light");
             window.NavigateTo(typeof(SettingsPage));
             Save(window, "settings");

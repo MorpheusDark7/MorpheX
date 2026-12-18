@@ -536,13 +536,19 @@ public partial class WeatherWidget : Window
             CardBgMenuItem.Header = showBg ? "Hide background" : "Show background";
 
         // Adjust text colours for light / dark theme
-        var primary   = isLight ? "#CC000000" : "#FFFFFFFF";
+        var primary = _settings.WeatherColorMode switch
+        {
+            1 => "#38BDF8", 2 => "#4ADE80", 3 => "#FB923C", 4 => "#C084FC", 5 => "#94A3B8",
+            _ => isLight ? "#CC000000" : "#FFFFFFFF"
+        };
         var secondary = isLight ? "#D9000000" : "#DDFFFFFF";
         var tertiary  = isLight ? "#C4000000" : "#B0FFFFFF";
         ErrorText.Foreground = isLight ? Brushes.DarkRed : Brushes.LightPink;
         var brushConv = new BrushConverter();
 
-        TempText.Foreground      = brushConv.ConvertFromString(primary)   as Brush;
+        TempText.Foreground = (Brush)brushConv.ConvertFromString(primary)!;
+        if (isLight && showBg && _settings.WeatherColorMode != 0)
+            TempText.Foreground = WidgetStyles.OnLightCard(TempText.Foreground);
         ConditionText.Foreground = brushConv.ConvertFromString(secondary) as Brush;
         HiLoText.Foreground      = brushConv.ConvertFromString(secondary) as Brush;
         HumidityText.Foreground  = brushConv.ConvertFromString(secondary) as Brush;

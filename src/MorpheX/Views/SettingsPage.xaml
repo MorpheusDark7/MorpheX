@@ -57,7 +57,7 @@
             <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
                     <StackPanel>
-                        <TextBlock Text="App Theme" Style="{StaticResource SettingLabelStyle}" />
+                        <TextBlock Text="App theme" Style="{StaticResource SettingLabelStyle}" />
                         <TextBlock Text="Match Windows or choose a fixed theme." Style="{StaticResource SettingDescriptionStyle}" />
                     </StackPanel>
                 </ui:CardControl.Header>
@@ -73,16 +73,16 @@
             <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
                     <StackPanel>
-                        <TextBlock Text="Video Scaling Mode" Style="{StaticResource SettingLabelStyle}" />
-                        <TextBlock Text="How video wallpapers adapt to display aspect ratios (Crop to Center, Fit, or Stretch)" Style="{StaticResource SettingDescriptionStyle}" />
+                        <TextBlock Text="Wallpaper scaling" Style="{StaticResource SettingLabelStyle}" />
+                        <TextBlock Text="Apply to all screens. Use Displays to adjust one screen." Style="{StaticResource SettingDescriptionStyle}" />
                     </StackPanel>
                 </ui:CardControl.Header>
                 <ComboBox x:Name="ScalingModeCombo"
                           Width="230"
                           SelectionChanged="ScalingModeCombo_SelectionChanged">
-                    <ComboBoxItem Content="Crop to Center (No Distortion)" Tag="Fill" />
-                    <ComboBoxItem Content="Fit to Screen (Letterbox Bars)" Tag="Fit" />
-                    <ComboBoxItem Content="Stretch (Fill Entire Display)" Tag="Stretch" />
+                    <ComboBoxItem Content="Crop to fill" Tag="Fill" />
+                    <ComboBoxItem Content="Fit" Tag="Fit" />
+                    <ComboBoxItem Content="Stretch" Tag="Stretch" />
                 </ComboBox>
             </ui:CardControl>
 
@@ -292,7 +292,7 @@
                                        FontSize="12" Opacity="0.6" Margin="0,2,0,0"
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                             <TextBlock x:Name="VersionText"
-                                       Text="Version 0.1.77"
+                                       Text="Version 1.0.0"
                                        FontSize="11" Opacity="0.4" Margin="0,3,0,0"
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                         </StackPanel>

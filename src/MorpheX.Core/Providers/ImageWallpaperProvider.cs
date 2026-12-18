@@ -215,7 +215,7 @@ public sealed class ImageWallpaperProvider : IWallpaperProvider
         }
     }
 
-    private static Bitmap ScaleImage(Image source, int targetWidth, int targetHeight, ScalingMode mode)
+    internal static Bitmap ScaleImage(Image source, int targetWidth, int targetHeight, ScalingMode mode)
     {
         var target = new Bitmap(targetWidth, targetHeight, PixelFormat.Format32bppArgb);
 
