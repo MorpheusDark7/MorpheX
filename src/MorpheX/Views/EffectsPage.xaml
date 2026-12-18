@@ -4,6 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
 
+    <Page.Resources><BooleanToVisibilityConverter x:Key="BoolToVis" /></Page.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="28,20,28,32">
         <StackPanel MaxWidth="860">
 
@@ -127,18 +128,29 @@
                                Checked="AudioEnabledToggle_Toggled" Unchecked="AudioEnabledToggle_Toggled" />
             </ui:CardControl>
 
-            <ui:CardControl Margin="0,0,0,16">
-                <ui:CardControl.Header>
-                    <StackPanel>
-                        <TextBlock Text="Volume" Style="{StaticResource SettingLabelStyle}" />
-                        <TextBlock Text="Default playback volume for video wallpapers" Style="{StaticResource SettingDescriptionStyle}" />
-                    </StackPanel>
-                </ui:CardControl.Header>
-                <Slider x:Name="VolumeSlider"
-                        Width="200"
-                        Minimum="0" Maximum="100" Value="50"
-                        ValueChanged="VolumeSlider_ValueChanged" />
-            </ui:CardControl>
+            <StackPanel Visibility="{Binding IsChecked, ElementName=AudioEnabledToggle, Converter={StaticResource BoolToVis}}">
+                <ui:CardControl Margin="0,0,0,5">
+                    <ui:CardControl.Header>
+                        <StackPanel>
+                            <TextBlock Text="Volume" Style="{StaticResource SettingLabelStyle}" />
+                            <TextBlock Text="Default playback volume for video wallpapers" Style="{StaticResource SettingDescriptionStyle}" />
+                        </StackPanel>
+                    </ui:CardControl.Header>
+                    <Slider x:Name="VolumeSlider"
+                            Width="200"
+                            Minimum="0" Maximum="100" Value="50"
+                            ValueChanged="VolumeSlider_ValueChanged" />
+                </ui:CardControl>
+
+                <ui:CardControl Margin="0,0,0,16">
+                    <ui:CardControl.Header>
+                        <TextBlock Text="Mute wallpaper when another app plays audio" TextWrapping="Wrap"
+                                   Style="{StaticResource SettingLabelStyle}" />
+                    </ui:CardControl.Header>
+                    <ui:ToggleSwitch x:Name="AutoMuteToggle" AutomationProperties.Name="Mute when another app plays audio"
+                                     Click="AutoMute_Click" />
+                </ui:CardControl>
+            </StackPanel>
 
             <!-- ── Ambient Dimming ─────────────────────────────── -->
             <TextBlock Text="Idle dimming" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,6" />
@@ -154,34 +166,35 @@
                                Checked="AmbientDimToggle_Toggled" Unchecked="AmbientDimToggle_Toggled" />
             </ui:CardControl>
 
-            <ui:CardControl Margin="0,0,0,5">
-                <ui:CardControl.Header>
-                    <StackPanel>
-                        <TextBlock Text="Idle threshold" Style="{StaticResource SettingLabelStyle}" />
-                        <TextBlock Text="How long the system must be idle before dimming activates" Style="{StaticResource SettingDescriptionStyle}" />
-                    </StackPanel>
-                </ui:CardControl.Header>
-                <ComboBox x:Name="AmbientDimIdleCombo" Width="160" SelectionChanged="AmbientDimIdleCombo_SelectionChanged">
-                    <ComboBoxItem Content="2 minutes" Tag="2" />
-                    <ComboBoxItem Content="5 minutes" Tag="5" />
-                    <ComboBoxItem Content="10 minutes" Tag="10" />
-                    <ComboBoxItem Content="15 minutes" Tag="15" />
-                    <ComboBoxItem Content="30 minutes" Tag="30" />
-                </ComboBox>
-            </ui:CardControl>
+            <StackPanel Visibility="{Binding IsChecked, ElementName=AmbientDimToggle, Converter={StaticResource BoolToVis}}">
+                <ui:CardControl Margin="0,0,0,5">
+                    <ui:CardControl.Header>
+                        <StackPanel>
+                            <TextBlock Text="Idle threshold" Style="{StaticResource SettingLabelStyle}" />
+                            <TextBlock Text="How long the system must be idle before dimming activates" Style="{StaticResource SettingDescriptionStyle}" />
+                        </StackPanel>
+                    </ui:CardControl.Header>
+                    <ComboBox x:Name="AmbientDimIdleCombo" Width="160" SelectionChanged="AmbientDimIdleCombo_SelectionChanged">
+                        <ComboBoxItem Content="2 minutes" Tag="2" />
+                        <ComboBoxItem Content="5 minutes" Tag="5" />
+                        <ComboBoxItem Content="10 minutes" Tag="10" />
+                        <ComboBoxItem Content="15 minutes" Tag="15" />
+                        <ComboBoxItem Content="30 minutes" Tag="30" />
+                    </ComboBox>
+                </ui:CardControl>
 
-            <ui:CardControl Margin="0,0,0,5">
-                <ui:CardControl.Header>
-                    <StackPanel>
-                        <TextBlock Text="Dim level" Style="{StaticResource SettingLabelStyle}" />
-                        <TextBlock x:Name="DimLevelValueText" Text="30%" Style="{StaticResource SettingDescriptionStyle}" />
-                    </StackPanel>
-                </ui:CardControl.Header>
-                <Slider x:Name="DimLevelSlider" Width="200"
-                        Minimum="10" Maximum="80" Value="30" SmallChange="5" LargeChange="10"
-                        ValueChanged="DimLevelSlider_ValueChanged" />
-            </ui:CardControl>
-
+                <ui:CardControl Margin="0,0,0,5">
+                    <ui:CardControl.Header>
+                        <StackPanel>
+                            <TextBlock Text="Dim level" Style="{StaticResource SettingLabelStyle}" />
+                            <TextBlock x:Name="DimLevelValueText" Text="30%" Style="{StaticResource SettingDescriptionStyle}" />
+                        </StackPanel>
+                    </ui:CardControl.Header>
+                    <Slider x:Name="DimLevelSlider" Width="200"
+                            Minimum="10" Maximum="80" Value="30" SmallChange="5" LargeChange="10"
+                            ValueChanged="DimLevelSlider_ValueChanged" />
+                </ui:CardControl>
+            </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </Page>

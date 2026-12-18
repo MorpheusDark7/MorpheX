@@ -5,7 +5,7 @@ namespace MorpheX.Core.Configuration;
 
 public sealed class AppSettings
 {
-    public const int CurrentSettingsVersion = 1;
+    public const int CurrentSettingsVersion = 2;
     public int SettingsVersion { get; set; }
     public GeneralSettings General { get; set; } = new();
     public PlaybackSettings Playback { get; set; } = new();
@@ -328,7 +328,6 @@ public sealed class PlaybackSettings
 {
     public int DefaultFps { get; set; } = 30;
     public bool HardwareAcceleration { get; set; } = true;
-    public bool UseWindowsPlayer { get; set; } = true;
     public bool ResumeFromPreviousPosition { get; set; } = true;
     public bool UseNativeFrameRate { get; set; } = true;
 
@@ -348,13 +347,33 @@ public sealed class AudioSettings
 
 public sealed class PerformanceSettings
 {
-    public PerformancePreset Preset { get; set; } = PerformancePreset.Balanced;
-    public PauseRule PauseRule { get; set; } = PauseRule.OnFullscreen;
+    public PauseRule PauseRule { get; set; } = PauseRule.OnMaximized;
     public bool PauseOnBattery { get; set; } = true;
-    public bool ReduceFpsWhenPartiallyCovered { get; set; } = true;
-    public int ReducedFps { get; set; } = 10;
-    public int FpsLimit { get; set; } = 0;
-    public UnloadDelay UnloadPausedAfter { get; set; } = UnloadDelay.Never;
+    public bool PauseOnEnergySaver { get; set; } = true;
+    public Dictionary<string, AppPlaybackAction> AppRules { get; set; } = new();
+
+    // Derive the label from the saved rules so old profiles never silently change behavior.
+    [System.Text.Json.Serialization.JsonIgnore]
+    public PerformancePreset Preset => (PauseRule, PauseOnBattery, PauseOnEnergySaver) switch
+    {
+        (PauseRule.OnMaximized, true, true) => PerformancePreset.Balanced,
+        (PauseRule.OnAnyFocused, true, true) => PerformancePreset.MaximumEfficiency,
+        (PauseRule.OnFullscreen, false, true) => PerformancePreset.MaximumQuality,
+        _ => PerformancePreset.Custom
+    };
+
+    public void ApplyPreset(PerformancePreset preset)
+    {
+        if (preset == PerformancePreset.Custom) return;
+        PauseRule = preset switch
+        {
+            PerformancePreset.MaximumEfficiency => PauseRule.OnAnyFocused,
+            PerformancePreset.MaximumQuality => PauseRule.OnFullscreen,
+            _ => PauseRule.OnMaximized
+        };
+        PauseOnBattery = preset != PerformancePreset.MaximumQuality;
+        PauseOnEnergySaver = true;
+    }
 }
 
 public sealed class DisplaySettings

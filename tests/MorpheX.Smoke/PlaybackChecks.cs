@@ -82,18 +82,19 @@ internal static class PlaybackChecks
             }, [".mp4"]);
             using var service = new WallpaperService(monitors, settings, factory);
             AttachTestParent(service, parent);
-            const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
-            using var playback = new PlaybackService(service, monitors, settings);
+            settings.Settings.Performance.PauseOnEnergySaver = false;
+            bool otherAudio = false;
+            using var playback = new PlaybackService(service, monitors, settings, () => otherAudio,
+                monitor => monitor.DeviceId == "left" ? "Example.exe" : null);
             var items = new[] { "golden-hour", "silk-current" }.Select(name => new WallpaperInfo
             {
                 Name = name, Type = WallpaperType.Video,
                 SourcePath = Path.Combine(AppContext.BaseDirectory, "Assets", "DefaultWallpapers", name + ".mp4")
             }).ToArray();
-            foreach (var (hardware, windows) in new[] { (true, true), (true, false), (false, true) })
+            foreach (var hardware in new[] { true, false })
             {
-                Console.WriteLine($"Hardware acceleration {hardware}, prefer Windows {windows}");
+                Console.WriteLine($"Hardware acceleration {hardware}");
                 settings.Settings.Playback.HardwareAcceleration = hardware;
-                settings.Settings.Playback.UseWindowsPlayer = windows;
                 players.Clear();
                 for (int i = 0; i < items.Length; i++)
                     service.SetWallpaperAsync(monitors.Monitors[i].DeviceId, items[i], skipSave: true).GetAwaiter().GetResult();
@@ -103,7 +104,7 @@ internal static class PlaybackChecks
                 Measure("Playing");
                 foreach (var player in players)
                 {
-                    if (player.IsWindowsPlayer != (hardware && windows))
+                    if (player.IsWindowsPlayer != (hardware))
                         throw new InvalidOperationException("Unexpected video renderer.");
                     if (!player.IsWindowsPlayer) continue;
                     Console.WriteLine($"Windows rendered {player.RenderedFrames} frames.");
@@ -115,36 +116,51 @@ internal static class PlaybackChecks
                     player.SetPlaybackRate(.75f);
                     player.SetPlaybackRate(1);
                 }
+                settings.Settings.Audio.Enabled = true;
+                service.SetVolume(.5f);
+                settings.Settings.Performance.AppRules["example.exe"] = AppPlaybackAction.Pause;
+                playback.PollNow();
+                Wait(250);
+                if (players[0].State != WallpaperState.Paused || players[1].State != WallpaperState.Playing)
+                    throw new InvalidOperationException("Foreground rule leaked across displays.");
+                settings.Settings.Performance.AppRules["example.exe"] = AppPlaybackAction.Mute;
+                playback.PollNow();
+                Wait(250);
+                if (players[0].AudioEnabled || !players[1].AudioEnabled || service.IsMonitorMuted("left"))
+                    throw new InvalidOperationException("Temporary mute changed user preferences.");
+                settings.Settings.Performance.AppRules.Clear();
+                otherAudio = true;
+                playback.PollNow();
+                Wait(250);
+                if (players.Any(p => p.AudioEnabled)) throw new InvalidOperationException("Auto mute failed.");
+                otherAudio = false;
+                settings.Settings.Audio.MuteOnOtherAudio = false;
+                playback.PollNow();
+                Wait(250);
+                if (players.Any(p => !p.AudioEnabled)) throw new InvalidOperationException("Audio did not return.");
+                settings.Settings.Audio.Enabled = false;
+                settings.Settings.Audio.MuteOnOtherAudio = true;
+                service.SetVolume(-1);
                 playback.Pause();
                 Wait(700);
                 playback.PollNow();
                 Wait(50);
                 if (players.Any(p => p.State != WallpaperState.Paused)) throw new InvalidOperationException("Short pause unloaded a player.");
                 Measure("Paused");
-                var since = (Dictionary<string, DateTime>)typeof(PlaybackService).GetField("_pausedSince", flags)!.GetValue(playback)!;
-                since["left"] = DateTime.UtcNow.AddHours(-2);
-                playback.PollNow();
+                playback.SetDisplayOff(true);
+                playback.SetSessionLocked(true);
+                playback.Resume();
+                playback.SetDisplayOff(false);
                 Wait(250);
                 if (players.Any(p => p.State != WallpaperState.Paused))
-                    throw new InvalidOperationException("The default must retain the paused video indefinitely.");
-                settings.Settings.Performance.UnloadPausedAfter = UnloadDelay.ThirtySeconds;
-                playback.PollNow();
-                Wait(250);
-                if (players[0].State != WallpaperState.Unloaded || players[1].State != WallpaperState.Paused)
-                    throw new InvalidOperationException("The delay did not isolate the two displays.");
-                since["right"] = DateTime.UtcNow.AddMinutes(-2);
-                playback.PollNow();
-                Wait(800);
-                if (players.Any(p => p.State != WallpaperState.Unloaded)) throw new InvalidOperationException("Video memory was not released.");
-                Measure("Unloaded");
-                settings.Settings.Performance.UnloadPausedAfter = UnloadDelay.Never;
+                    throw new InvalidOperationException("A locked session lost its paused frame.");
                 var positions = players.Select(p => p.PlaybackPosition).ToArray();
-                playback.Resume();
+                playback.SetSessionLocked(false);
                 Wait(1400);
                 if (players.Where((p, i) => p.State != WallpaperState.Playing || p.PlaybackPosition <= positions[i]).Any())
                     throw new InvalidOperationException("A resumed video lost its position.");
                 Measure("Resumed");
-                if (hardware && windows)
+                if (hardware)
                 {
                     if (players.Any(p => !p.IsWindowsPlayer || p.RenderedFrames == 0))
                         throw new InvalidOperationException("Windows playback failed after resume.");

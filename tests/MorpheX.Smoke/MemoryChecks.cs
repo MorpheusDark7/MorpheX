@@ -59,7 +59,7 @@ internal static class MemoryChecks
         try
         {
             var app = StoreScreenshots.CreateShell(folder.FullName);
-            app.SettingsService.Settings.Playback.UseWindowsPlayer = useWindows;
+            app.SettingsService.Settings.Playback.HardwareAcceleration = useWindows;
             SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
             ThemeService.ApplyTheme("Dark");
             app.ProfileService = new ProfileService(app.SettingsService);

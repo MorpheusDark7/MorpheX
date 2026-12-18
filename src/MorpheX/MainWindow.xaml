@@ -165,6 +165,14 @@
                                        Style="{StaticResource NavigationLabel}" />
                         </StackPanel>
                     </RadioButton>
+                    <RadioButton x:Name="NavPerformance" Tag="{x:Type local:PerformancePage}" ToolTip="Performance"
+                                 AutomationProperties.Name="Performance" Click="Navigation_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="TopSpeed24" FontSize="19" Width="40" />
+                            <TextBlock Text="Performance" VerticalAlignment="Center" Margin="8,0,0,0"
+                                       Style="{StaticResource NavigationLabel}" />
+                        </StackPanel>
+                    </RadioButton>
                     <Border Height="1" Margin="6,10,6,13" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
                     <RadioButton x:Name="NavKeybinds" Tag="{x:Type local:KeybindsPage}" ToolTip="Keybinds"
                                  AutomationProperties.Name="Keybinds" Click="Navigation_Click">

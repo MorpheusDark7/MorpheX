@@ -81,21 +81,6 @@ public partial class SettingsPage : Page
             ThemeModeCombo.SelectedIndex = 0;
         }
 
-        HardwareAccelerationToggle.IsChecked = settings.Playback.HardwareAcceleration;
-        WindowsPlayerToggle.IsChecked = settings.Playback.UseWindowsPlayer;
-        var currentRule = settings.Performance.PauseRule.ToString();
-        foreach (ComboBoxItem item in PauseRuleCombo.Items)
-        {
-            if ((string)item.Tag == currentRule)
-            {
-                PauseRuleCombo.SelectedItem = item;
-                break;
-            }
-        }
-        UnloadCombo.SelectedValue = settings.Performance.UnloadPausedAfter.ToString();
-        PauseBatteryToggle.IsChecked = settings.Performance.PauseOnBattery;
-        ResumePositionToggle.IsChecked = settings.Playback.ResumeFromPreviousPosition;
-
         PlaylistEnabledToggle.IsChecked = settings.Playlist.Enabled;
         string currentInterval = settings.Playlist.IntervalMinutes.ToString();
         foreach (ComboBoxItem item in PlaylistIntervalCombo.Items)
@@ -136,7 +121,7 @@ public partial class SettingsPage : Page
         PlaylistSkipPausedToggle.IsChecked = settings.Playlist.SkipWhenPaused;
 
         var version = Assembly.GetExecutingAssembly().GetName().Version;
-        VersionText.Text = $"Version {version?.ToString(3) ?? "1.3.0"}";
+        VersionText.Text = $"Version {version?.ToString(3) ?? "1.4.0"}";
 
         if (app.AvailableUpdate != null && _pendingUpdate == null && CheckUpdatesBtn.IsEnabled)
         {
@@ -189,64 +174,6 @@ public partial class SettingsPage : Page
             await app.SettingsService.SaveAsync();
             Services.ThemeService.ApplyTheme(mode);
         }
-    }
-    #endregion
-
-    #region Performance
-    private async void Decoder_Toggled(object sender, RoutedEventArgs e)
-    {
-        if (_isInitializing) return;
-        var app = (App)Application.Current;
-        var playback = app.SettingsService.Settings.Playback;
-        playback.HardwareAcceleration = HardwareAccelerationToggle.IsChecked == true;
-        playback.UseWindowsPlayer = WindowsPlayerToggle.IsChecked == true;
-        await app.SettingsService.SaveAsync();
-
-        Log.Information("Video playback preference changed. Reloading wallpapers.");
-        await app.WallpaperService.ReloadActiveWallpapersAsync();
-        app.PlaybackService.PollNow();
-    }
-
-    private async void UnloadCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_isInitializing || !Enum.TryParse<UnloadDelay>(UnloadCombo.SelectedValue as string, out var delay)) return;
-        var app = (App)Application.Current;
-        app.SettingsService.Settings.Performance.UnloadPausedAfter = delay;
-        await app.SettingsService.SaveAsync();
-        app.PlaybackService.PollNow();
-    }
-
-    private async void PauseRuleCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_isInitializing) return;
-        if (PauseRuleCombo.SelectedItem is ComboBoxItem selected && selected.Tag is string tag)
-        {
-            var app = (App)Application.Current;
-            if (Enum.TryParse<PauseRule>(tag, out var rule))
-            {
-                app.SettingsService.Settings.Performance.PauseRule = rule;
-                await app.SettingsService.SaveAsync();
-                Log.Information("Pause rule changed to: {Rule}", rule);
-                app.PlaybackService.PollNow();
-            }
-        }
-    }
-
-    private async void PauseBatteryToggle_Toggled(object sender, RoutedEventArgs e)
-    {
-        if (_isInitializing) return;
-        var app = (App)Application.Current;
-        app.SettingsService.Settings.Performance.PauseOnBattery = PauseBatteryToggle.IsChecked == true;
-        await app.SettingsService.SaveAsync();
-        app.PlaybackService.PollNow();
-    }
-
-    private async void ResumePositionToggle_Toggled(object sender, RoutedEventArgs e)
-    {
-        if (_isInitializing) return;
-        var app = (App)Application.Current;
-        app.SettingsService.Settings.Playback.ResumeFromPreviousPosition = ResumePositionToggle.IsChecked == true;
-        await app.SettingsService.SaveAsync();
     }
     #endregion
 

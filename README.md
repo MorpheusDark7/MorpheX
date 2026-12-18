@@ -102,19 +102,22 @@ The gallery is refreshed for major redesigns. See the [screenshot workflow](CONT
 
 ## Everyday controls
 
-- **Settings** controls startup, light and dark themes, hardware decoding, battery and fullscreen pause rules, and playlist rotation.
+- **Settings** controls startup, light and dark themes, and playlist rotation.
+- **Performance** controls video playback and pause rules for the current desktop profile.
 - Turn on **Auto-rotation** to choose the interval, source and order. Turning it off hides the controls and keeps your choices. **Start in the tray** appears when **Start with Windows** is on.
 - **Settings → About → Reset app** restores first-run defaults after a three-second hold with the mouse or Space. Release early or press Escape to cancel. This permanently removes profiles, notes, settings, backups, library entries, imported copies, custom font copies, caches and logs. It disables Windows startup and restarts with the bundled wallpapers. Keep original files outside MorpheX data folders.
 - **Effects** adjusts color, playback speed, sound and idle dimming. A display can override the global picture settings.
 - **Keybinds** assigns shortcuts that work while the app is in the tray.
 
-For lower resource use during games, select a fullscreen pause rule. **When completely covered** also recognizes windows snapped side by side. A still image avoids continuous video decoding. The system monitor and visualizer each do extra work while enabled.
+### Choosing a playback mode
 
-With hardware acceleration enabled, MorpheX tries the Windows Media Engine for local MP4 wallpapers. If a video looks blurry, stutters or fails to display, turn off **Settings → Performance → Use Windows playback for MP4** to try VLC with the same hardware acceleration setting. Each desktop profile remembers its choice.
+Start with **Balanced**. Videos pause behind fullscreen or maximized apps and on battery power. **Efficiency** pauses whenever an app is in front on that display. **More motion** keeps playing on battery and behind maximized windows, pausing for fullscreen apps. All three modes respect Windows energy saver by default. These modes change when the video runs. They leave your file, resolution and playback speed alone.
 
-Other formats, software decoding, color adjustments and idle dimming use VLC. If Windows playback fails, MorpheX retries that video with VLC. Changing a color adjustment during playback can briefly reload the affected video. After resetting the adjustment, reapply the wallpaper to try Windows playback again.
+Change any pause rule to customize a mode. **Screen fully covered** includes windows snapped side by side. Expand **Per-display rules** to give a second screen its own behavior. A wallpaper spanning several displays pauses as a unit. **Add app** lets a foreground application pause the wallpaper, keep it playing or play it muted. The rule matches the executable name. Manual pause, power rules, screen sleep and locking your PC take priority. In **Effects**, enable wallpaper audio to show volume and automatic muting when another app plays sound on the default output.
 
-New installations and new profiles default to **Never** under **Settings → Performance → Release paused video memory**. This keeps the paused wallpaper visible and ready to resume. Existing profiles keep their saved setting. If you choose a delay from 30 seconds to one hour, MorpheX frees video buffers after that delay. The Windows background then appears until playback resumes. Hardware acceleration controls which processor decodes video. Memory use also depends on the resolution, codec and number of players.
+Paused videos keep their last frame and playback buffers. Existing pause rules are preserved, but old timed unload and player preferences no longer apply. Hardware acceleration is on by default. MorpheX uses Windows Media Engine for compatible MP4s and switches automatically to VLC for other formats, software playback, color filters, idle dimming or playback failures.
+
+To reduce decoding work, right-click a video in **Library** and choose **Optimize video**. Pick a smaller size and select **Create copy**. Windows creates a local MP4 at up to 30 fps. Select the copy to use it as your wallpaper. Removing it deletes the generated file and keeps the original. Conversion requires Windows support for the source codec and can temporarily raise CPU or GPU use.
 
 ## Data and privacy
 

@@ -46,7 +46,7 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
             var app = CreateShell(folder.FullName);
             using var wallpapers = app.WallpaperService = new WallpaperService(app.MonitorService, app.SettingsService,
                 new WallpaperProviderFactory(), app.LibraryService);
-            using var playback = new PlaybackService(wallpapers, app.MonitorService, app.SettingsService);
+            using var playback = app.PlaybackService = new PlaybackService(wallpapers, app.MonitorService, app.SettingsService);
             using var playlist = app.PlaylistService = new PlaylistService(wallpapers, app.LibraryService,
                 app.MonitorService, app.SettingsService, playback);
             using var defer = app.SettingsService.DeferSavesForProfileTransition();
@@ -72,7 +72,6 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
                     throw new InvalidOperationException($"Startup progress stalled at {splash.ProgressScale.ScaleX}.");
 
                 var page = new SettingsPage();
-                app.SettingsService.Settings.Playback.HardwareAcceleration = theme == "Dark";
                 var window = new Window
                 {
                     Content = page, Width = 575, Height = 500, ShowInTaskbar = false,
@@ -82,9 +81,9 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
                 window.Show();
                 splash.Close();
                 Pump();
-                if (page.WindowsPlayerToggle.IsVisible != (theme == "Dark") ||
-                    !page.WindowsPlayerToggle.Focusable || page.WindowsPlayerToggle.IsChecked != true)
-                    throw new InvalidOperationException("Windows video option availability is incorrect.");
+                if (page.ResetAppButton.Content as string != "Reset app" ||
+                    page.ResetAppButton.Appearance != Wpf.Ui.Controls.ControlAppearance.Danger)
+                    throw new InvalidOperationException("Reset button must be clearly labeled and red.");
                 if (page.RotationOptions.IsVisible || page.FindName("ScalingModeCombo") != null)
                     throw new InvalidOperationException("Inactive playlist or duplicate scaling controls.");
                 page.PlaylistEnabledToggle.IsChecked = true;
@@ -312,16 +311,14 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
             ThemeService.ApplyTheme("Light");
             window.NavigateTo(typeof(SettingsPage));
             Save(window, "settings");
-            var settings = (SettingsPage)window.CurrentPage!;
-            var settingsScroll = (ScrollViewer)settings.Content;
-            settingsScroll.ScrollToVerticalOffset(settings.HardwareAccelerationToggle.TranslatePoint(new Point(0, 0), settingsScroll).Y - 86);
+            window.NavigateTo(typeof(PerformancePage));
             Save(window, "performance");
             window.Width = 720;
             window.Height = 560;
             foreach (var theme in new[] { "Dark", "Light" })
             {
                 ThemeService.ApplyTheme(theme);
-                foreach (var type in new[] { typeof(WidgetsPage), typeof(SettingsPage), typeof(ProfilesPage) })
+                foreach (var type in new[] { typeof(WidgetsPage), typeof(SettingsPage), typeof(PerformancePage), typeof(ProfilesPage) })
                 {
                     window.NavigateTo(type);
                     Pump();

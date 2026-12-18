@@ -32,7 +32,7 @@ public interface IWallpaperService : IDisposable
 
     void ResumeMonitor(string monitorDeviceId);
 
-    void UnloadMonitorResources(string monitorDeviceId);
+    void SetTemporaryMute(string monitorDeviceId, bool muted);
 
     void SetVolume(float volume);
 
@@ -303,12 +303,6 @@ public sealed class WallpaperService : IWallpaperService
         if (_monitorStates.TryGetValue(monitorDeviceId, out var state))
         {
             if (state.Provider == null) return;
-            if (state.Provider is VideoWallpaperProvider video && video.State == WallpaperState.Unloaded)
-            {
-                _ = ResumeUnloadedAsync(state, video);
-                return;
-            }
-
             if (!_settingsService.Settings.Playback.ResumeFromPreviousPosition)
             {
                 state.Provider.SetResumePosition(TimeSpan.Zero);
@@ -317,36 +311,14 @@ public sealed class WallpaperService : IWallpaperService
         }
     }
 
-    private async Task ResumeUnloadedAsync(MonitorWallpaperState state, VideoWallpaperProvider video)
-    {
-        if (state.Host is not { IsCreated: true } host) return;
-        var playback = _settingsService.Settings.Playback;
-        if (!playback.ResumeFromPreviousPosition) video.SetResumePosition(TimeSpan.Zero);
-        ConfigurePlayer(video, state.MonitorDeviceId);
-        try
-        {
-            // Keep the original HWND, placement and display scaling across decoder lifetimes.
-            NativeMethods.ShowWindow(host.Handle, 4); // SW_SHOWNOACTIVATE
-            await video.ReloadAsync(state.Wallpaper, host.Handle);
-            if (_monitorStates.GetValueOrDefault(state.MonitorDeviceId) != state) return;
-            ApplyAudioToMonitor(state.MonitorDeviceId, video);
-            video.SetPlaybackRate(playback.PlaybackRate);
-            ApplyEffectsToMonitor(state.MonitorDeviceId);
-        }
-        catch (Exception ex)
-        {
-            Log.Warning(ex, "Failed to resume video on {DeviceId}", state.MonitorDeviceId);
-        }
-    }
+    private readonly HashSet<string> _temporaryMutes = new();
 
-    public void UnloadMonitorResources(string monitorDeviceId)
+    // Playback rules must never overwrite a display's saved mute or volume.
+    public void SetTemporaryMute(string monitorDeviceId, bool muted)
     {
-        if (!_monitorStates.TryGetValue(monitorDeviceId, out var state) ||
-            state.Provider is not VideoWallpaperProvider { State: WallpaperState.Paused } video) return;
-        SaveProviderPosition(monitorDeviceId, video);
-        if (state.Host is { IsCreated: true } host)
-            NativeMethods.ShowWindow(host.Handle, NativeMethods.SW_HIDE);
-        video.UnloadAsync().GetAwaiter().GetResult();
+        if (!(muted ? _temporaryMutes.Add(monitorDeviceId) : _temporaryMutes.Remove(monitorDeviceId))) return;
+        if (_monitorStates.TryGetValue(monitorDeviceId, out var state))
+            ApplyAudioToMonitor(monitorDeviceId, state.Provider);
     }
 
     public async Task SetWallpaperOnAllMonitorsAsync(WallpaperInfo wallpaper, CancellationToken ct = default)
@@ -683,7 +655,7 @@ public sealed class WallpaperService : IWallpaperService
     private void ConfigurePlayer(VideoWallpaperProvider player, string id)
     {
         var settings = _settingsService.Settings;
-        player.AudioEnabled = settings.Audio.Enabled && !IsMonitorMuted(id);
+        player.AudioEnabled = settings.Audio.Enabled && !IsMonitorMuted(id) && !_temporaryMutes.Contains(id);
         player.HardwareAccelerationEnabled = settings.Playback.HardwareAcceleration;
         player.FadeInOnLoad = settings.Playback.FadeInOnLoad;
         var effects = settings.MonitorAssignments.GetValueOrDefault(id)?.Effects;
@@ -691,9 +663,9 @@ public sealed class WallpaperService : IWallpaperService
         var (brightness, contrast, saturation, temperature) = effects?.Resolve(global) ??
             (global.Brightness, global.Contrast, global.Saturation, global.ColorTemperature);
         // Start directly in VLC when the profile already needs its adjustment filter.
-        player.UseWindowsPlayer = settings.Playback.UseWindowsPlayer &&
-            !settings.AmbientDim.Enabled && Math.Abs(brightness - 1) < .01 &&
-            Math.Abs(contrast - 1) < .01 && Math.Abs(saturation - 1) < .01 && temperature == 0;
+        player.RequiresVideoFilters =
+            settings.AmbientDim.Enabled || Math.Abs(brightness - 1) >= .01 ||
+            Math.Abs(contrast - 1) >= .01 || Math.Abs(saturation - 1) >= .01 || temperature != 0;
     }
 
     private void ApplyAudioToMonitor(string monitorDeviceId, IWallpaperProvider? provider)
@@ -701,7 +673,7 @@ public sealed class WallpaperService : IWallpaperService
         if (provider == null) return;
 
         bool masterEnabled = _settingsService.Settings.Audio.Enabled;
-        bool isMuted = !masterEnabled || IsMonitorMuted(monitorDeviceId);
+        bool isMuted = !masterEnabled || IsMonitorMuted(monitorDeviceId) || _temporaryMutes.Contains(monitorDeviceId);
 
         if (isMuted)
         {

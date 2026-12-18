@@ -4,9 +4,9 @@ Updated December 18, 2026 · Developer: MorpheusDark
 
 ## What stays on the device
 
-MorpheX runs without an account. It reads local wallpapers, creates previews and saves your library, settings and desktop profiles under %APPDATA%\MorpheX. This folder can contain file paths, imported media, favorite selections, widget notes, tasks, calendar entries, quotes, timers, photo and launcher paths, font preferences, shortcut assignments and weather locations. When upgrading older settings, the app can keep a one-time backup named settings.json.pre-layout.bak. Clearing a field in the app leaves this backup unchanged. Windows may sync roaming profiles according to your device configuration.
+MorpheX runs without an account. It reads local wallpapers, creates previews and saves your library, settings and desktop profiles under %APPDATA%\MorpheX. This folder can contain file paths, imported media, favorite selections, widget notes, tasks, calendar entries, quotes, timers, photo and launcher paths, font preferences, shortcut assignments and weather locations. When upgrading older settings, the app can keep a one-time backup for each older settings version. Clearing a field in the app leaves those backups unchanged. Windows may sync roaming profiles according to your device configuration.
 
-Playback rules inspect window state, power status and idle time. Optional widgets read performance and network traffic counters, media titles, cover artwork, artist names and output audio levels. The visualizer uses peak levels. MorpheX does not record audio or send media, notes, keystrokes or usage analytics to the developer.
+Playback rules inspect window state, power status, session lock and idle time. App exceptions save the selected executable name and compare it locally with the app in front. Automatic muting checks audio session process IDs and peak levels on the default output. Optimized video copies are created on the device and stored in the MorpheX library. Optional widgets read performance and network traffic counters, media titles, cover artwork, artist names and output audio levels. The visualizer uses peak levels. MorpheX does not record audio or send media, notes, keystrokes or usage analytics to the developer.
 
 ## Weather and location
 

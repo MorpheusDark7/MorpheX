@@ -1,18 +1,14 @@
 namespace MorpheX.Core.Detection;
 
-public sealed class BatteryDetector
+internal static class BatteryDetector
 {
-    public bool IsOnBattery()
+    internal static bool ShouldPause(Configuration.PerformanceSettings settings)
     {
-        if (Desktop.NativeMethods.GetSystemPowerStatus(out var status))
-        {
-            // BatteryFlag: 128 = No system battery (desktop PC). Never pause for battery on a desktop.
-            if ((status.BatteryFlag & 128) != 0)
-                return false;
+        if ((!settings.PauseOnBattery && !settings.PauseOnEnergySaver) ||
+            !Desktop.NativeMethods.GetSystemPowerStatus(out var power)) return false;
 
-            // ACLineStatus: 0=offline (battery), 1=online (AC), 255=unknown/no battery
-            return status.ACLineStatus == 0;
-        }
-        return false; // If API fails, assume AC power (safe default)
+        bool onBattery = power.ACLineStatus == 0 && (power.BatteryFlag & 128) == 0;
+        return (settings.PauseOnBattery && onBattery) ||
+               (settings.PauseOnEnergySaver && power.SystemStatusFlag == 1);
     }
 }

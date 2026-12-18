@@ -197,6 +197,7 @@ public partial class LibraryPage : Page
         var app = (App)Application.Current;
         var failedFiles = new List<string>();
         var knownIds = app.LibraryService.Wallpapers.Select(w => w.Id).ToHashSet();
+        WallpaperInfo? single = null;
         int importedCount = 0;
         int duplicateCount = 0;
         bool hasGifFiles = false;
@@ -234,6 +235,7 @@ public partial class LibraryPage : Page
                 }
                 else if (knownIds.Add(added.Id))
                 {
+                    single = added;
                     importedCount++;
                 }
                 else
@@ -274,6 +276,10 @@ public partial class LibraryPage : Page
                          string.Join("\n", failedFiles.Select(f => $"  • {f}")) +
                          "\n\nSupported formats: Video (MP4, WEBM, MKV, MOV, AVI), Images (PNG, JPG, JPEG, BMP, WEBP, TIFF).");
         }
+
+        if (IsLoaded && importedCount == 1 && duplicateCount == 0 && failedFiles.Count == 0 &&
+            single is { Type: WallpaperType.Video })
+            await OfferOptimizationAsync(single, importing: true);
 
         if (importedCount > 1 || duplicateCount > 0)
         {
@@ -413,6 +419,35 @@ public partial class LibraryPage : Page
         }
     }
 
+    private async void Optimize_Click(object sender, RoutedEventArgs e)
+    {
+        if (GetWallpaperFromMenuItem(sender) is { Type: WallpaperType.Video } video)
+            await OfferOptimizationAsync(video, importing: false);
+    }
+
+    private async Task OfferOptimizationAsync(WallpaperInfo video, bool importing)
+    {
+        try
+        {
+            var size = await VideoOptimizer.InspectAsync(video.EffectivePath);
+            if (!IsLoaded || (importing && size == size.Limit(1080))) return;
+            if (size == size.Limit(720))
+            {
+                ModernDialogWindow.Information("Optimize video", "This video is already lightweight",
+                    "The resolution and frame rate are already within the smaller preset.");
+                return;
+            }
+            var dialog = new OptimizeDialog(video, size, importing) { Owner = Window.GetWindow(this) };
+            dialog.ShowDialog();
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Video optimization unavailable");
+            if (!importing) ModernDialogWindow.Warning("Optimize video", "Windows could not read this video",
+                "Try an H.264 MP4 file. The original wallpaper has not changed.");
+        }
+    }
+
     private async void ContextMenu_Delete_Click(object sender, RoutedEventArgs e)
     {
         var wp = GetWallpaperFromMenuItem(sender);
@@ -420,7 +455,9 @@ public partial class LibraryPage : Page
         bool confirmed = ModernDialogWindow.Confirm(
             title:         "Remove Wallpaper",
             heading:       $"Remove \u201c{wp.Name}\u201d?",
-            message:       "This will remove the wallpaper from your library. The original file on disk will not be deleted.",
+            message:       ((App)Application.Current).LibraryService.IsOptimizedCopy(wp)
+                ? "This deletes the optimized copy. Your original file stays on disk."
+                : "This will remove the wallpaper from your library. The original file on disk will not be deleted.",
             primaryText:   "Remove",
             secondaryText: "Cancel",
             icon:          ModernDialogIcon.Warning);
@@ -449,7 +486,7 @@ public partial class LibraryPage : Page
         bool confirmed = ModernDialogWindow.Confirm(
             title:         "Delete All Wallpapers",
             heading:       $"Delete all {_allWallpapers.Count} wallpaper{(_allWallpapers.Count == 1 ? "" : "s")}?",
-            message:       "This will remove all wallpapers from your MorpheX library.\n\nYour original wallpaper files on disk will not be deleted.",
+            message:       "This will remove all wallpapers from your MorpheX library.\n\nOptimized copies will be deleted. Your original files stay on disk.",
             primaryText:   "Delete All",
             secondaryText: "Cancel",
             icon:          ModernDialogIcon.Warning);

@@ -407,6 +407,48 @@ public sealed class LibraryService : ILibraryService
         }
     }
 
+    internal async Task<WallpaperInfo> OptimizeAsync(WallpaperInfo source, VideoSize size,
+        IProgress<double> progress, CancellationToken token)
+    {
+        var copy = new WallpaperInfo
+        {
+            Type = WallpaperType.Video, Name = $"{source.Name} · {size.Width} × {size.Height}",
+            Width = (int)size.Width, Height = (int)size.Height, Duration = source.Duration,
+            DateAdded = DateTimeOffset.UtcNow
+        };
+        var file = Path.Combine(_wallpapersDir, copy.Id + ".mp4");
+        await VideoOptimizer.EncodeAsync(source.EffectivePath, file, size, progress, token);
+        try
+        {
+            copy.SourcePath = copy.ImportedPath = file;
+            copy.FileSize = new FileInfo(file).Length;
+            copy.ThumbnailPath = Utilities.ShellThumbnailHelper.GenerateThumbnail(file,
+                Path.Combine(_libraryDir, "thumbnails"), copy.Id);
+            await _lock.WaitAsync(token);
+            try
+            {
+                _manifest.Wallpapers.Add(copy);
+                try { await SaveInternalAsync(token); }
+                catch { _manifest.Wallpapers.Remove(copy); throw; }
+            }
+            finally { _lock.Release(); }
+        }
+        catch
+        {
+            File.Delete(file);
+            throw;
+        }
+        LibraryChanged?.Invoke(this, EventArgs.Empty);
+        return copy;
+    }
+
+    internal bool IsOptimizedCopy(WallpaperInfo item)
+    {
+        if (!Guid.TryParseExact(item.Id, "N", out _)) return false;
+        var expected = Path.Combine(_wallpapersDir, item.Id + ".mp4");
+        return PathsMatch(item.ImportedPath, expected) && PathsMatch(item.SourcePath, expected);
+    }
+
     public async Task RemoveWallpaperAsync(string wallpaperId, bool deleteFile = false,
                                             CancellationToken ct = default)
     {
@@ -433,7 +475,7 @@ public sealed class LibraryService : ILibraryService
                 collection.WallpaperIds.RemoveAll(id => id == wallpaperId);
             }
 
-            if (deleteFile && !string.IsNullOrEmpty(wallpaper.ImportedPath) &&
+            if ((deleteFile || IsOptimizedCopy(wallpaper)) && !string.IsNullOrEmpty(wallpaper.ImportedPath) &&
                 File.Exists(wallpaper.ImportedPath))
             {
                 try
@@ -474,14 +516,12 @@ public sealed class LibraryService : ILibraryService
                 }
             }
 
-            if (deleteFiles)
+            foreach (var wallpaper in _manifest.Wallpapers.Where(w => deleteFiles || IsOptimizedCopy(w)))
             {
-                foreach (var wallpaper in _manifest.Wallpapers)
+                if (!string.IsNullOrEmpty(wallpaper.ImportedPath) && File.Exists(wallpaper.ImportedPath))
                 {
-                    if (!string.IsNullOrEmpty(wallpaper.ImportedPath) && File.Exists(wallpaper.ImportedPath))
-                    {
-                        try { File.Delete(wallpaper.ImportedPath); } catch { }
-                    }
+                    try { File.Delete(wallpaper.ImportedPath); }
+                    catch (Exception ex) { Log.Warning(ex, "Could not remove library copy"); }
                 }
             }
 

@@ -30,7 +30,7 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
     private WallpaperInfo? _wallpaper;
     private float _volume = -1;
     private float _rate = 1;
-    internal bool UseWindowsPlayer { get; set; } = true;
+    internal bool RequiresVideoFilters { get; set; }
     internal bool IsWindowsPlayer => _windows != null;
     internal uint RenderedFrames => _windows?.RenderedFrames() ?? 0;
 
@@ -66,7 +66,7 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
         _wallpaper = wallpaper;
         _volume = AudioEnabled ? 1 : -1;
         ct.ThrowIfCancellationRequested();
-        if (UseWindowsPlayer && HardwareAccelerationEnabled &&
+        if (!RequiresVideoFilters && HardwareAccelerationEnabled &&
             Path.IsPathFullyQualified(wallpaper.EffectivePath) &&
             Path.GetExtension(wallpaper.EffectivePath).Equals(".mp4", StringComparison.OrdinalIgnoreCase) &&
             SynchronizationContext.Current is { } context)
@@ -454,9 +454,6 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
         Log.Debug("VideoProvider unloaded (saved position: {Position})", _resumePosition);
         return Task.CompletedTask;
     }
-
-    internal Task ReloadAsync(WallpaperInfo wallpaper, IntPtr host) =>
-        LoadAsync(wallpaper, host, _lastWidth, _lastHeight, _scaling);
 
     internal static LibVLC GetSharedLibVLC() => Hardware.Value;
 

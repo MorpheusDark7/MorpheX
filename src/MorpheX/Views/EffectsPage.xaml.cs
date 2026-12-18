@@ -46,6 +46,7 @@ public partial class EffectsPage : Page
 
         // Audio
         AudioEnabledToggle.IsChecked = settings.Audio.Enabled;
+        AutoMuteToggle.IsChecked = settings.Audio.MuteOnOtherAudio;
         VolumeSlider.Value = settings.Audio.Volume;
 
         // Ambient Dim
@@ -157,6 +158,14 @@ public partial class EffectsPage : Page
     #endregion
 
     #region Audio
+
+    private async void AutoMute_Click(object sender, RoutedEventArgs e)
+    {
+        var app = (App)Application.Current;
+        app.SettingsService.Settings.Audio.MuteOnOtherAudio = AutoMuteToggle.IsChecked == true;
+        app.PlaybackService?.PollNow();
+        await app.SettingsService.SaveAsync();
+    }
 
     private async void AudioEnabledToggle_Toggled(object sender, RoutedEventArgs e)
     {

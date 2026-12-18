@@ -34,7 +34,7 @@ public partial class App : Application
     public MonitorService MonitorService { get; } = new();
     public StartupService StartupService { get; } = new();
     public WallpaperService WallpaperService { get; internal set; } = null!;
-    public PlaybackService PlaybackService { get; private set; } = null!;
+    public PlaybackService PlaybackService { get; internal set; } = null!;
     public PlaylistService PlaylistService { get; internal set; } = null!;
     public HotkeyService HotkeyService { get; private set; } = null!;
     public SystemMetricsService SystemMetricsService { get; } = new();
@@ -167,7 +167,7 @@ public partial class App : Application
             Log.Error("Failed to initialize desktop wallpaper integration");
         }
 
-        PlaybackService = new PlaybackService(WallpaperService, MonitorService, SettingsService);
+        PlaybackService = new PlaybackService(WallpaperService, MonitorService, SettingsService, AudioPeakMeter.OtherAppIsAudible);
         PlaybackService.Start();
 
         _explorerWatcher = new ExplorerWatcher();
@@ -247,7 +247,7 @@ public partial class App : Application
                         MonitorService.Refresh();
                         await WallpaperService.RecoverFromExplorerRestartAsync();
                         await RestoreWallpapersAsync(onlyMissing: true);
-                        WallpaperService.ResumeAll();
+                        PlaybackService.PollNow();
                     }).Task.Unwrap();
                 }
                 finally
@@ -540,7 +540,7 @@ public partial class App : Application
         };
 
         var version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
-        string verStr = version != null ? $"v{version.Major}.{version.Minor}.{version.Build}" : "v1.3.0";
+        string verStr = version != null ? $"v{version.Major}.{version.Minor}.{version.Build}" : "v1.4.0";
         var header = new System.Windows.Forms.ToolStripMenuItem($"MorpheX Live  •  {verStr}")
         {
             Enabled = false,

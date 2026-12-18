@@ -140,7 +140,7 @@ public partial class MainWindow : FluentWindow
     {
         if (!IsVisible || CurrentPage is not { } page) return;
         // A tray switch can leave an editor open on the previous profile's controls.
-        if (page is SettingsPage or EffectsPage or DisplaysPage)
+        if (page is PerformancePage or SettingsPage or EffectsPage or DisplaysPage)
         {
             var type = page.GetType();
             var refreshed = (Page)Activator.CreateInstance(type)!;
@@ -199,6 +199,7 @@ public partial class MainWindow : FluentWindow
         NavProfiles.IsChecked = (pageType == typeof(ProfilesPage));
         NavEffects.IsChecked = (pageType == typeof(EffectsPage));
         NavKeybinds.IsChecked = (pageType == typeof(KeybindsPage));
+        NavPerformance.IsChecked = pageType == typeof(PerformancePage);
         NavSettings.IsChecked = (pageType == typeof(SettingsPage));
     }
 

@@ -163,8 +163,8 @@ internal static class WidgetChecks
         second.Design(WidgetKind.Clock).Font = "system:Georgia";
         settings.MonitorAssignments["offline"] = new() { WallpaperId = "sample", Volume = 17 };
         settings.Playback.PlaybackRate = 0.75f;
-        settings.Playback.UseWindowsPlayer = false;
-        settings.Performance.UnloadPausedAfter = Core.Models.UnloadDelay.FiveMinutes;
+        settings.Performance.ApplyPreset(Core.Models.PerformancePreset.MaximumEfficiency);
+        settings.Performance.AppRules["test.exe"] = Core.Models.AppPlaybackAction.Mute;
         app.WidgetService.ApplySettings();
         Pump();
         Finish(profiles.CreateProfileAsync("Blank", app));
@@ -172,7 +172,7 @@ internal static class WidgetChecks
         if (widgets.Copies.Count != 0 || Enum.GetValues<WidgetKind>().Any(widgets.Enabled) ||
             settings.MonitorAssignments.Count != 0 || app.WidgetService.Frames.Count != 0 ||
             widgets.NotesText == "Weekend plans" || settings.Playback.PlaybackRate != 1 ||
-            !settings.Playback.UseWindowsPlayer || settings.Performance.UnloadPausedAfter != Core.Models.UnloadDelay.Never)
+            settings.Performance.AppRules.Count != 0 || settings.Performance.Preset != Core.Models.PerformancePreset.Balanced)
             throw new InvalidOperationException("New profile inherited the outgoing scene.");
         widgets.NotesText = "Empty desktop";
         Switch(original);
@@ -181,8 +181,8 @@ internal static class WidgetChecks
             restored.Layout != ClockLayout.Stacked || restored.Scale != 1.25 || restored.Radius != 17 ||
             restored.Font != "system:Segoe UI" || widgets.Copies.Single().Options.Design(WidgetKind.Clock).Font != "system:Georgia" ||
             widgets.NotesText != "Weekend plans" || settings.MonitorAssignments["offline"].Volume != 17 ||
-            settings.Playback.PlaybackRate != 0.75f || settings.Playback.UseWindowsPlayer ||
-            settings.Performance.UnloadPausedAfter != Core.Models.UnloadDelay.FiveMinutes)
+            settings.Playback.PlaybackRate != 0.75f || settings.Performance.Preset != Core.Models.PerformancePreset.MaximumEfficiency ||
+            settings.Performance.AppRules["test.exe"] != Core.Models.AppPlaybackAction.Mute)
             throw new InvalidOperationException("The populated profile did not restore both clocks and display settings.");
         Finish(profiles.CreateProfileAsync("Copy", app, copyCurrent: true));
         widgets.Copies.Single().Options.Design(WidgetKind.Clock).Font = "system:Arial";

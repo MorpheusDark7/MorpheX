@@ -60,6 +60,78 @@ public sealed class AudioPeakMeter : IDisposable
         if (_meter != null) { Marshal.ReleaseComObject(_meter); _meter = null; }
     }
 
+    // Endpoint peaks include our own wallpapers. Check individual sessions only
+    // when wallpaper audio is enabled, and leave the visualizer meter untouched.
+    internal static bool OtherAppIsAudible()
+    {
+        IMMDeviceEnumerator? devices = null;
+        IMMDevice? output = null;
+        object? manager = null;
+        ISessionList? sessions = null;
+        try
+        {
+            devices = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
+            if (devices.GetDefaultAudioEndpoint(0, 1, out output) < 0) return false;
+            var id = typeof(ISessionManager).GUID;
+            if (output.Activate(ref id, 23, IntPtr.Zero, out manager) < 0) return false;
+            ((ISessionManager)manager).GetSessionEnumerator(out sessions);
+            sessions.GetCount(out int count);
+            for (int i = 0; i < count; i++)
+            {
+                sessions.GetSession(i, out object session);
+                try
+                {
+                    if (session is ISessionControl control &&
+                        control.GetProcessId(out uint pid) >= 0 && pid != Environment.ProcessId &&
+                        session is IAudioMeterInformation meter &&
+                        meter.GetPeakValue(out float peak) == 0 && peak > .001f) return true;
+                }
+                finally { Marshal.ReleaseComObject(session); }
+            }
+        }
+        catch (COMException) { /* The output device can disappear mid-sample. */ }
+        finally
+        {
+            if (sessions != null) Marshal.ReleaseComObject(sessions);
+            if (manager != null) Marshal.ReleaseComObject(manager);
+            if (output != null) Marshal.ReleaseComObject(output);
+            if (devices != null) Marshal.ReleaseComObject(devices);
+        }
+        return false;
+    }
+
+    [ComImport, Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface ISessionManager
+    {
+        void GetAudioSessionControl();
+        void GetSimpleAudioVolume();
+        void GetSessionEnumerator(out ISessionList sessions);
+    }
+
+    [ComImport, Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface ISessionList
+    {
+        void GetCount(out int count);
+        void GetSession(int index, [MarshalAs(UnmanagedType.IUnknown)] out object session);
+    }
+
+    [ComImport, Guid("BFB7FF88-7239-4FC9-8FA2-07C950BE9C6D"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface ISessionControl
+    {
+        void GetState();
+        void GetDisplayName();
+        void SetDisplayName();
+        void GetIconPath();
+        void SetIconPath();
+        void GetGroupingParam();
+        void SetGroupingParam();
+        void RegisterAudioSessionNotification();
+        void UnregisterAudioSessionNotification();
+        void GetSessionIdentifier();
+        void GetSessionInstanceIdentifier();
+        [PreserveSig] int GetProcessId(out uint processId);
+    }
+
     #region COM Interfaces
 
     [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
@@ -76,7 +148,7 @@ public sealed class AudioPeakMeter : IDisposable
     private interface IMMDeviceEnumerator
     {
         int EnumAudioEndpoints(int dataFlow, int dwStateMask, out IntPtr ppDevices);
-        int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice ppEndpoint);
+        [PreserveSig] int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice ppEndpoint);
         int GetDevice([MarshalAs(UnmanagedType.LPWStr)] string pwstrId, out IMMDevice ppDevice);
         int RegisterEndpointNotificationCallback(IntPtr pClient);
         int UnregisterEndpointNotificationCallback(IntPtr pClient);
@@ -91,7 +163,7 @@ public sealed class AudioPeakMeter : IDisposable
      InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IMMDevice
     {
-        int Activate(ref Guid iid, int dwClsCtx, IntPtr pActivationParams,
+        [PreserveSig] int Activate(ref Guid iid, int dwClsCtx, IntPtr pActivationParams,
             [MarshalAs(UnmanagedType.IUnknown)] out object ppInterface);
         int OpenPropertyStore(int stgmAccess, out IntPtr ppProperties);
         int GetId([MarshalAs(UnmanagedType.LPWStr)] out string ppstrId);
@@ -107,7 +179,7 @@ public sealed class AudioPeakMeter : IDisposable
      InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IAudioMeterInformation
     {
-        int GetPeakValue(out float pfPeak);
+        [PreserveSig] int GetPeakValue(out float pfPeak);
         int GetMeteringChannelCount(out int pnChannelCount);
         int GetChannelsPeakValues(int u32ChannelCount, [Out] float[] afPeakValues);
         int QueryHardwareSupport(out int pdwHardwareSupportMask);

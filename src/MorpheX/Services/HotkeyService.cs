@@ -43,6 +43,8 @@ public sealed class HotkeyService : IHotkeyService
     private readonly IWallpaperService _wallpaperService;
     private readonly IPlaylistService _playlistService;
 
+    private static readonly Guid SessionDisplay = new("2B84C20E-AD23-4DDF-93DB-05FFBD7EFCA5");
+    private IntPtr _powerNotification;
     private IntPtr _hwnd = IntPtr.Zero;
     private WndProc? _wndProcDelegate;
     private bool _disposed;
@@ -66,6 +68,11 @@ public sealed class HotkeyService : IHotkeyService
         if (_hwnd != IntPtr.Zero) return;
 
         CreateMessageWindow();
+        if (_hwnd != IntPtr.Zero)
+        {
+            _powerNotification = RegisterPowerSettingNotification(_hwnd, in SessionDisplay, 0);
+            WTSRegisterSessionNotification(_hwnd, 0);
+        }
         UpdateBindings();
         Log.Information("HotkeyService started");
     }
@@ -387,6 +394,8 @@ public sealed class HotkeyService : IHotkeyService
     {
         if (_hwnd != IntPtr.Zero)
         {
+            if (_powerNotification != IntPtr.Zero) UnregisterPowerSettingNotification(_powerNotification);
+            WTSUnRegisterSessionNotification(_hwnd);
             DestroyWindow(_hwnd);
             _hwnd = IntPtr.Zero;
         }
@@ -394,6 +403,13 @@ public sealed class HotkeyService : IHotkeyService
 
     private IntPtr CustomWndProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam)
     {
+        // Reuse the tray process's message window, including when shortcuts are disabled.
+        if (msg == 0x02B1 && (wParam == 7 || wParam == 8)) // WM_WTSSESSION_CHANGE
+            _playbackService.SetSessionLocked(wParam == 7);
+        if (msg == 0x0218 && wParam == 0x8013 && lParam != IntPtr.Zero && // PBT_POWERSETTINGCHANGE
+            Marshal.PtrToStructure<Guid>(lParam) == SessionDisplay && Marshal.ReadInt32(lParam, 16) >= 4)
+            _playbackService.SetDisplayOff(Marshal.ReadInt32(lParam, 20) == 0);
+
         if (msg == WM_HOTKEY)
         {
             int id = wParam.ToInt32();
@@ -403,6 +419,15 @@ public sealed class HotkeyService : IHotkeyService
 
         return DefWindowProc(hWnd, msg, wParam, lParam);
     }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr RegisterPowerSettingNotification(IntPtr hwnd, in Guid setting, int flags);
+    [DllImport("user32.dll")]
+    private static extern bool UnregisterPowerSettingNotification(IntPtr handle);
+    [DllImport("wtsapi32.dll")]
+    private static extern bool WTSRegisterSessionNotification(IntPtr hwnd, int flags);
+    [DllImport("wtsapi32.dll")]
+    private static extern bool WTSUnRegisterSessionNotification(IntPtr hwnd);
 
     public void Dispose()
     {

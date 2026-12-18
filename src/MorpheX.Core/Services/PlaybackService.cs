@@ -19,6 +19,8 @@ public interface IPlaybackService : IDisposable
     void Resume();
 
     void PollNow();
+    void SetDisplayOff(bool off);
+    void SetSessionLocked(bool locked);
 }
 
 public sealed class PlaybackService : IPlaybackService
@@ -27,7 +29,13 @@ public sealed class PlaybackService : IPlaybackService
     private readonly IMonitorService _monitorService;
     private readonly ISettingsService _settingsService;
     private readonly FullscreenDetector _fullscreenDetector = new();
-    private readonly BatteryDetector _batteryDetector = new();
+    private bool _locked, _displayOff;
+    private readonly Func<bool>? _otherAudio;
+    private readonly Func<MonitorInfo, string?> _foregroundApp;
+    private long _muteUntil;
+    private nint _lastWindow;
+    private uint _lastPid;
+    private string? _lastApp;
 
     private Timer? _pollTimer;
     private bool _disposed;
@@ -38,15 +46,16 @@ public sealed class PlaybackService : IPlaybackService
 
     private readonly Dictionary<string, bool> _monitorPaused = new();
 
-    private readonly Dictionary<string, DateTime> _pausedSince = new();
-
     public IReadOnlyDictionary<string, bool> MonitorPauseStates => _monitorPaused;
     public bool IsManuallyPaused => _isManuallyPaused;
 
     public PlaybackService(IWallpaperService wallpaperService,
                             IMonitorService monitorService,
-                            ISettingsService settingsService)
+                            ISettingsService settingsService, Func<bool>? otherAudio = null,
+                            Func<MonitorInfo, string?>? foregroundApp = null)
     {
+        _otherAudio = otherAudio;
+        _foregroundApp = foregroundApp ?? GetForegroundApp;
         _wallpaperService = wallpaperService;
         _monitorService = monitorService;
         _settingsService = settingsService;
@@ -74,10 +83,19 @@ public sealed class PlaybackService : IPlaybackService
     public void Resume()
     {
         _isManuallyPaused = false;
-        _wallpaperService.ResumeAll();
-        _monitorPaused.Clear();
-        _pausedSince.Clear();
-        Log.Information("PlaybackService: all wallpapers resumed");
+        PollNow();
+    }
+
+    public void SetDisplayOff(bool off)
+    {
+        _displayOff = off;
+        PollNow();
+    }
+
+    public void SetSessionLocked(bool locked)
+    {
+        _locked = locked;
+        PollNow();
     }
 
     public void PollNow()
@@ -98,8 +116,7 @@ public sealed class PlaybackService : IPlaybackService
 
     public void RefreshAfterProfileChange()
     {
-        _monitorPaused.Clear();
-        _pausedSince.Clear();
+        _muteUntil = 0;
         PollNow();
     }
 
@@ -122,7 +139,11 @@ public sealed class PlaybackService : IPlaybackService
             }
 
             var settings = _settingsService.Settings.Performance;
-            bool pauseAll = _isManuallyPaused || (settings.PauseOnBattery && _batteryDetector.IsOnBattery());
+            bool pauseAll = _isManuallyPaused || _locked || _displayOff || BatteryDetector.ShouldPause(settings);
+            var audio = _settingsService.Settings.Audio;
+            bool checkAudio = !pauseAll && audio.Enabled && audio.MuteOnOtherAudio;
+            bool sampledAudio = false;
+            bool muteAll = false;
 
             bool spanned = _wallpaperService.GetActiveWallpaper(IWallpaperService.SpanDeviceId) != null;
             var monitors = _monitorService.Monitors;
@@ -131,9 +152,9 @@ public sealed class PlaybackService : IPlaybackService
                          : !monitors.Any(m => m.DeviceId == id)).ToArray())
             {
                 _monitorPaused.Remove(id);
-                _pausedSince.Remove(id);
+                _wallpaperService.SetTemporaryMute(id, false);
             }
-            bool pauseSpan = pauseAll;
+            bool pauseSpan = pauseAll, muteSpan = false;
             var playlist = _settingsService.Settings.Playlist;
             for (int i = 0; i < monitors.Count; i++)
             {
@@ -147,82 +168,39 @@ public sealed class PlaybackService : IPlaybackService
                 {
                     if (_monitorPaused.Remove(target, out bool paused) && paused && active != null)
                         _wallpaperService.ResumeMonitor(target);
-                    _pausedSince.Remove(target);
+                    _wallpaperService.SetTemporaryMute(target, false);
                     continue;
                 }
-                bool shouldPause = false;
-
-                if (pauseAll)
+                if (checkAudio && !sampledAudio && active.Type == WallpaperType.Video &&
+                    !_wallpaperService.IsMonitorMuted(target))
                 {
-                    shouldPause = true;
+                    sampledAudio = true;
+                    if (_otherAudio?.Invoke() == true) _muteUntil = Environment.TickCount64 + 2500;
+                    muteAll = Environment.TickCount64 < _muteUntil;
                 }
-                else
-                {
-                    var rule = GetEffectivePauseRule(monitor.DeviceId, settings);
-
-                    if (rule == PauseRule.OnAnyFocused && IsAnyWindowFocusedOnMonitor(monitor))
-                        shouldPause = true;
-                    else if (rule == PauseRule.OnCompletelyCovered)
-                        shouldPause = FullscreenDetector.IsCovered(monitor.WorkArea);
-                    else if (rule != PauseRule.Never)
-                    {
-                        _fullscreenDetector.Check(monitor.Bounds, monitor.WorkArea, monitor.Handle,
-                            out bool isFullscreen, out bool isMaximized);
-
-                        shouldPause = rule switch
-                        {
-                            PauseRule.OnFullscreen => isFullscreen,
-                            PauseRule.OnMaximized => isFullscreen || isMaximized,
-                            PauseRule.OnAnyFocused => isFullscreen || isMaximized,
-                            _ => false
-                        };
-                    }
-                }
+                var appRule = pauseAll ? null : ForegroundRule(monitor, settings);
+                bool shouldPause = pauseAll || (appRule.HasValue
+                    ? appRule == AppPlaybackAction.Pause
+                    : IsCovered(monitor, GetEffectivePauseRule(monitor.DeviceId, settings)));
+                bool mute = muteAll || appRule == AppPlaybackAction.Mute;
 
                 // One shared video can only pause or resume as a whole.
                 if (spanned)
                 {
                     pauseSpan |= shouldPause;
+                    muteSpan |= mute;
                     if (i < monitors.Count - 1) continue;
                     shouldPause = pauseSpan;
+                    mute = muteSpan;
                 }
-                // Replacing a player while covered must pause the new player too.
-                bool wasPaused = _monitorPaused.GetValueOrDefault(target) && !_wallpaperService.IsPlaying(target);
-
-                if (shouldPause && !wasPaused)
-                {
+                _wallpaperService.SetTemporaryMute(target, mute);
+                // A replacement player can start while its display is already covered.
+                bool wasPaused = _monitorPaused.GetValueOrDefault(target);
+                if (shouldPause && (!wasPaused || _wallpaperService.IsPlaying(target)))
                     _wallpaperService.PauseMonitor(target);
-                    _monitorPaused[target] = true;
-                    _pausedSince[target] = DateTime.UtcNow;
-                    Log.Debug("Monitor {Name} paused", monitor.DisplayName);
-                }
                 else if (!shouldPause && wasPaused)
-                {
                     _wallpaperService.ResumeMonitor(target);
-                    _monitorPaused[target] = false;
-                    _pausedSince.Remove(target);
-                    Log.Debug("Monitor {Name} resumed", monitor.DisplayName);
-                }
-
-                if (shouldPause && _pausedSince.TryGetValue(target, out var pausedAt))
-                {
-                    var unloadDelay = GetUnloadDelay(settings.UnloadPausedAfter);
-                    if (unloadDelay.HasValue)
-                    {
-                        var elapsed = DateTime.UtcNow - pausedAt;
-                        if (elapsed >= unloadDelay.Value)
-                        {
-                            var wallpaper = _wallpaperService.GetActiveWallpaper(target);
-                            if (wallpaper?.Type == WallpaperType.Video)
-                            {
-                                _wallpaperService.UnloadMonitorResources(target);
-                                Log.Information("Auto-unloaded wallpaper on {Monitor} after {Seconds}s idle",
-                                    monitor.DisplayName, (int)elapsed.TotalSeconds);
-                            }
-                            _pausedSince.Remove(target);
-                        }
-                    }
-                }
+                _monitorPaused[target] = shouldPause;
             }
         }
         catch (Exception ex)
@@ -272,17 +250,47 @@ public sealed class PlaybackService : IPlaybackService
         return true;
     }
 
-    private static TimeSpan? GetUnloadDelay(UnloadDelay delay) => delay switch
+    private bool IsCovered(MonitorInfo monitor, PauseRule rule)
     {
-        UnloadDelay.Never => null,
-        UnloadDelay.ThirtySeconds => TimeSpan.FromSeconds(30),
-        UnloadDelay.OneMinute => TimeSpan.FromMinutes(1),
-        UnloadDelay.FiveMinutes => TimeSpan.FromMinutes(5),
-        UnloadDelay.FifteenMinutes => TimeSpan.FromMinutes(15),
-        UnloadDelay.ThirtyMinutes => TimeSpan.FromMinutes(30),
-        UnloadDelay.OneHour => TimeSpan.FromHours(1),
-        _ => null
-    };
+        if (rule == PauseRule.Never) return false;
+        if (rule == PauseRule.OnAnyFocused) return IsAnyWindowFocusedOnMonitor(monitor);
+        if (rule == PauseRule.OnCompletelyCovered) return FullscreenDetector.IsCovered(monitor.WorkArea);
+        _fullscreenDetector.Check(monitor.Bounds, monitor.WorkArea, monitor.Handle,
+            out bool fullscreen, out bool maximized);
+        return fullscreen || (rule == PauseRule.OnMaximized && maximized);
+    }
+
+    private AppPlaybackAction? ForegroundRule(MonitorInfo monitor, PerformanceSettings settings)
+    {
+        if (settings.AppRules is not { Count: > 0 } || _foregroundApp(monitor) is not { } app) return null;
+        foreach (var (name, action) in settings.AppRules)
+            if (name.Equals(app, StringComparison.OrdinalIgnoreCase)) return action;
+        return null;
+    }
+
+    private string? GetForegroundApp(MonitorInfo monitor)
+    {
+        if (!IsAnyWindowFocusedOnMonitor(monitor)) return null;
+        var window = Desktop.NativeMethods.GetForegroundWindow();
+        Desktop.NativeMethods.GetWindowThreadProcessId(window, out uint pid);
+        if (window != _lastWindow || pid != _lastPid)
+        {
+            _lastWindow = window;
+            _lastPid = pid;
+            _lastApp = null;
+            try
+            {
+                using var process = System.Diagnostics.Process.GetProcessById((int)pid);
+                _lastApp = process.ProcessName + ".exe";
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                // The foreground process exited or Windows restricted access.
+                return null;
+            }
+        }
+        return _lastApp;
+    }
 
     public void Dispose()
     {

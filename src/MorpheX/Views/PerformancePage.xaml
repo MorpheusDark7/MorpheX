@@ -1,0 +1,125 @@
+<Page x:Class="MorpheX.PerformancePage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <Page.Resources>
+        <Style x:Key="Panel" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="9"/>
+            <Setter Property="Padding" Value="16,14"/>
+        </Style>
+        <Style x:Key="Mode" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="3,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Surface" BorderThickness="1" CornerRadius="7" Padding="5,10"
+                                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                            <ContentPresenter HorizontalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource MxAccentSubtleBrush}"/>
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource MxAccentBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Label" TargetType="TextBlock" BasedOn="{StaticResource SettingLabelStyle}">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,0,16,0"/>
+        </Style>
+    </Page.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="28,20,28,32">
+        <StackPanel MaxWidth="860">
+            <TextBlock Text="Performance" Style="{StaticResource PageTitleStyle}"/>
+            <TextBlock Text="Choose when video wallpapers pause. The last frame stays visible."
+                       Style="{StaticResource PageSubtitleStyle}" Margin="0,3,0,22"/>
+            <Border Style="{StaticResource Panel}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,12">
+                        <TextBlock x:Name="ModeStatus" DockPanel.Dock="Right" Style="{StaticResource SettingDescriptionStyle}"/>
+                        <TextBlock Text="Playback mode" FontWeight="SemiBold" Style="{StaticResource Label}"/>
+                    </DockPanel>
+                    <UniformGrid Columns="3" Margin="-3,0">
+                        <RadioButton x:Name="Efficiency" ToolTip="Pause when any app is in front" Content="Efficiency" Style="{StaticResource Mode}" Click="Preset_Click"/>
+                        <RadioButton x:Name="Balanced" ToolTip="Pause for fullscreen and maximized apps" Content="Balanced" Style="{StaticResource Mode}" Click="Preset_Click"/>
+                        <RadioButton x:Name="Quality" ToolTip="Keep playing on battery and behind maximized windows" Content="More motion" Style="{StaticResource Mode}" Click="Preset_Click"/>
+                    </UniformGrid>
+                    <TextBlock x:Name="Summary" Style="{StaticResource SettingDescriptionStyle}" Margin="0,12,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="Automatic pause" Style="{StaticResource SectionHeaderStyle}"/>
+            <Border Style="{StaticResource Panel}">
+                <StackPanel>
+                    <DockPanel>
+                        <ComboBox x:Name="WindowRule" DockPanel.Dock="Right" Width="230"
+                                  AutomationProperties.Name="Pause on this display when" />
+                        <TextBlock Text="Pause for" Style="{StaticResource Label}"/>
+                    </DockPanel>
+                    <StackPanel x:Name="DisplayRows"/>
+                    <Border Height="1" Margin="0,14" Background="{DynamicResource DividerStrokeColorDefaultBrush}"/>
+                    <DockPanel>
+                        <ui:ToggleSwitch x:Name="Battery" DockPanel.Dock="Right" Click="Option_Click" AutomationProperties.Name="Pause on battery"/>
+                        <TextBlock Text="On battery power" Style="{StaticResource Label}"/>
+                    </DockPanel>
+                    <DockPanel Margin="0,12,0,0">
+                        <ui:ToggleSwitch x:Name="Saver" DockPanel.Dock="Right" Click="Option_Click" AutomationProperties.Name="Pause in energy saver"/>
+                        <TextBlock Text="When Windows energy saver is on" Style="{StaticResource Label}"/>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+            <TextBlock Text="Videos always pause when you lock your PC or the screen goes to sleep."
+                       Style="{StaticResource SettingDescriptionStyle}" Margin="2,8,0,0"/>
+
+            <TextBlock Text="App exceptions" Style="{StaticResource SectionHeaderStyle}"/>
+            <Border Style="{StaticResource Panel}">
+                <StackPanel>
+                    <DockPanel>
+                        <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon Add24}" Content="Add app" Click="AddApp_Click"/>
+                        <TextBlock Text="Override the display rule while an app is in front. Power rules still apply."
+                                   Margin="0,0,18,0" VerticalAlignment="Center" Style="{StaticResource SettingDescriptionStyle}"/>
+                    </DockPanel>
+                    <StackPanel x:Name="AppRows"/>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="Video" Style="{StaticResource SectionHeaderStyle}"/>
+            <Border Style="{StaticResource Panel}">
+                <StackPanel>
+                    <DockPanel>
+                        <ui:ToggleSwitch x:Name="Resume" DockPanel.Dock="Right" Click="Option_Click" AutomationProperties.Name="Resume from the last position"/>
+                        <TextBlock Text="Resume from the last position" Style="{StaticResource Label}"/>
+                    </DockPanel>
+                    <Border Height="1" Margin="0,14" Background="{DynamicResource DividerStrokeColorDefaultBrush}"/>
+                    <DockPanel>
+                        <ui:ToggleSwitch x:Name="Acceleration" DockPanel.Dock="Right" Click="Acceleration_Click" AutomationProperties.Name="Hardware acceleration"/>
+                        <StackPanel Margin="0,0,18,0">
+                            <TextBlock Text="Hardware acceleration" Style="{StaticResource Label}"/>
+                            <TextBlock Text="Uses the GPU for video playback. Turn off if you see glitches."
+                                       Style="{StaticResource SettingDescriptionStyle}"/>
+                        </StackPanel>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+            <TextBlock Text="For large videos, right-click a wallpaper in Library and choose Optimize video."
+                       Style="{StaticResource SettingDescriptionStyle}" Margin="2,8,0,0"/>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

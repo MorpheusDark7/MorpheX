@@ -20,9 +20,14 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
-        if (args is ["--memory-check"] or ["--memory-check", "--video" or "--one-video" or "--vlc"])
+        if (args is ["--memory-check"] or ["--memory-check", "--video" or "--one-video" or "--software"])
         {
-            MemoryChecks.Run(args.Length == 1 ? 0 : args[1] == "--one-video" ? 1 : 2, !args.Contains("--vlc"));
+            MemoryChecks.Run(args.Length == 1 ? 0 : args[1] == "--one-video" ? 1 : 2, !args.Contains("--software"));
+            return;
+        }
+        if (args is ["--performance-check"])
+        {
+            PerformanceChecks.Run();
             return;
         }
         if (args is ["--startup-check"])
@@ -159,6 +164,21 @@ internal static class Program
         var folder = Directory.CreateTempSubdirectory("MorpheX-Profiles-");
         try
         {
+            const string previous = """
+                {"settingsVersion":1,"playback":{"useWindowsPlayer":false,"playbackRate":0.75},
+                 "performance":{"pauseRule":"onFullscreen","pauseOnBattery":false,"unloadPausedAfter":"oneMinute"}}
+                """;
+            var old = new SettingsService(folder.FullName);
+            string oldPath = Path.Combine(folder.FullName, "settings.json");
+            await File.WriteAllTextAsync(oldPath, previous);
+            await old.LoadAsync();
+            await old.SaveAsync();
+            if (old.Settings.Performance.PauseRule != PauseRule.OnFullscreen || old.Settings.Performance.PauseOnBattery ||
+                old.Settings.Playback.PlaybackRate != .75f || await File.ReadAllTextAsync(oldPath + ".v1.bak") != previous ||
+                (await File.ReadAllTextAsync(oldPath)).Contains("unloadPausedAfter"))
+                throw new InvalidOperationException("Playback migration lost old rules or left the unload timer enabled.");
+            File.Delete(oldPath + ".pre-layout.bak");
+
             const string original = "{\"widgets\":{\"clockFontMode\":2,\"clockX\":144,\"notesText\":\"original\"}}";
             string file = Path.Combine(folder.FullName, "settings.json");
             await File.WriteAllTextAsync(file, original);

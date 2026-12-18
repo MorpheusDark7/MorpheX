@@ -19,16 +19,14 @@ public enum PerformancePreset
 
     Balanced,
 
-    MaximumEfficiency
+    MaximumEfficiency,
+
+    Custom
 }
 
-public enum UnloadDelay
+public enum AppPlaybackAction
 {
-    Never,
-    FiveMinutes,
-    FifteenMinutes,
-    ThirtyMinutes,
-    OneHour,
-    ThirtySeconds,
-    OneMinute
+    Pause,
+    KeepPlaying,
+    Mute
 }

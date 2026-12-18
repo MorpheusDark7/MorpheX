@@ -16,7 +16,7 @@
                 Style="{StaticResource PageTitleStyle}"
                 Margin="0,0,0,2" />
             <TextBlock
-                Text="Manage startup, playback rules and updates."
+                Text="Manage startup, appearance, playlists and updates."
                 Style="{StaticResource PageSubtitleStyle}"
                 Margin="0,0,0,24" />
 
@@ -73,92 +73,6 @@
                     <ComboBoxItem Content="Dark Mode" Tag="Dark" />
                     <ComboBoxItem Content="Light Mode" Tag="Light" />
                 </ComboBox>
-            </ui:CardControl>
-
-            <TextBlock Text="Performance" Style="{StaticResource SectionHeaderStyle}" />
-
-            <ui:CardControl Margin="0,0,0,5">
-                <ui:CardControl.Header>
-                    <StackPanel>
-                        <TextBlock Text="Hardware acceleration" Style="{StaticResource SettingLabelStyle}" />
-                        <TextBlock Text="Allow GPU decoding. Turn off to use VLC with CPU decoding." Style="{StaticResource SettingDescriptionStyle}" />
-                    </StackPanel>
-                </ui:CardControl.Header>
-                <ui:ToggleSwitch x:Name="HardwareAccelerationToggle"
-                              Checked="Decoder_Toggled" Unchecked="Decoder_Toggled" />
-            </ui:CardControl>
-
-            <ui:CardControl Margin="0,0,0,5"
-                            Visibility="{Binding IsChecked, ElementName=HardwareAccelerationToggle, Converter={StaticResource BoolToVis}}">
-                <ui:CardControl.Header>
-                    <StackPanel Margin="0,0,16,0">
-                        <TextBlock Text="Use Windows playback for MP4" Style="{StaticResource SettingLabelStyle}" />
-                        <TextBlock Text="Turn off to use VLC. Color adjustments, idle dimming and unsupported videos use VLC automatically."
-                                   Style="{StaticResource SettingDescriptionStyle}" />
-                    </StackPanel>
-                </ui:CardControl.Header>
-                <ui:ToggleSwitch x:Name="WindowsPlayerToggle" AutomationProperties.Name="Use Windows playback for MP4"
-                                 Checked="Decoder_Toggled" Unchecked="Decoder_Toggled" />
-            </ui:CardControl>
-
-            <ui:CardControl Margin="0,0,0,5">
-                <ui:CardControl.Header>
-                    <StackPanel>
-                        <TextBlock Text="Pause wallpaper" Style="{StaticResource SettingLabelStyle}" />
-                        <TextBlock Text="When to pause playback to save resources" Style="{StaticResource SettingDescriptionStyle}" />
-                    </StackPanel>
-                </ui:CardControl.Header>
-                <ComboBox x:Name="PauseRuleCombo"
-                          Width="210"
-                          SelectionChanged="PauseRuleCombo_SelectionChanged">
-                    <ComboBoxItem Content="Never" Tag="Never" />
-                    <ComboBoxItem Content="On fullscreen app" Tag="OnFullscreen" />
-                    <ComboBoxItem Content="On maximized window" Tag="OnMaximized" />
-                    <ComboBoxItem Content="On any focused window" Tag="OnAnyFocused" />
-                    <ComboBoxItem Content="When completely covered" Tag="OnCompletelyCovered" />
-                </ComboBox>
-            </ui:CardControl>
-
-            <ui:CardControl Margin="0,0,0,5">
-                <ui:CardControl.Header>
-                    <StackPanel>
-                        <TextBlock Text="Release paused video memory" Style="{StaticResource SettingLabelStyle}"/>
-                        <TextBlock Text="Show the Windows background until playback resumes. Videos may take a moment to restart."
-                                   TextWrapping="Wrap" Style="{StaticResource SettingDescriptionStyle}"/>
-                    </StackPanel>
-                </ui:CardControl.Header>
-                <ComboBox x:Name="UnloadCombo" Width="210" AutomationProperties.Name="Release paused video memory"
-                          SelectedValuePath="Tag" SelectionChanged="UnloadCombo_SelectionChanged">
-                    <ComboBoxItem Content="Never" Tag="Never"/>
-                    <ComboBoxItem Content="After 30 seconds" Tag="ThirtySeconds"/>
-                    <ComboBoxItem Content="After 1 minute" Tag="OneMinute"/>
-                    <ComboBoxItem Content="After 5 minutes" Tag="FiveMinutes"/>
-                    <ComboBoxItem Content="After 15 minutes" Tag="FifteenMinutes"/>
-                    <ComboBoxItem Content="After 30 minutes" Tag="ThirtyMinutes"/>
-                    <ComboBoxItem Content="After 1 hour" Tag="OneHour"/>
-                </ComboBox>
-            </ui:CardControl>
-
-            <ui:CardControl Margin="0,0,0,5">
-                <ui:CardControl.Header>
-                    <StackPanel>
-                        <TextBlock Text="Pause on battery" Style="{StaticResource SettingLabelStyle}" />
-                        <TextBlock Text="Automatically pause the wallpaper when running on battery" Style="{StaticResource SettingDescriptionStyle}" />
-                    </StackPanel>
-                </ui:CardControl.Header>
-                <ui:ToggleSwitch x:Name="PauseBatteryToggle"
-                              Checked="PauseBatteryToggle_Toggled" Unchecked="PauseBatteryToggle_Toggled" />
-            </ui:CardControl>
-
-            <ui:CardControl Margin="0,0,0,5">
-                <ui:CardControl.Header>
-                    <StackPanel>
-                        <TextBlock Text="Resume video from previous position" Style="{StaticResource SettingLabelStyle}" />
-                        <TextBlock Text="Continue from where you left off after unpausing" Style="{StaticResource SettingDescriptionStyle}" />
-                    </StackPanel>
-                </ui:CardControl.Header>
-                <ui:ToggleSwitch x:Name="ResumePositionToggle"
-                              Checked="ResumePositionToggle_Toggled" Unchecked="ResumePositionToggle_Toggled" />
             </ui:CardControl>
 
             <TextBlock Text="Playlist" Style="{StaticResource SectionHeaderStyle}" />
@@ -264,6 +178,19 @@
                 </StackPanel>
             </ui:CardControl>
 
+            <ui:CardControl Margin="0,0,0,12">
+                <ui:CardControl.Header>
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="Factory reset" Style="{StaticResource SettingLabelStyle}" />
+                        <TextBlock Text="Erase all MorpheX data and restore every setting to its default."
+                                   Style="{StaticResource SettingDescriptionStyle}" />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ui:Button x:Name="ResetAppButton" Appearance="Danger" Content="Reset app"
+                           Background="#BC2724" Foreground="White" FontWeight="SemiBold"
+                           Click="ResetApp_Click" IsEnabled="{Binding IsEnabled, ElementName=CheckUpdatesBtn}"/>
+            </ui:CardControl>
+
             <Border
                 Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
@@ -342,16 +269,6 @@
                 </Grid>
             </Border>
 
-            <ui:CardControl Margin="0,12,0,0">
-                <ui:CardControl.Header>
-                    <StackPanel Margin="0,0,16,0">
-                        <TextBlock Text="Factory reset" Style="{StaticResource SettingLabelStyle}" />
-                        <TextBlock Text="Erase all MorpheX data and restore every setting to its default."
-                                   Style="{StaticResource SettingDescriptionStyle}" />
-                    </StackPanel>
-                </ui:CardControl.Header>
-                <ui:Button Content="Reset app…" Click="ResetApp_Click" IsEnabled="{Binding IsEnabled, ElementName=CheckUpdatesBtn}"/>
-            </ui:CardControl>
             <WrapPanel Margin="0,18,0,0">
                 <ui:Button Icon="{ui:SymbolIcon Document24}" Content="Privacy policy"
                            Click="Privacy_Click" Margin="0,0,8,6" />
