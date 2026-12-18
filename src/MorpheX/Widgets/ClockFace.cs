@@ -56,7 +56,7 @@ internal sealed class ClockFace : StackPanel
         bool ring = s.Layout == ClockLayout.Ring;
         bool flip = s.Layout == ClockLayout.Flip;
         _rows.Orientation = stacked ? Orientation.Vertical : Orientation.Horizontal;
-        var font = WidgetFonts.Face(s.Font, WidgetFonts.Resolve(WidgetFonts.Clock, settings.ClockFontMode));
+        var font = WidgetFonts.Face(s.Font, WidgetFonts.Resolve(WidgetFonts.Clock, settings.ClockFontMode), requireTime: true);
         var weight = FontWeight.FromOpenTypeWeight(s.Weight is >= 100 and <= 950 ? s.Weight : 300);
         bool lightCard = settings.WidgetTheme == 1 && settings.ClockShowBackground;
         var brush = WidgetFonts.Ink(s, ink);
@@ -64,7 +64,7 @@ internal sealed class ClockFace : StackPanel
             brush = lightCard || settings.ClockColorMode == 0 ? Brushes.White : ink;
         double scale = ring ? size * .63 : size;
         _hours.Configure(font, weight, scale, brush, s, flip);
-        _minutes.Configure(WidgetFonts.Face(s.MinuteFont, font), weight, scale, brush, s, flip);
+        _minutes.Configure(WidgetFonts.Face(s.MinuteFont, font, requireTime: true), weight, scale, brush, s, flip);
         _minutes.Margin = stacked ? new Thickness(0, -size * .14 + s.LineGap, 0, 0)
             : new Thickness(flip ? size * .06 : 0, 0, 0, 0);
         _minutes.Opacity = Math.Clamp(s.MinuteOpacity, .05, 1);

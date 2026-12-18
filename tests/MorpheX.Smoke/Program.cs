@@ -20,6 +20,11 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        if (args is ["--font-check", var path])
+        {
+            StoreScreenshots.CheckDisplayFont(path);
+            return;
+        }
         if (args is ["--memory-check"] or ["--memory-check", "--video" or "--one-video" or "--software"])
         {
             MemoryChecks.Run(args.Length == 1 ? 0 : args[1] == "--one-video" ? 1 : 2, !args.Contains("--software"));

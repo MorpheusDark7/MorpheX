@@ -135,7 +135,7 @@ public partial class QuoteWidget : Window
     {
         index = ((index % _lines.Length) + _lines.Length) % _lines.Length;
         _settings.QuoteIndex = index;
-        QuoteText.Text  = _lines[index];
+        QuoteText.Text = WidgetFonts.DisplayText(_settings.Design(WidgetKind.Quote).Font, _lines[index]);
         AuthorText.Text = _lines == Quotes ? "MorpheX Live" : "";
     }
 

@@ -38,6 +38,105 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
         return app;
     }
 
+    // Supply a local uppercase-only OTF or TTF. No third-party fixture is redistributed.
+    public static void CheckDisplayFont(string path)
+    {
+        var folder = Directory.CreateTempSubdirectory("MorpheX-Font-");
+        string? previous = null;
+        try
+        {
+            var app = CreateShell(folder.FullName);
+            previous = WidgetFonts.Folder;
+            WidgetFonts.Folder = Path.Combine(folder.FullName, "Typefaces");
+            var root = app.SettingsService.Settings.Widgets;
+            using var defer = app.SettingsService.DeferSavesForProfileTransition();
+            app.ProfileService = new ProfileService(app.SettingsService);
+            using var widgets = app.WidgetService = new WidgetService(root);
+            using var wallpapers = app.WallpaperService = new WallpaperService(app.MonitorService, app.SettingsService,
+                new WallpaperProviderFactory(), app.LibraryService);
+            var window = new MainWindow { ShowActivated = false, ShowInTaskbar = false,
+                WindowStartupLocation = WindowStartupLocation.Manual, Left = -8000, Top = -8000 };
+            window.Show();
+            Pump();
+            window.NavigateTo(typeof(WidgetsPage));
+            Pump();
+            var page = (WidgetsPage)window.CurrentPage!;
+            var list = (ListBox)page.FindName("FontList");
+            var status = (TextBlock)page.FindName("FontStatus");
+            var typography = (StackPanel)page.FindName("Typography");
+            var dir = Directory.CreateDirectory("dist/font-review");
+            void Capture(string name)
+            {
+                var scroll = (ScrollViewer)page.FindName("Scroll");
+                window.UpdateLayout();
+                Pump();
+                scroll.ScrollToVerticalOffset(scroll.VerticalOffset + typography.TranslatePoint(new Point(), scroll).Y);
+                for (int i = 0; i < 24; i++) { Pump(); Thread.Sleep(18); }
+                window.UpdateLayout();
+                var image = new RenderTargetBitmap((int)window.ActualWidth, (int)window.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+                image.Render(window);
+                var png = new PngBitmapEncoder();
+                png.Frames.Add(BitmapFrame.Create(image));
+                using var file = File.Create(Path.Combine(dir.FullName, name + ".png"));
+                png.Save(file);
+            }
+            foreach (var theme in new[] { "Dark", "Light" })
+            {
+                ThemeService.ApplyTheme(theme);
+                window.Width = theme == "Dark" ? 720 : 1152;
+                window.Height = 680;
+                Pump();
+                page.OpenEditor(WidgetKind.Clock);
+                var saved = root.Design(WidgetKind.Clock).Font;
+                page.ImportFont(path);
+                if (!status.Text.Contains("Clock needs") || root.Design(WidgetKind.Clock).Font != saved)
+                    throw new InvalidOperationException("An incomplete clock font changed the clock.");
+                Capture(theme + "-clock");
+                page.OpenEditor(WidgetKind.Day);
+                page.ImportFont(path);
+                Pump();
+                var key = root.Design(WidgetKind.Day).Font;
+                if (!key.StartsWith("local:") || list.Items.Count != 1 ||
+                    WidgetFonts.Browse(WidgetKind.Clock).Any(f => f.Key == key) ||
+                    !WidgetFonts.Browse(WidgetKind.Quote).Any(f => f.Key == key))
+                    throw new InvalidOperationException("Incorrect font import or list filtering. " + status.Text);
+                var fallback = new FontFamily("Segoe UI");
+                if (WidgetFonts.Face(key, fallback, true) != fallback || WidgetFonts.Face(key, fallback) == fallback)
+                    throw new InvalidOperationException("Incorrect cached font fallback.");
+                root.DayUseCustomText = true;
+                root.DayCustomText = "Friday";
+                var letters = new StackPanel();
+                DayWidget.DrawLetters(letters, root);
+                if (string.Concat(letters.Children.OfType<TextBlock>().Select(b => b.Text)) != "FRIDAY" ||
+                    root.DayCustomText != "Friday")
+                    throw new InvalidOperationException("Uppercase-only font changed saved text or lost letters.");
+                Capture(theme + "-day");
+                var star = FindStar(list) ?? throw new InvalidOperationException("Missing favorite control.");
+                if (star.ActualHeight < 32 || !star.Focusable) throw new InvalidOperationException("Clipped favorite control.");
+                star.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                Pump();
+                if (FindStar(list)?.IsChecked != root.FavoriteFonts.Contains(key))
+                    throw new InvalidOperationException("Favorite state did not refresh.");
+                Capture(theme + "-favorite");
+            }
+            Console.WriteLine("Display font import, clock fallback and favorites passed.");
+            window.Hide();
+        }
+        finally
+        {
+            if (previous != null) WidgetFonts.Folder = previous;
+            folder.Delete(recursive: true);
+        }
+
+        static ToggleButton? FindStar(DependencyObject parent)
+        {
+            if (parent is ToggleButton star && Equals(star.ToolTip, "Toggle favorite")) return star;
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+                if (FindStar(VisualTreeHelper.GetChild(parent, i)) is { } child) return child;
+            return null;
+        }
+    }
+
     public static void CheckStartup()
     {
         var folder = Directory.CreateTempSubdirectory("MorpheX-Startup-");

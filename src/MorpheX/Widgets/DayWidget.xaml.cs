@@ -67,9 +67,11 @@ public partial class DayWidget : Window
         letters.Orientation = design.Vertical ? System.Windows.Controls.Orientation.Vertical : System.Windows.Controls.Orientation.Horizontal;
         var fontFamily = WidgetFonts.Resolve(WidgetFonts.Day, settings.DayFontMode);
 
-        // Legacy Anurati installations only have uppercase glyphs.
         fontFamily = WidgetFonts.Face(design.Font, fontFamily);
-        bool isAnurati = settings.DayFontMode == 0 && design.Font == "";
+        day = WidgetFonts.DisplayText(design.Font, day);
+        bool isAnurati = (settings.DayFontMode == 0 && design.Font == "") ||
+            fontFamily.Source.EndsWith("#Anurati", StringComparison.OrdinalIgnoreCase) ||
+            fontFamily.Source.Equals("Anurati", StringComparison.OrdinalIgnoreCase);
         if (isAnurati)
         {
             day = day.ToUpperInvariant();

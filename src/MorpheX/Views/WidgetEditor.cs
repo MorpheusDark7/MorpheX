@@ -101,8 +101,9 @@ public partial class WidgetsPage
         }
         else if (_kind == K.Quote)
         {
-            var text = Sample(Design.CustomQuotes.Split('\n', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()
-                ?? "Leave a little room for the unexpected.", 34);
+            var quote = Design.CustomQuotes.Split('\n', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()
+                ?? "Leave a little room for the unexpected.";
+            var text = Sample(WidgetFonts.DisplayText(Design.Font, quote), 34);
             text.FontFamily = WidgetFonts.Face(Design.Font, WidgetFonts.Resolve(WidgetFonts.Quote, Selected.QuoteFontMode));
             text.Foreground = WidgetFonts.Ink(Design, Brushes.White);
             Preview.Content = text;
@@ -114,7 +115,7 @@ public partial class WidgetsPage
             string key = Design.Font.Length > 0 ? Design.Font : "preset:" + id;
             var selected = _fonts.Find(f => f.Key == key);
             var fallback = _fonts.Find(f => f.Key == "preset:" + id) ?? _fonts[0];
-            FontStatus.Text = selected != null ? "Selected · " + selected.Name
+            FontStatus.Text = selected != null ? "Selected · " + selected.Name + (selected.UppercaseOnly ? " · Uppercase only" : "")
                 : $"Font unavailable for text. Using {fallback.Name}.";
         }
     }
@@ -233,7 +234,7 @@ public partial class WidgetsPage
         if (Screen.PrimaryScreen is { } screen) Frame?.CenterOn(screen);
     }
 
-    private sealed record Row(string Key, string Name, FontFamily Family, string Star);
+    private sealed record Row(string Key, string Name, FontFamily Family, bool Favorite, string Preview);
     private List<FontChoice> _fonts = [];
 
     private void ReloadFonts()
@@ -250,7 +251,8 @@ public partial class WidgetsPage
         FontList.ItemsSource = _fonts.Where(f => (category == "All fonts" || f.Category == category ||
             category == "Favorites" && Root.FavoriteFonts.Contains(f.Key)) &&
             f.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
-            .Select(f => new Row(f.Key, f.Name, f.Family, Root.FavoriteFonts.Contains(f.Key) ? "★" : "☆")).ToList();
+            .Select(f => new Row(f.Key, f.Name, f.Family, Root.FavoriteFonts.Contains(f.Key),
+                !f.SupportsTime ? "WEDNESDAY" : "08:24    WEDNESDAY")).ToList();
     }
 
     private void Star_Click(object sender, RoutedEventArgs e)
@@ -281,14 +283,33 @@ public partial class WidgetsPage
     {
         var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Font files|*.ttf;*.otf", Title = "Choose a trusted font for local use" };
         if (dialog.ShowDialog() != true) return;
+        ImportFont(dialog.FileName);
+    }
+
+    internal void ImportFont(string path)
+    {
+        FontChoice choice;
         try
         {
-            Design.Font = WidgetFonts.Import(dialog.FileName).Key;
-            OpenEditor(_kind, _copy);
-            FontCategory.SelectedItem = "Imported";
-            RefreshSelection();
-            QueueSave();
+            choice = WidgetFonts.Import(path);
         }
-        catch (Exception ex) { FontStatus.Text = "Could not import font. " + ex.Message; }
+        catch (Exception ex)
+        {
+            FontStatus.Text = ex is System.IO.InvalidDataException ? ex.Message
+                : "Could not open this font. Choose a readable TTF or OTF file.";
+            return;
+        }
+        if (_kind == K.Clock && !choice.SupportsTime)
+        {
+            FontStatus.Text = $"{choice.Name} imported for Weekday and Quote. Clock needs digits and a colon.";
+            return;
+        }
+        Design.Font = choice.Key;
+        double offset = Scroll.VerticalOffset;
+        OpenEditor(_kind, _copy);
+        FontCategory.SelectedItem = "Imported";
+        FontList.SelectedItem = FontList.Items.OfType<Row>().FirstOrDefault(row => row.Key == choice.Key);
+        if (FontList.SelectedItem != null) FontList.ScrollIntoView(FontList.SelectedItem);
+        Scroll.ScrollToVerticalOffset(offset);
     }
 }
