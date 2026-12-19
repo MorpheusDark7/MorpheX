@@ -84,7 +84,10 @@ internal static class PlaybackChecks
             using var service = new WallpaperService(monitors, settings, factory);
             AttachTestParent(service, parent);
             settings.Settings.Performance.PauseOnEnergySaver = false;
-            bool otherAudio = false;
+            if (settings.Settings.Audio.MuteOnOtherAudio)
+                throw new InvalidOperationException("Automatic mute must be opt-in for new profiles.");
+            settings.Settings.Audio.MuteOnOtherAudio = true;
+            uint otherAudio = 0;
             using var playback = new PlaybackService(service, monitors, settings, () => otherAudio,
                 monitor => monitor.DeviceId == "left" ? "Example.exe" : null);
             var items = new[] { "golden-hour", "silk-current" }.Select(name => new WallpaperInfo
@@ -174,11 +177,18 @@ internal static class PlaybackChecks
                 if (players[0].AudioEnabled || !players[1].AudioEnabled || service.IsMonitorMuted("left"))
                     throw new InvalidOperationException("Temporary mute changed user preferences.");
                 settings.Settings.Performance.AppRules.Clear();
-                otherAudio = true;
+                otherAudio = 42;
+                playback.PollNow();
+                Wait(250);
+                if (players.Any(p => !p.AudioEnabled)) throw new InvalidOperationException("Brief notification muted wallpaper.");
+                Wait(800);
                 playback.PollNow();
                 Wait(250);
                 if (players.Any(p => p.AudioEnabled)) throw new InvalidOperationException("Auto mute failed.");
-                otherAudio = false;
+                otherAudio = 0;
+                playback.PollNow();
+                Wait(250);
+                if (players.Any(p => p.AudioEnabled)) throw new InvalidOperationException("Short gap in speech unmuted wallpaper.");
                 settings.Settings.Audio.MuteOnOtherAudio = false;
                 playback.PollNow();
                 Wait(250);
@@ -210,7 +220,9 @@ internal static class PlaybackChecks
                     if (players.Any(p => !p.IsWindowsPlayer || p.RenderedFrames == 0))
                         throw new InvalidOperationException("Windows playback failed after resume.");
                     players[0].SetVlcAdjust(.8f, 1, 1, 0);
-                    Wait(1600);
+                    var switching = Stopwatch.StartNew();
+                    while (switching.ElapsedMilliseconds < 8000 &&
+                           (players[0].IsWindowsPlayer || players[0].PlaybackPosition <= TimeSpan.Zero)) Wait(100);
                     if (players[0].IsWindowsPlayer || !players[1].IsWindowsPlayer ||
                         players[0].PlaybackPosition <= TimeSpan.Zero)
                         throw new InvalidOperationException("Effects did not switch just one display to VLC.");

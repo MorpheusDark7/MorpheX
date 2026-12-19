@@ -183,7 +183,7 @@ public sealed class LibraryService : ILibraryService
                         // Persist newly shipped items before returning. Profile bindings use
                         // these IDs, even if the user never edits the library.
                         int previousCount = _manifest.Wallpapers.Count;
-                        await SeedDefaultWallpapersInternalAsync(ct);
+                        await SeedDefaultWallpapersInternalAsync(ct, existingLibrary: true);
                         if (_manifest.Wallpapers.Count != previousCount)
                             await SaveInternalAsync(ct);
 
@@ -460,15 +460,7 @@ public sealed class LibraryService : ILibraryService
 
             _manifest.Wallpapers.Remove(wallpaper);
 
-            var fileName = Path.GetFileName(wallpaper.EffectivePath);
-            if (!string.IsNullOrEmpty(fileName) && wallpaper.Tags.Contains("Default"))
-            {
-                _manifest.DismissedDefaultWallpapers ??= new List<string>();
-                if (!_manifest.DismissedDefaultWallpapers.Contains(fileName, StringComparer.OrdinalIgnoreCase))
-                {
-                    _manifest.DismissedDefaultWallpapers.Add(fileName);
-                }
-            }
+            RememberRemoval(wallpaper);
 
             foreach (var collection in _manifest.Collections)
             {
@@ -503,18 +495,8 @@ public sealed class LibraryService : ILibraryService
         await _lock.WaitAsync(ct);
         try
         {
-            _manifest.DismissedDefaultWallpapers ??= new List<string>();
             foreach (var wallpaper in _manifest.Wallpapers)
-            {
-                var fn = Path.GetFileName(wallpaper.EffectivePath);
-                if (!string.IsNullOrEmpty(fn) && wallpaper.Tags.Contains("Default"))
-                {
-                    if (!_manifest.DismissedDefaultWallpapers.Contains(fn, StringComparer.OrdinalIgnoreCase))
-                    {
-                        _manifest.DismissedDefaultWallpapers.Add(fn);
-                    }
-                }
-            }
+                RememberRemoval(wallpaper);
 
             foreach (var wallpaper in _manifest.Wallpapers.Where(w => deleteFiles || IsOptimizedCopy(w)))
             {
@@ -901,7 +883,28 @@ public sealed class LibraryService : ILibraryService
         }
     }
 
-    private async Task SeedDefaultWallpapersInternalAsync(CancellationToken ct)
+    // Older builds did not always record removals. A missing original still in
+    // an existing library is intentional, even without a dismissal list.
+    private static readonly HashSet<string> OriginalStills = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "fluid-ribbon.jpg", "cyber-horizon.jpg", "celestial-nebula.jpg", "emerald-peaks.jpg"
+    };
+
+    private void RememberRemoval(WallpaperInfo wallpaper)
+    {
+        var name = Path.GetFileName(wallpaper.SourcePath);
+        if (string.IsNullOrEmpty(name)) return;
+        // A user can rename a wallpaper and edit its tags. Use its source, so
+        // importing a personal file with a matching name doesn't dismiss a sample.
+        var directory = Path.GetDirectoryName(wallpaper.SourcePath);
+        if (!string.Equals(Path.GetFileName(directory), "DefaultWallpapers", StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(Path.GetFileName(Path.GetDirectoryName(directory)), "Assets", StringComparison.OrdinalIgnoreCase))
+            return;
+        if (!_manifest.DismissedDefaultWallpapers.Contains(name, StringComparer.OrdinalIgnoreCase))
+            _manifest.DismissedDefaultWallpapers.Add(name);
+    }
+
+    private async Task SeedDefaultWallpapersInternalAsync(CancellationToken ct, bool existingLibrary = false)
     {
         try
         {
@@ -921,7 +924,8 @@ public sealed class LibraryService : ILibraryService
             foreach (var filePath in files)
             {
                 var fileName = Path.GetFileName(filePath);
-                if (_manifest.DismissedDefaultWallpapers.Contains(fileName, StringComparer.OrdinalIgnoreCase))
+                if ((existingLibrary && OriginalStills.Contains(fileName)) ||
+                    _manifest.DismissedDefaultWallpapers.Contains(fileName, StringComparer.OrdinalIgnoreCase))
                 {
                     continue;
                 }

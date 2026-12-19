@@ -66,10 +66,30 @@ internal static class Program
         if (PlaylistService.StepIndex(0, 3, true) != 2 || PlaylistService.StepIndex(1, 3, true) != 0 ||
             PlaylistService.StepIndex(2, 3, false) != 0 || PlaylistService.StepIndex(-1, 3, false) != 0)
             throw new InvalidOperationException("Wallpaper step direction or wraparound failed.");
+        CheckAudioRule();
         CheckDisplayLayouts();
         CheckWallpaperHost();
         CheckTrayClocks();
         Console.WriteLine("MorpheX smoke checks passed.");
+    }
+
+    private static void CheckAudioRule()
+    {
+        uint other = (uint)Environment.ProcessId + 1;
+        if (AudioPeakMeter.IsExternalSession(0, (uint)Environment.ProcessId, 1) ||
+            AudioPeakMeter.IsExternalSession(0x0889000D, other, 1) ||
+            AudioPeakMeter.IsExternalSession(0, 0, 1) || AudioPeakMeter.IsExternalSession(0, other, 0) ||
+            !AudioPeakMeter.IsExternalSession(0, other, 1))
+            throw new InvalidOperationException("Audio session ownership or activity was ignored.");
+        var rule = new AudioMuteRule();
+        if (rule.Sample(other, 1000) || rule.Sample(other, 1010) || rule.Sample(0, 2000) ||
+            rule.Sample(other, 3000) || rule.Sample(other + 1, 4000) || !rule.Sample(other + 1, 5000) ||
+            !rule.Sample(0, 8000) || !rule.Sample(other + 1, 8500) || !rule.Sample(0, 12000) || rule.Sample(0, 12500))
+            throw new InvalidOperationException("Audio auto-mute cycled during speech or ignored the quiet period.");
+        rule.Sample(other, 13000);
+        rule.Sample(other, 14000);
+        rule.Reset();
+        if (rule.Sample(other, 14100)) throw new InvalidOperationException("Old profile left a temporary mute.");
     }
 
     private static void CheckDisplayLayouts()
@@ -159,12 +179,31 @@ internal static class Program
             if (!ids.SequenceEqual(library.Wallpapers.Select(w => w.Id)))
                 throw new InvalidOperationException("Sample IDs changed on reload.");
 
+            videos[0].Tags.Clear();
             await library.RemoveWallpaperAsync(videos[0].Id);
             var reopened = new LibraryService(folder.FullName);
             await reopened.LoadAsync();
             if (reopened.Wallpapers.Count != ids.Length - 1 ||
                 reopened.Wallpapers.Any(w => w.SourcePath == videos[0].SourcePath))
                 throw new InvalidOperationException("Sample removal did not persist.");
+
+            // Recreate a pre-dismissal library with only one of the original four stills retained.
+            var path = Path.Combine(folder.FullName, "library.json");
+            var legacy = System.Text.Json.Nodes.JsonNode.Parse(await File.ReadAllTextAsync(path))!;
+            legacy.AsObject().Remove("dismissedDefaultWallpapers");
+            var rows = legacy["wallpapers"]!.AsArray();
+            var kept = rows.Single(w => Path.GetFileName((string?)w!["sourcePath"]) == "fluid-ribbon.jpg")!;
+            string keptId = (string)kept["id"]!;
+            rows.Clear();
+            rows.Add(kept);
+            await File.WriteAllTextAsync(path, legacy.ToJsonString());
+            await reopened.LoadAsync();
+            if (reopened.Wallpapers.Count != 5 || !reopened.Wallpapers.Any(w => w.Id == keptId))
+                throw new InvalidOperationException("Updating an old library resurrected removed stills or replaced a retained item.");
+            await reopened.ClearAllWallpapersAsync();
+            await reopened.LoadAsync();
+            if (reopened.Wallpapers.Count != 0)
+                throw new InvalidOperationException("Updating a cleared library brought samples back.");
         }
         finally
         {

@@ -30,9 +30,9 @@ public sealed class PlaybackService : IPlaybackService
     private readonly ISettingsService _settingsService;
     private readonly FullscreenDetector _fullscreenDetector = new();
     private bool _locked, _displayOff;
-    private readonly Func<bool>? _otherAudio;
+    private readonly Func<uint>? _otherAudio;
     private readonly Func<MonitorInfo, string?> _foregroundApp;
-    private long _muteUntil;
+    private readonly AudioMuteRule _audioRule = new();
     private nint _lastWindow;
     private uint _lastPid;
     private string? _lastApp;
@@ -51,7 +51,7 @@ public sealed class PlaybackService : IPlaybackService
 
     public PlaybackService(IWallpaperService wallpaperService,
                             IMonitorService monitorService,
-                            ISettingsService settingsService, Func<bool>? otherAudio = null,
+                            ISettingsService settingsService, Func<uint>? otherAudio = null,
                             Func<MonitorInfo, string?>? foregroundApp = null)
     {
         _otherAudio = otherAudio;
@@ -116,7 +116,7 @@ public sealed class PlaybackService : IPlaybackService
 
     public void RefreshAfterProfileChange()
     {
-        _muteUntil = 0;
+        _audioRule.Reset();
         PollNow();
     }
 
@@ -135,6 +135,7 @@ public sealed class PlaybackService : IPlaybackService
 
             if (!_wallpaperService.IsAnyPlaying && !_monitorPaused.Values.Any(v => v))
             {
+                _audioRule.Reset();
                 return;
             }
 
@@ -142,10 +143,18 @@ public sealed class PlaybackService : IPlaybackService
             bool pauseAll = _isManuallyPaused || _locked || _displayOff || BatteryDetector.ShouldPause(settings);
             var audio = _settingsService.Settings.Audio;
             bool checkAudio = !pauseAll && audio.Enabled && audio.MuteOnOtherAudio;
-            bool sampledAudio = false;
-            bool muteAll = false;
-
+            // Evaluate once for all screens. A muted first screen must not affect
+            // detection on a second one, and a span has only one audio source.
             bool spanned = _wallpaperService.GetActiveWallpaper(IWallpaperService.SpanDeviceId) != null;
+            bool eligible = checkAudio && _monitorService.Monitors.Any(m =>
+            {
+                string id = spanned ? IWallpaperService.SpanDeviceId : m.DeviceId;
+                return _wallpaperService.GetActiveWallpaper(id)?.Type is WallpaperType.Video or WallpaperType.Scene &&
+                       !_wallpaperService.IsMonitorMuted(id) && _wallpaperService.GetMonitorVolume(id) > 0;
+            });
+            if (!eligible) _audioRule.Reset();
+            bool muteAll = eligible && _audioRule.Sample(_otherAudio?.Invoke() ?? 0, Environment.TickCount64);
+
             var monitors = _monitorService.Monitors;
             foreach (var id in _monitorPaused.Keys.Where(id => spanned
                          ? id != IWallpaperService.SpanDeviceId
@@ -170,13 +179,6 @@ public sealed class PlaybackService : IPlaybackService
                         _wallpaperService.ResumeMonitor(target);
                     _wallpaperService.SetTemporaryMute(target, false);
                     continue;
-                }
-                if (checkAudio && !sampledAudio && active.Type == WallpaperType.Video &&
-                    !_wallpaperService.IsMonitorMuted(target))
-                {
-                    sampledAudio = true;
-                    if (_otherAudio?.Invoke() == true) _muteUntil = Environment.TickCount64 + 2500;
-                    muteAll = Environment.TickCount64 < _muteUntil;
                 }
                 var appRule = pauseAll ? null : ForegroundRule(monitor, settings);
                 bool shouldPause = pauseAll || (appRule.HasValue
@@ -297,5 +299,30 @@ public sealed class PlaybackService : IPlaybackService
         if (_disposed) return;
         _disposed = true;
         Stop();
+    }
+}
+
+// One-second polling is shared with playback rules. Extra PollNow calls from
+// controls cannot turn a single notification into two independent observations.
+internal sealed class AudioMuteRule
+{
+    private uint _candidate;
+    private long _firstSeen;
+    private long _muteUntil;
+
+    public void Reset() => (_candidate, _firstSeen, _muteUntil) = (0, 0, 0);
+
+    public bool Sample(uint processId, long now)
+    {
+        if (processId == 0)
+            _candidate = 0;
+        else if (now < _muteUntil)
+            _muteUntil = now + 4000;
+        else if (processId != _candidate || now - _firstSeen > 2200)
+            (_candidate, _firstSeen) = (processId, now);
+        else if (now - _firstSeen >= 750)
+            _muteUntil = now + 4000;
+
+        return now < _muteUntil;
     }
 }

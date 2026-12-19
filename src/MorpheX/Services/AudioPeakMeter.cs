@@ -62,7 +62,12 @@ public sealed class AudioPeakMeter : IDisposable
 
     // Endpoint peaks include our own wallpapers. Check individual sessions only
     // when wallpaper audio is enabled, and leave the visualizer meter untouched.
-    internal static bool OtherAppIsAudible()
+    internal static bool IsExternalSession(int result, uint pid, int state) =>
+        // AUDCLNT_S_NO_SINGLE_PROCESS only identifies the creator of a shared
+        // session. It cannot tell us whether the wallpaper is the sound source.
+        result == 0 && pid != 0 && pid != Environment.ProcessId && state == 1;
+
+    internal static uint AudibleAppId()
     {
         IMMDeviceEnumerator? devices = null;
         IMMDevice? output = null;
@@ -71,22 +76,29 @@ public sealed class AudioPeakMeter : IDisposable
         try
         {
             devices = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
-            if (devices.GetDefaultAudioEndpoint(0, 1, out output) < 0) return false;
+            if (devices.GetDefaultAudioEndpoint(0, 1, out output) < 0) return 0;
             var id = typeof(ISessionManager).GUID;
-            if (output.Activate(ref id, 23, IntPtr.Zero, out manager) < 0) return false;
+            if (output.Activate(ref id, 23, IntPtr.Zero, out manager) < 0) return 0;
             ((ISessionManager)manager).GetSessionEnumerator(out sessions);
             sessions.GetCount(out int count);
             for (int i = 0; i < count; i++)
             {
-                sessions.GetSession(i, out object session);
+                object? session = null;
                 try
                 {
-                    if (session is ISessionControl control &&
-                        control.GetProcessId(out uint pid) >= 0 && pid != Environment.ProcessId &&
-                        session is IAudioMeterInformation meter &&
-                        meter.GetPeakValue(out float peak) == 0 && peak > .001f) return true;
+                    sessions.GetSession(i, out session);
+                    if (session is not ISessionControl control || control.GetState(out int state) != 0 ||
+                        !IsExternalSession(control.GetProcessId(out uint pid), pid, state)) continue;
+
+                    // Session peaks can include sound before the Windows mixer
+                    // applies mute or attenuation. Check both before ducking.
+                    if (session is IAudioMeterInformation meter && meter.GetPeakValue(out float peak) == 0 &&
+                        peak > .005f && session is ISimpleAudioVolume volume &&
+                        volume.GetMute(out bool muted) == 0 && !muted && volume.GetMasterVolume(out float level) == 0 &&
+                        peak * level > .005f) return pid;
                 }
-                finally { Marshal.ReleaseComObject(session); }
+                catch (COMException) { /* A session closed while the list was being sampled. */ }
+                finally { if (session != null) Marshal.ReleaseComObject(session); }
             }
         }
         catch (COMException) { /* The output device can disappear mid-sample. */ }
@@ -97,7 +109,7 @@ public sealed class AudioPeakMeter : IDisposable
             if (output != null) Marshal.ReleaseComObject(output);
             if (devices != null) Marshal.ReleaseComObject(devices);
         }
-        return false;
+        return 0;
     }
 
     [ComImport, Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -118,7 +130,7 @@ public sealed class AudioPeakMeter : IDisposable
     [ComImport, Guid("BFB7FF88-7239-4FC9-8FA2-07C950BE9C6D"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface ISessionControl
     {
-        void GetState();
+        [PreserveSig] int GetState(out int state);
         void GetDisplayName();
         void SetDisplayName();
         void GetIconPath();
@@ -130,6 +142,15 @@ public sealed class AudioPeakMeter : IDisposable
         void GetSessionIdentifier();
         void GetSessionInstanceIdentifier();
         [PreserveSig] int GetProcessId(out uint processId);
+    }
+
+    [ComImport, Guid("87CE5498-68D6-44E5-9215-6DA47EF883D8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface ISimpleAudioVolume
+    {
+        void SetMasterVolume(float level, IntPtr context);
+        [PreserveSig] int GetMasterVolume(out float level);
+        void SetMute([MarshalAs(UnmanagedType.Bool)] bool mute, IntPtr context);
+        [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool muted);
     }
 
     #region COM Interfaces

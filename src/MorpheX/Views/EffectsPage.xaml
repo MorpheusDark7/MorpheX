@@ -144,8 +144,12 @@
 
                 <ui:CardControl Margin="0,0,0,16">
                     <ui:CardControl.Header>
-                        <TextBlock Text="Mute wallpaper when another app plays audio" TextWrapping="Wrap"
-                                   Style="{StaticResource SettingLabelStyle}" />
+                        <StackPanel>
+                            <TextBlock Text="Mute wallpaper when another app plays audio" TextWrapping="Wrap"
+                                       Style="{StaticResource SettingLabelStyle}" />
+                            <TextBlock Text="Ignores brief sounds. Wallpaper audio returns after four seconds of quiet."
+                                       TextWrapping="Wrap" Style="{StaticResource SettingDescriptionStyle}" />
+                        </StackPanel>
                     </ui:CardControl.Header>
                     <ui:ToggleSwitch x:Name="AutoMuteToggle" AutomationProperties.Name="Mute when another app plays audio"
                                      Click="AutoMute_Click" />

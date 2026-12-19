@@ -183,7 +183,7 @@ internal static class PerformanceChecks
             window.Hide();
             app.MonitorService.Dispose();
             Console.WriteLine("Checked Performance, About, audio and video dialogs in both themes.");
-            _ = AudioPeakMeter.OtherAppIsAudible();
+            _ = AudioPeakMeter.AudibleAppId();
             var work = Task.Run(async () =>
             {
                 if (new VideoSize(2160, 3840, 60, 1).Limit(1080) != new VideoSize(1080, 1920, 30, 1) ||

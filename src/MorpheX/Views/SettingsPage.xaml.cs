@@ -145,7 +145,7 @@ public partial class SettingsPage : Page
         PlaylistSkipPausedToggle.IsChecked = settings.Playlist.SkipWhenPaused;
 
         var version = Assembly.GetExecutingAssembly().GetName().Version;
-        VersionText.Text = $"Version {version?.ToString(3) ?? "1.5.0"}";
+        VersionText.Text = $"Version {version?.ToString(3) ?? "1.5.1"}";
 
         if (app.AvailableUpdate != null && _pendingUpdate == null && CheckUpdatesBtn.IsEnabled)
         {

@@ -167,7 +167,7 @@ public partial class App : Application
             Log.Error("Failed to initialize desktop wallpaper integration");
         }
 
-        PlaybackService = new PlaybackService(WallpaperService, MonitorService, SettingsService, AudioPeakMeter.OtherAppIsAudible);
+        PlaybackService = new PlaybackService(WallpaperService, MonitorService, SettingsService, AudioPeakMeter.AudibleAppId);
         WallpaperService.AudioEnabledChanged += (_, _) => PlaybackService.PollNow();
         PlaybackService.Start();
 

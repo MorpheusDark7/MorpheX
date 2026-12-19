@@ -366,7 +366,7 @@ public sealed class AudioSettings
 {
     public bool Enabled { get; set; } = false;
     public int Volume { get; set; } = 50;
-    public bool MuteOnOtherAudio { get; set; } = true;
+    public bool MuteOnOtherAudio { get; set; }
 }
 
 public sealed class PerformanceSettings

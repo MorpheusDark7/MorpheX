@@ -70,6 +70,8 @@ Open **Widgets**, select a preview and choose **Add to desktop**. Use **Duplicat
 
 Each profile remembers its widgets and copies, positions, sizes, fonts, shapes, locks, notes, display assignments, scaling, effects, playback, audio and playlist settings. The library, app theme, startup preferences and shortcuts are shared. Former widgets-only profiles use their last saved wallpaper assignments when available. An unassigned display or missing file shows the Windows background. Switching profiles never deletes the underlying wallpaper files.
 
+**Library updates.** Original stills missing from an existing library stay removed during upgrades. A fresh installation or factory reset includes the full starter library.
+
 **Updating from 0.x.** Existing widget sizes, spacing, copies and locks carry over. The first upgrade saves a local copy of your old settings in `%APPDATA%\MorpheX\settings.json.v0.bak`. Keep that file private because it can include notes, file paths and location preferences.
 
 ## Screenshots
@@ -119,7 +121,7 @@ Start with **Balanced**. Videos pause behind fullscreen or maximized apps and on
 
 Change any pause rule to customize a mode. **Screen fully covered** includes windows snapped side by side. Expand **Per-display rules** to give a second screen its own behavior. A wallpaper spanning several displays pauses as a unit. **Add app** lets a foreground application pause the wallpaper, keep it playing or play it muted. The rule matches the executable name. Manual pause, power rules, screen sleep and locking your PC take priority.
 
-**Wallpaper audio.** Use the master switch in **Effects**, **Displays** or the tray menu. **Effects** sets the default volume and can temporarily mute wallpapers while another app plays sound. Under **Displays**, mute a screen, adjust its volume or choose **Use default** to follow the default again. Mirror plays one soundtrack on the primary screen by default and respects explicit mute choices. Span has one shared volume. The built-in videos are silent.
+**Wallpaper audio.** Use the master switch in **Effects**, **Displays** or the tray menu. **Effects** sets the default volume and can temporarily mute wallpapers while another app plays sound. Under **Displays**, mute a screen, adjust its volume or choose **Use default** to follow the default again. Mirror plays one soundtrack on the primary screen by default and respects explicit mute choices. Span has one shared volume. The built-in videos are silent. Automatic muting is optional and off for new profiles. It waits for sustained playback from another identifiable app and restores sound after four quiet seconds. Existing choices are preserved. Shared audio sessions with ambiguous ownership are ignored.
 
 Paused videos keep their last frame and playback buffers. Existing pause rules are preserved, but old timed unload and player preferences no longer apply. Hardware acceleration is on by default. MorpheX uses Windows Media Engine for compatible MP4s and switches automatically to VLC for other formats, software playback, color filters, idle dimming or playback failures.
 
