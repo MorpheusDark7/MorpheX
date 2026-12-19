@@ -10,13 +10,22 @@ namespace MorpheX.Services;
 public sealed class SystemMediaManager
 {
     private GlobalSystemMediaTransportControlsSessionManager? _sessionManager;
-    private bool _initialized;
+    private Task? _initialization;
+    private GlobalSystemMediaTransportControlsSession? _displayed;
+    public bool CanToggle { get; private set; }
+    public bool CanGoNext { get; private set; }
+    public bool CanGoBack { get; private set; }
 
     public async Task InitializeAsync()
     {
-        if (_initialized) return;
-        _initialized = true;
+        if (_sessionManager != null) return;
+        _initialization ??= ConnectAsync();
+        try { await _initialization; }
+        finally { _initialization = null; }
+    }
 
+    private async Task ConnectAsync()
+    {
         try
         {
             _sessionManager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
@@ -78,12 +87,26 @@ public sealed class SystemMediaManager
             }
 
             var session = _sessionManager?.GetCurrentSession();
+            if (session == null || session.GetPlaybackInfo()?.PlaybackStatus != GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
+            {
+                var sessions = _sessionManager?.GetSessions();
+                session = sessions?.FirstOrDefault(s => s.GetPlaybackInfo()?.PlaybackStatus ==
+                    GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing) ?? session ?? sessions?.FirstOrDefault();
+            }
             if (session != null)
             {
-                var mediaProps = await session.TryGetMediaPropertiesAsync();
+                GlobalSystemMediaTransportControlsSessionMediaProperties? mediaProps = null;
+                try { mediaProps = await session.TryGetMediaPropertiesAsync(); }
+                catch (Exception) { /* Some players expose commands without metadata. */ }
                 var playbackInfo = session.GetPlaybackInfo();
 
                 bool isPlaying = playbackInfo?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+                _displayed = session;
+                var controls = playbackInfo?.Controls;
+                CanGoBack = controls?.IsPreviousEnabled == true;
+                CanGoNext = controls?.IsNextEnabled == true;
+                CanToggle = controls != null && (controls.IsPlayPauseToggleEnabled ||
+                    (isPlaying ? controls.IsPauseEnabled : controls.IsPlayEnabled));
                 string title = mediaProps?.Title ?? "";
                 string artist = mediaProps?.Artist ?? "";
 
@@ -92,7 +115,7 @@ public sealed class SystemMediaManager
                     title = session.SourceAppUserModelId ?? "System Media";
                 }
 
-                await ReadDetails(session, mediaProps?.Thumbnail, title + "\n" + artist, isPlaying);
+                await ReadDetails(session, mediaProps?.Thumbnail, session.SourceAppUserModelId + "\n" + title + "\n" + artist, isPlaying);
                 return (title, artist, isPlaying);
             }
         }
@@ -100,59 +123,40 @@ public sealed class SystemMediaManager
         {
             // If session invalidated, allow re-initialization on next cycle
             _sessionManager = null;
-            _initialized = false;
+
         }
 
+        _displayed = null;
+        CanGoBack = CanGoNext = CanToggle = false;
         _lastTrack = null;
         Artwork = null;
         Progress = null;
         return ("", "", false);
     }
 
-    public async Task TogglePlayPauseAsync()
+    // Control the session named on the widget, even if Windows just changed focus.
+    public Task<bool> TogglePlayPauseAsync() => SendAsync(async session =>
     {
-        try
-        {
-            var session = _sessionManager?.GetCurrentSession();
-            if (session != null)
-            {
-                var info = session.GetPlaybackInfo();
-                if (info?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
-                {
-                    await session.TryPauseAsync();
-                }
-                else
-                {
-                    await session.TryPlayAsync();
-                }
-            }
-        }
-        catch { }
-    }
+        var info = session.GetPlaybackInfo();
+        if (info == null) return false;
+        var controls = info.Controls;
+        bool playing = info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+        if (playing && controls.IsPauseEnabled) return await session.TryPauseAsync();
+        if (!playing && controls.IsPlayEnabled) return await session.TryPlayAsync();
+        return controls.IsPlayPauseToggleEnabled && await session.TryTogglePlayPauseAsync();
+    });
 
-    public async Task NextTrackAsync()
-    {
-        try
-        {
-            var session = _sessionManager?.GetCurrentSession();
-            if (session != null)
-            {
-                await session.TrySkipNextAsync();
-            }
-        }
-        catch { }
-    }
+    public Task<bool> NextTrackAsync() => SendAsync(async session => await session.TrySkipNextAsync());
+    public Task<bool> PreviousTrackAsync() => SendAsync(async session => await session.TrySkipPreviousAsync());
 
-    public async Task PreviousTrackAsync()
+    private async Task<bool> SendAsync(Func<GlobalSystemMediaTransportControlsSession, Task<bool>> command)
     {
-        try
+        try { return _displayed != null && await command(_displayed); }
+        catch (Exception)
         {
-            var session = _sessionManager?.GetCurrentSession();
-            if (session != null)
-            {
-                await session.TrySkipPreviousAsync();
-            }
+            _displayed = null;
+            _sessionManager = null;
+            return false;
         }
-        catch { }
     }
 }

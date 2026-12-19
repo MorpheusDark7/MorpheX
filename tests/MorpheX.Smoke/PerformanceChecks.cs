@@ -35,6 +35,7 @@ internal static class PerformanceChecks
         {
             var app = StoreScreenshots.CreateShell(folder.FullName);
             using var defer = app.SettingsService.DeferSavesForProfileTransition();
+            app.ProfileService = new ProfileService(app.SettingsService);
             using var wallpapers = app.WallpaperService = new WallpaperService(app.MonitorService, app.SettingsService,
                 new WallpaperProviderFactory(), app.LibraryService);
             using var playback = app.PlaybackService = new PlaybackService(wallpapers, app.MonitorService, app.SettingsService);
@@ -89,7 +90,10 @@ internal static class PerformanceChecks
                     throw new InvalidOperationException("Preset changed app exceptions.");
                 scroll.ScrollToEnd();
                 Capture(window, theme + "-advanced");
+                window.NavigateTo(typeof(ProfilesPage));
+                Capture(window, theme + "-profiles");
                 window.NavigateTo(typeof(SettingsPage));
+                Capture(window, theme + "-settings");
                 PlaybackChecks.Wait(350);
                 var general = (SettingsPage)window.CurrentPage!;
                 ((ScrollViewer)general.Content).ScrollToEnd();
@@ -100,9 +104,52 @@ internal static class PerformanceChecks
                 if (effects.AutoMuteToggle.IsVisible) throw new InvalidOperationException("Inactive audio controls visible.");
                 effects.AudioEnabledToggle.IsChecked = true;
                 PlaybackChecks.Wait(100);
+                effects.VolumeSlider.Value = 45;
+                if (!effects.VolumeLabel.Text.Contains("45%")) throw new InvalidOperationException("Missing default volume.");
                 effects.AutoMuteToggle.BringIntoView();
                 Capture(window, theme + "-audio");
-                effects.AudioEnabledToggle.IsChecked = false;
+                using var tray = new TrayMenu(app);
+                tray.Populate();
+                tray.Items["Audio"]!.PerformClick();
+                if (effects.AudioEnabledToggle.IsChecked != false)
+                    throw new InvalidOperationException("Tray mute did not update Effects.");
+                window.NavigateTo(typeof(DisplaysPage));
+                PlaybackChecks.Wait(400);
+                var displays = (DisplaysPage)window.CurrentPage!;
+                tray.Populate();
+                tray.Items["Audio"]!.PerformClick();
+                if (displays.DisplayAudio.IsChecked != true)
+                    throw new InvalidOperationException("Tray unmute did not update Displays.");
+
+                // Exercise the display template without attaching a wallpaper to Explorer.
+                displays.DisplayAudio.Visibility = displays.AudioHint.Visibility = Visibility.Visible;
+                displays.DisplaysList.ItemsSource = new[] {
+                    new DisplayViewModel { DeviceId = "example", DisplayName = "Office", ActiveWallpaperString = "Example video",
+                        SpecsString = "1920 × 1080", HasAudioControls = true, Volume = 50, ShowScaling = true },
+                    new DisplayViewModel { DeviceId = "other", DisplayName = "Studio", ActiveWallpaperString = "Second video",
+                        SpecsString = "1920 × 1080", HasAudioControls = true, Volume = 23, IsMuted = true, CustomVolume = true }
+                };
+                PlaybackChecks.Wait(150);
+                DependencyObject? parent = displays.DisplayAudio;
+                while (parent != null && parent is not ScrollViewer)
+                    parent = VisualTreeHelper.GetParent(parent);
+                var displayScroll = (ScrollViewer)parent!;
+                displayScroll.ScrollToVerticalOffset(displayScroll.VerticalOffset +
+                    displays.DisplayAudio.TranslatePoint(new Point(), displayScroll).Y - 8);
+                PlaybackChecks.Wait(120);
+                var presenter = (ContentPresenter)displays.DisplaysList.ItemContainerGenerator.ContainerFromIndex(0);
+                var slider = (Slider)presenter.ContentTemplate.FindName("VolumeControl", presenter);
+                var restore = (ButtonBase)presenter.ContentTemplate.FindName("RestoreVolume", presenter);
+                if (restore.IsEnabled) throw new InvalidOperationException("Display created an unexpected volume override.");
+                slider.Value = 37;
+                Capture(window, theme + "-display-audio");
+                if (!restore.IsEnabled || wallpapers.GetMonitorVolume("example") != 37)
+                    throw new InvalidOperationException("Display slider did not set an independent volume.");
+                restore.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                if (app.SettingsService.Settings.MonitorAssignments["example"].Volume != null)
+                    throw new InvalidOperationException("Use default did not clear the override.");
+                tray.Populate();
+                tray.Items["Audio"]!.PerformClick();
                 var dialog = new OptimizeDialog(video, new VideoSize(3840, 2160, 60, 1), true)
                 {
                     Owner = window, WindowStartupLocation = WindowStartupLocation.Manual,

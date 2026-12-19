@@ -18,6 +18,7 @@ internal sealed class WindowsVideoPlayer : IDisposable
     private ScalingMode _mode;
     private double _seek;
     private double _rate = 1;
+    private float _volume = -1;
     private CancellationTokenSource? _deadline;
     private IntPtr _curtain;
     private bool _fading;
@@ -134,6 +135,7 @@ internal sealed class WindowsVideoPlayer : IDisposable
             if (code == 5) throw new COMException("Windows video error", (int)detail);
             if (code is 13 or 1009)
             {
+                if (code == 13) SetVolume(_volume);
                 _hasFrame = true;
                 if (!_fading && _curtain != IntPtr.Zero) _ = FadeAsync();
                 if (_ready) return;
@@ -199,8 +201,11 @@ internal sealed class WindowsVideoPlayer : IDisposable
         if (_ready) _engine?.SetPlaybackRate(rate);
     }
 
+    internal double OutputVolume => _engine?.GetMuted() == 0 ? _engine.GetVolume() : -1;
+
     public void SetVolume(float volume)
     {
+        _volume = volume;
         if (volume >= 0) _engine?.SetVolume(Math.Clamp(volume, 0, 1));
         _engine?.SetMuted(volume < 0);
     }

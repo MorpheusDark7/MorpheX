@@ -22,6 +22,21 @@
 
             <TextBlock Text="General" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,8" />
 
+            <Border Margin="0,0,0,5" Padding="14,12" CornerRadius="8"
+                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                    BorderThickness="1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                <DockPanel>
+                    <ui:Button DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0"
+                               Content="Save profile" Icon="{ui:SymbolIcon Save24}" Click="SaveProfile_Click"/>
+                    <StackPanel>
+                        <TextBlock Text="Autosave profiles" Style="{StaticResource SettingLabelStyle}"/>
+                        <TextBlock x:Name="ProfileHint" Style="{StaticResource SettingDescriptionStyle}"/>
+                        <ui:ToggleSwitch x:Name="Autosave" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                         AutomationProperties.Name="Autosave profiles" Click="Autosave_Click"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
             <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
                     <StackPanel>

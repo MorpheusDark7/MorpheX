@@ -10,6 +10,7 @@ public interface IPlaylistService : IDisposable
     void Stop();
     void UpdateSettings();
     Task TriggerNextWallpaperAsync();
+    Task TriggerPreviousWallpaperAsync();
 }
 
 public sealed class PlaylistService : IPlaylistService
@@ -25,8 +26,7 @@ public sealed class PlaylistService : IPlaylistService
     private int _generation;
     private readonly SemaphoreSlim _rotationLock = new(1, 1);
     private readonly Random _random = new();
-    private int _sequentialIndex;
-    private string? _lastWallpaperId;
+    private readonly List<string> _history = [];
     private bool _disposed;
 
     public PlaylistService(
@@ -99,8 +99,7 @@ public sealed class PlaylistService : IPlaylistService
     public void ResetForProfileChange()
     {
         Stop();
-        _sequentialIndex = 0;
-        _lastWallpaperId = null;
+        _history.Clear();
     }
 
     public void UpdateSettings() => UpdateSettings(triggerChangeOnStartup: true);
@@ -135,7 +134,15 @@ public sealed class PlaylistService : IPlaylistService
         await TriggerNextWallpaperAsync();
     }
 
-    public async Task TriggerNextWallpaperAsync()
+    public event EventHandler? WallpaperChanged;
+
+    public Task TriggerNextWallpaperAsync() => RotateAsync(false);
+    public Task TriggerPreviousWallpaperAsync() => RotateAsync(true);
+
+    internal static int StepIndex(int index, int count, bool previous) =>
+        previous ? (index <= 0 ? count - 1 : index - 1) : (index + 1) % count;
+
+    private async Task RotateAsync(bool previous)
     {
         // A slow provider load must not allow timer ticks or hotkeys to start a
         // second rotation concurrently and overwrite the first assignment.
@@ -188,33 +195,41 @@ public sealed class PlaylistService : IPlaylistService
 
             if (candidates.Count == 0) return;
 
-            WallpaperInfo nextWallpaper;
-
-            if (config.Order == PlaylistOrder.Shuffle)
+            var primary = _monitorService.Monitors.FirstOrDefault(m => m.IsPrimary);
+            var active = (primary == null ? null : _wallpaperService.GetActiveWallpaper(primary.DeviceId))
+                ?? _wallpaperService.GetAllActiveWallpapers().FirstOrDefault();
+            var index = candidates.FindIndex(w => w.Id == active?.Id);
+            var nextWallpaper = candidates[StepIndex(index, candidates.Count, previous)];
+            if (previous)
             {
-                if (candidates.Count == 1)
+                while (_history.Count > 0)
                 {
-                    nextWallpaper = candidates[0];
-                }
-                else
-                {
-                    var eligible = candidates.Where(w => w.Id != _lastWallpaperId).ToList();
-                    nextWallpaper = eligible.Count > 0
-                        ? eligible[_random.Next(eligible.Count)]
-                        : candidates[_random.Next(candidates.Count)];
+                    string last = _history[^1];
+                    _history.RemoveAt(_history.Count - 1);
+                    if (last == active?.Id || candidates.Find(w => w.Id == last) is not { } match) continue;
+                    nextWallpaper = match;
+                    break;
                 }
             }
             else
             {
-                _sequentialIndex = (_sequentialIndex + 1) % candidates.Count;
-                nextWallpaper = candidates[_sequentialIndex];
+                if (config.Order == PlaylistOrder.Shuffle && candidates.Count > 1)
+                {
+                    var eligible = candidates.Where(w => w.Id != active?.Id).ToArray();
+                    if (eligible.Length > 0) nextWallpaper = eligible[_random.Next(eligible.Length)];
+                }
+                if (active != null && active.Id != nextWallpaper.Id)
+                {
+                    if (_history.Count == 32) _history.RemoveAt(0);
+                    _history.Add(active.Id);
+                }
             }
-
-            _lastWallpaperId = nextWallpaper.Id;
             Log.Information("PlaylistService: Rotating to wallpaper '{Name}' (Order={Order})",
                 nextWallpaper.Name, config.Order);
 
             await _wallpaperService.SetWallpaperOnAllMonitorsAsync(nextWallpaper);
+            _playbackService.PollNow();
+            WallpaperChanged?.Invoke(this, EventArgs.Empty);
         }
         catch (Exception ex)
         {

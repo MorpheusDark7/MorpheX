@@ -57,6 +57,15 @@ public sealed class DesktopProfile
         return source.Snapshot();
     }
 
+    public void Capture(AppSettings live)
+    {
+        Widgets = CloneWidgetSettings(live.Widgets);
+        WallpaperSettings = CaptureWallpaperSettings(live);
+        SchemaVersion = CurrentSchemaVersion;
+        SyncLegacyWallpaperFields(this);
+        UpdatedAt = DateTimeOffset.UtcNow;
+    }
+
     public static ProfileWallpaperSettings CaptureWallpaperSettings(AppSettings source) => new()
     {
         Display = CloneSerialized(source.Display) ?? new(),

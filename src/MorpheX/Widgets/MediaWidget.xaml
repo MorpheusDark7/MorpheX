@@ -135,7 +135,7 @@
             <StackPanel x:Name="ControlsRow" Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,0,0,8">
                 <!-- Previous Track -->
                 <Button x:Name="PrevBtn"
-                    Content="⏮"
+                    Content="&#xE892;" FontFamily="Segoe MDL2 Assets" IsEnabled="False" AutomationProperties.Name="Previous track" ToolTip="Previous track"
                     FontSize="11"
                     Width="28" Height="24"
                     Background="#1EFFFFFF"
@@ -154,6 +154,7 @@
                                 <Trigger Property="IsMouseOver" Value="True">
                                     <Setter Property="Background" Value="#35FFFFFF"/>
                                 </Trigger>
+                                <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
                                 <Trigger Property="IsPressed" Value="True">
                                     <Setter Property="Background" Value="#55FFFFFF"/>
                                 </Trigger>
@@ -164,7 +165,7 @@
 
                 <!-- Play / Pause -->
                 <Button x:Name="PlayPauseBtn"
-                    Content="⏯"
+                    Content="&#xE768;" FontFamily="Segoe MDL2 Assets" IsEnabled="False" AutomationProperties.Name="Play or pause" ToolTip="Play or pause"
                     FontSize="11"
                     Width="32" Height="24"
                     Background="#2AFFFFFF"
@@ -183,6 +184,7 @@
                                 <Trigger Property="IsMouseOver" Value="True">
                                     <Setter Property="Background" Value="#45FFFFFF"/>
                                 </Trigger>
+                                <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
                                 <Trigger Property="IsPressed" Value="True">
                                     <Setter Property="Background" Value="#65FFFFFF"/>
                                 </Trigger>
@@ -193,7 +195,7 @@
 
                 <!-- Next Track -->
                 <Button x:Name="NextBtn"
-                    Content="⏭"
+                    Content="&#xE893;" FontFamily="Segoe MDL2 Assets" IsEnabled="False" AutomationProperties.Name="Next track" ToolTip="Next track"
                     FontSize="11"
                     Width="28" Height="24"
                     Background="#1EFFFFFF"
@@ -211,6 +213,7 @@
                                 <Trigger Property="IsMouseOver" Value="True">
                                     <Setter Property="Background" Value="#35FFFFFF"/>
                                 </Trigger>
+                                <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
                                 <Trigger Property="IsPressed" Value="True">
                                     <Setter Property="Background" Value="#55FFFFFF"/>
                                 </Trigger>

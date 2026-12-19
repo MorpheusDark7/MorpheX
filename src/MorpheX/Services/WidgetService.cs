@@ -13,6 +13,7 @@ public sealed class WidgetService : IDisposable
     private readonly List<WidgetFrame> _frames = [];
     private bool _hidden, _disposed;
     public bool Editing { get; private set; }
+    internal bool Hidden => _hidden;
     private WidgetFrame? _editTarget;
     internal bool IsEditing(WidgetFrame frame) => Editing && (_editTarget == null || _editTarget == frame);
     internal IReadOnlyList<WidgetFrame> Frames => _frames;
@@ -82,9 +83,9 @@ public sealed class WidgetService : IDisposable
         if (!locked && _settings.WidgetsLocked)
         {
             foreach (var other in Enum.GetValues<WidgetKind>())
-                if (_settings.Enabled(other)) _settings.Design(other).Locked = true;
+                _settings.Design(other).Locked = true;
             foreach (var copy in _settings.Copies)
-                if (copy.Options.Enabled(copy.Kind)) copy.Options.Design(copy.Kind).Locked = true;
+                copy.Options.Design(copy.Kind).Locked = true;
             _settings.WidgetsLocked = false;
         }
         options.Design(kind).Locked = locked;
@@ -105,11 +106,10 @@ public sealed class WidgetService : IDisposable
 
     public void RefreshLockState()
     {
-        foreach (var f in _frames)
-        {
-            f.Options.WidgetsLocked = _settings.WidgetsLocked;
-            f.Sync();
-        }
+        // Hidden copies have no frame, but must reflect the same lock state on restore.
+        foreach (var copy in _settings.Copies)
+            copy.Options.WidgetsLocked = _settings.WidgetsLocked;
+        foreach (var f in _frames) f.Sync();
     }
 
     public void RefreshTheme() => Application.Current?.Dispatcher.InvokeAsync(() =>

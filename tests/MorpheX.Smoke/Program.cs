@@ -40,6 +40,11 @@ internal static class Program
             StoreScreenshots.CheckStartup();
             return;
         }
+        if (args is ["--playback-check", var video])
+        {
+            PlaybackChecks.Run(video);
+            return;
+        }
         if (args is ["--playback-check"])
         {
             PlaybackChecks.Run();
@@ -58,6 +63,9 @@ internal static class Program
         ResetChecks.RunAsync().GetAwaiter().GetResult();
         CheckLibraryAsync().GetAwaiter().GetResult();
         CheckProfilesAsync().GetAwaiter().GetResult();
+        if (PlaylistService.StepIndex(0, 3, true) != 2 || PlaylistService.StepIndex(1, 3, true) != 0 ||
+            PlaylistService.StepIndex(2, 3, false) != 0 || PlaylistService.StepIndex(-1, 3, false) != 0)
+            throw new InvalidOperationException("Wallpaper step direction or wraparound failed.");
         CheckDisplayLayouts();
         CheckWallpaperHost();
         CheckTrayClocks();
@@ -223,6 +231,29 @@ internal static class Program
                 restored.Design(WidgetKind.Clock).Layout != ClockLayout.Stacked ||
                 restored.FavoriteFonts.Single() != "preset:18" || restored.NotesText != "original")
                 throw new InvalidOperationException("Profile options did not survive reload.");
+
+            var profiles = new ProfileService(service);
+            string id = profiles.ActiveProfileId!;
+            service.Settings.MonitorAssignments["saved"] = new() { WallpaperId = "morning", Volume = 17 };
+            await profiles.SaveActiveProfileAsync(id);
+            restored.NotesText = "discard";
+            service.Settings.MonitorAssignments["saved"].WallpaperId = "temporary";
+            service.Settings.General.StartMinimized = true;
+            await service.SaveAsync();
+            if (restored.NotesText != "discard") throw new InvalidOperationException("Live edit reverted too early.");
+            var reopened = new SettingsService(folder.FullName);
+            await reopened.LoadAsync();
+            if (reopened.Settings.Widgets.NotesText != "original" || !reopened.Settings.General.StartMinimized ||
+                reopened.Settings.MonitorAssignments["saved"].WallpaperId != "morning" ||
+                (await File.ReadAllTextAsync(file)).Contains("discard"))
+                throw new InvalidOperationException("Manual profile edits leaked into the startup state.");
+            await profiles.SetAutosaveAsync(true);
+            service.Settings.Widgets.NotesText = "automatic";
+            await service.SaveAsync();
+            await reopened.LoadAsync();
+            if (!reopened.Settings.AutosaveProfiles || reopened.Settings.Profiles.Single().Widgets.NotesText != "automatic" ||
+                reopened.Settings.MonitorAssignments["saved"].WallpaperId != "temporary")
+                throw new InvalidOperationException("Autosave did not persist the complete desktop.");
         }
         finally { folder.Delete(recursive: true); }
     }

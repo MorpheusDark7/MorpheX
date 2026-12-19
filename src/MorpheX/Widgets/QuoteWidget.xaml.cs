@@ -81,9 +81,13 @@ public partial class QuoteWidget : Window
     public void ApplyTheme()
     {
         Background = System.Windows.Media.Brushes.Transparent;
-        bool isLight = _settings.WidgetTheme == 1;
-        WidgetStyles.ApplyFrostedGlass(CardBorder, _settings.QuoteShowBackground, cornerRadius: 12, isLightTheme: isLight);
+        bool isLight = WidgetStyles.LightCard(_settings, WidgetKind.Quote);
+        WidgetStyles.ApplyCard(CardBorder, _settings, WidgetKind.Quote);
 
+        var layout = _settings.Design(WidgetKind.Quote).StyleIndex;
+        QuoteMarkText.Visibility = layout == 1 ? Visibility.Collapsed : Visibility.Visible;
+        QuoteText.TextAlignment = AuthorText.TextAlignment = layout == 2 ? TextAlignment.Left : TextAlignment.Center;
+        QuoteText.FontStyle = layout == 2 ? FontStyles.Italic : FontStyles.Normal;
         QuoteText.FontSize = _settings.QuoteFontSize switch { 0 => 11, 2 => 16, _ => 13 };
         AuthorText.FontSize = _settings.QuoteFontSize switch { 0 => 10, 2 => 13, _ => 11 };
 

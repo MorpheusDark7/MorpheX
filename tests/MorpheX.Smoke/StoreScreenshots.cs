@@ -64,13 +64,23 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
             var list = (ListBox)page.FindName("FontList");
             var status = (TextBlock)page.FindName("FontStatus");
             var typography = (StackPanel)page.FindName("Typography");
+            using var playback = app.PlaybackService = new PlaybackService(wallpapers, app.MonitorService, app.SettingsService);
+            using var playlist = app.PlaylistService = new PlaylistService(wallpapers, app.LibraryService, app.MonitorService, app.SettingsService, playback);
+            using var tray = new TrayMenu(app);
             var dir = Directory.CreateDirectory("dist/font-review");
             void Capture(string name)
             {
                 var scroll = (ScrollViewer)page.FindName("Scroll");
                 window.UpdateLayout();
                 Pump();
-                scroll.ScrollToVerticalOffset(scroll.VerticalOffset + typography.TranslatePoint(new Point(), scroll).Y);
+                if (name.EndsWith("-colors"))
+                {
+                    var background = page.Advanced.Children.OfType<Label>().Single(item => Equals(item.Content, "Background"));
+                    scroll.ScrollToVerticalOffset(scroll.VerticalOffset + background.TranslatePoint(new Point(), scroll).Y);
+                }
+                else if (name.EndsWith("-stats") || name.EndsWith("-weather")) scroll.ScrollToTop();
+                else if (scroll.IsVisible)
+                    scroll.ScrollToVerticalOffset(scroll.VerticalOffset + typography.TranslatePoint(new Point(), scroll).Y);
                 for (int i = 0; i < 24; i++) { Pump(); Thread.Sleep(18); }
                 window.UpdateLayout();
                 var image = new RenderTargetBitmap((int)window.ActualWidth, (int)window.ActualHeight, 96, 96, PixelFormats.Pbgra32);
@@ -111,6 +121,10 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
                     root.DayCustomText != "Friday")
                     throw new InvalidOperationException("Uppercase-only font changed saved text or lost letters.");
                 Capture(theme + "-day");
+                ((Button)page.FindName("ChooseFont")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                ((ComboBox)page.FindName("FontCategory")).SelectedItem = "Imported";
+                window.UpdateLayout();
+                Pump();
                 var star = FindStar(list) ?? throw new InvalidOperationException("Missing favorite control.");
                 if (star.ActualHeight < 32 || !star.Focusable) throw new InvalidOperationException("Clipped favorite control.");
                 star.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
@@ -118,6 +132,43 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
                 if (FindStar(list)?.IsChecked != root.FavoriteFonts.Contains(key))
                     throw new InvalidOperationException("Favorite state did not refresh.");
                 Capture(theme + "-favorite");
+                if (page.Scroll.IsVisible || !list.IsVisible) throw new InvalidOperationException("Nested editor scroll.");
+                page.FontCategory.SelectedIndex = 0;
+                page.FontSearch.Text = "Orbitron";
+                list.SelectedIndex = 0;
+                page.ApplyFont.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                Pump();
+                if (!page.Scroll.IsVisible || list.IsVisible || root.DayFontMode != 10)
+                    throw new InvalidOperationException("Font chooser did not commit and close.");
+                root.SysMonShowBackground = true;
+                root.Design(WidgetKind.SystemMonitor).PanelColor = "#282E47";
+                page.OpenEditor(WidgetKind.SystemMonitor);
+                Capture(theme + "-stats");
+                Capture(theme + "-colors");
+                foreach (var kind in Enum.GetValues<WidgetKind>())
+                {
+                    page.OpenEditor(kind);
+                    window.UpdateLayout();
+                    if (kind == WidgetKind.Clock) continue;
+                    var options = page.ToolOptions.Children.OfType<UniformGrid>().First();
+                    foreach (Button option in options.Children) option.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                    ((Button)options.Children[0]).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                }
+                page.OpenEditor(WidgetKind.Weather);
+                Capture(theme + "-weather");
+                tray.Populate();
+                tray.Items["Audio"]!.PerformClick();
+                tray.Items["Pause"]!.PerformClick();
+                tray.Populate();
+                if (tray.Items["Header"]!.Text?.Contains("MorpheX Live   v") != true ||
+                    playback.IsManuallyPaused != (theme == "Dark") ||
+                    app.SettingsService.Settings.Audio.Enabled != (theme == "Dark"))
+                    throw new InvalidOperationException("Tray state out of sync.");
+                tray.PerformLayout();
+                tray.Size = tray.GetPreferredSize(System.Drawing.Size.Empty);
+                using var bitmap = new System.Drawing.Bitmap(tray.Width, tray.Height);
+                tray.DrawToBitmap(bitmap, new System.Drawing.Rectangle(0, 0, tray.Width, tray.Height));
+                bitmap.Save(Path.Combine(dir.FullName, theme + "-tray.png"), System.Drawing.Imaging.ImageFormat.Png);
             }
             Console.WriteLine("Display font import, clock fallback and favorites passed.");
             window.Hide();
@@ -348,7 +399,10 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
             ((ComboBox)page.FindName("FontCategory")).SelectedItem = "Futuristic";
             window.Width = 1152;
             window.Height = 648;
+            ((Button)page.FindName("ChooseFont")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            ((ComboBox)page.FindName("FontCategory")).SelectedItem = "Futuristic";
             Save(window, "typefaces");
+            page.OpenEditor(WidgetKind.Day);
             var editorScroll = (ScrollViewer)page.FindName("Scroll");
             var typography = (FrameworkElement)page.FindName("Typography");
             editorScroll.ScrollToVerticalOffset(typography.TranslatePoint(new Point(), editorScroll).Y);

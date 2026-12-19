@@ -54,7 +54,11 @@ public partial class SystemMonitorWidget : Window
         Dispatcher.InvokeAsync(() => ApplyMetrics(m));
     }
 
-    private void ApplyMetrics(SystemMetrics m)
+    private readonly Dictionary<Path, Queue<double>> _history = new();
+    private int MeterStyle => _settings.Design(WidgetKind.SystemMonitor).StyleIndex;
+    private double ThicknessForSize => _settings.SysMonSize switch { 0 => 2.8, 1 => 3.5, 2 => 4.2, 3 => 5.0, _ => 3.5 };
+
+    internal void ApplyMetrics(SystemMetrics m)
     {
         CpuText.Text  = $"{m.CpuPercent:0}%";
         RamText.Text  = $"{m.RamPercent:0}%";
@@ -62,7 +66,8 @@ public partial class SystemMonitorWidget : Window
         DiskText.Text = $"{m.DiskPercent:0}%";
 
         double gridSize = GetGridSize();
-        double radius = (gridSize - 6) / 2.0;
+        // Ellipse strokes are inset. Match their centerline, including at fractional scales.
+        double radius = (gridSize - 6 - ThicknessForSize) / 2.0;
         double center = gridSize / 2.0;
 
         if (_settings.SysMonShowCpu) UpdateArc(CpuArc, m.CpuPercent, radius, center, center);
@@ -71,9 +76,45 @@ public partial class SystemMonitorWidget : Window
         if (_settings.SysMonShowDisk) UpdateArc(DiskArc, m.DiskPercent, radius, center, center);
     }
 
-    private static void UpdateArc(Path path, double percent, double radius, double cx, double cy)
+    private void UpdateArc(Path path, double percent, double radius, double cx, double cy)
     {
-        percent = Math.Clamp(percent, 0, 99.9);
+        percent = Math.Clamp(percent, 0, 100);
+        if (MeterStyle == 3) return;
+        if (MeterStyle is 1 or 2)
+        {
+            double width = 3 * cx - 8;
+            if (MeterStyle == 1)
+            {
+                if (percent == 0) { path.Data = Geometry.Empty; return; }
+                if (path.Data is not LineGeometry line || line.IsFrozen)
+                    path.Data = line = new LineGeometry();
+                line.StartPoint = new System.Windows.Point(4, cy * 1.65);
+                line.EndPoint = new System.Windows.Point(4 + width * percent / 100, cy * 1.65);
+                return;
+            }
+
+            // A bounded sample history, updated only when the metrics service publishes.
+            const int capacity = 28;
+            if (!_history.TryGetValue(path, out var history)) _history[path] = history = new Queue<double>(capacity);
+            if (history.Count == capacity) history.Dequeue();
+            history.Enqueue(percent);
+            var trace = new StreamGeometry();
+            using (var drawing = trace.Open())
+            {
+                int index = 0;
+                foreach (var sample in history)
+                {
+                    var p = new System.Windows.Point(4 + width * index / Math.Max(1, history.Count - 1),
+                        cy * (1.86 - .75 * sample / 100));
+                    if (index++ == 0) drawing.BeginFigure(p, false, false);
+                    else drawing.LineTo(p, true, false);
+                }
+            }
+            trace.Freeze();
+            path.Data = trace;
+            return;
+        }
+        percent = Math.Min(percent, 99.99);
         if (percent < 0.5) { path.Data = Geometry.Empty; return; }
 
         double angle    = percent / 100.0 * 360.0;
@@ -117,10 +158,12 @@ public partial class SystemMonitorWidget : Window
         double ringSize = gridSize - 6;
         double fontSize = _settings.SysMonSize switch { 0 => 10, 1 => 12, 2 => 15, 3 => 18, _ => 12 };
         double labelSize = _settings.SysMonSize switch { 0 => 9, 1 => 10, 2 => 12, 3 => 14, _ => 10 };
-        double thickness = _settings.SysMonSize switch { 0 => 2.8, 1 => 3.5, 2 => 4.2, 3 => 5.0, _ => 3.5 };
+        double thickness = ThicknessForSize;
+        int style = MeterStyle;
+        if (style != 2) _history.Clear();
 
         var (arcBrush, trackBrush, textBrush, labelBrush, glow) = GetColorScheme();
-        if (_settings.WidgetTheme == 1 && _settings.SysMonShowBackground)
+        if (WidgetStyles.LightCard(_settings, WidgetKind.SystemMonitor) && _settings.SysMonShowBackground)
         {
             arcBrush = WidgetStyles.OnLightCard(arcBrush);
             trackBrush = WidgetStyles.GetWidgetForeground(true, .14);
@@ -128,6 +171,9 @@ public partial class SystemMonitorWidget : Window
             labelBrush = WidgetStyles.GetWidgetForeground(true);
         }
 
+        var design = _settings.Design(WidgetKind.SystemMonitor);
+        if (WidgetStyles.ParseColor(design.Ink, out var accent))
+            arcBrush = new SolidColorBrush(accent);
         // 1. Rebuild CirclesHost panel layout
         Panel newHost = _settings.SysMonOrientation switch
         {
@@ -161,8 +207,22 @@ public partial class SystemMonitorWidget : Window
                 newHost.Children.Add(panel);
             }
 
-            grid.Width  = gridSize;
-            grid.Height = gridSize;
+            grid.Width = style is 1 or 2 ? gridSize * 1.5 : gridSize;
+            grid.Height = style == 3 ? gridSize * .6 : gridSize;
+            track.Visibility = style is 1 or 2 or 3 ? Visibility.Collapsed : Visibility.Visible;
+            arc.Visibility = style == 3 ? Visibility.Collapsed : Visibility.Visible;
+            arc.Data = Geometry.Empty;
+            arc.StrokeLineJoin = PenLineJoin.Round;
+            text.VerticalAlignment = style is 1 or 2 ? VerticalAlignment.Top : VerticalAlignment.Center;
+            text.Margin = style is 1 or 2 ? new Thickness(0, gridSize * .06, 0, 0) : new Thickness(0);
+            if (grid.Children.OfType<Line>().FirstOrDefault() is { } old) grid.Children.Remove(old);
+            if (style == 1)
+                grid.Children.Insert(0, new Line
+                {
+                    X1 = 4, X2 = grid.Width - 4, Y1 = gridSize * .825, Y2 = gridSize * .825,
+                    StrokeThickness = thickness, Stroke = trackBrush,
+                    StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round
+                });
 
             track.Width  = ringSize;
             track.Height = ringSize;
@@ -170,11 +230,11 @@ public partial class SystemMonitorWidget : Window
             track.StrokeThickness = thickness;
 
             arc.Stroke = arcBrush;
-            arc.StrokeThickness = thickness;
+            arc.StrokeThickness = style == 2 ? Math.Max(1.5, thickness * .55) : thickness;
             arc.Effect = _settings.SysMonGlow ? glow : null;
 
-            text.FontSize = fontSize;
-            text.Foreground = textBrush;
+            text.FontSize = style == 3 ? fontSize * 1.56 : style is 1 or 2 ? fontSize * 1.24 : fontSize;
+            text.Foreground = style == 3 ? arcBrush : textBrush;
 
             label.FontSize = labelSize;
             label.Foreground = labelBrush;
@@ -184,7 +244,7 @@ public partial class SystemMonitorWidget : Window
         Opacity = Math.Clamp(_settings.SysMonOpacity > 0 ? _settings.SysMonOpacity : 1.0, 0.2, 1.0);
 
         // 3. Background Card Styling (translucent frosted smoked or cream acrylic)
-        WidgetStyles.ApplyFrostedGlass(CardBorder, _settings.SysMonShowBackground, 16, _settings.SysMonShowBackground ? new Thickness(10) : new Thickness(4), _settings.WidgetTheme == 1);
+        WidgetStyles.ApplyCard(CardBorder, _settings, WidgetKind.SystemMonitor, new Thickness(10));
 
         // Update menu checkmarks
         ToggleCardMenu.Header = _settings.SysMonShowBackground ? "Hide background" : "Show background";
@@ -243,7 +303,7 @@ public partial class SystemMonitorWidget : Window
                 new SolidColorBrush(System.Windows.Media.Color.FromArgb(0xD0, 251, 113, 133)),
                 new DropShadowEffect { BlurRadius = 10, ShadowDepth = 0, Color = System.Windows.Media.Color.FromRgb(251, 113, 133), Opacity = 0.6 }
             ),
-            _ => _settings.WidgetTheme == 1
+            _ => WidgetStyles.LightCard(_settings, WidgetKind.SystemMonitor)
                 ? (
                     new SolidColorBrush(System.Windows.Media.Color.FromRgb(34, 30, 24)),
                     new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x30, 34, 30, 24)),

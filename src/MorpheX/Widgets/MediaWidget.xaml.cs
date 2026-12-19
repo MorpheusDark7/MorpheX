@@ -159,8 +159,8 @@ public partial class MediaWidget : Window
     private void ApplyAppearance()
     {
         Background = System.Windows.Media.Brushes.Transparent;
-        bool isLight = _settings.WidgetTheme == 1;
-        WidgetStyles.ApplyFrostedGlass(MainCardBorder, _settings.MediaShowBackground, 14, isLightTheme: isLight);
+        bool isLight = WidgetStyles.LightCard(_settings, WidgetKind.Media);
+        WidgetStyles.ApplyCard(MainCardBorder, _settings, WidgetKind.Media);
         MainCardBorder.Margin = _settings.MediaShowBackground ? new Thickness(8) : new Thickness(2);
 
         // Header and track info styling based on theme
@@ -225,7 +225,7 @@ public partial class MediaWidget : Window
             4 => (System.Windows.Media.Brush)Resources["BarBrushAmber"],
             5 => (System.Windows.Media.Brush)Resources["BarBrushLavender"],
             6 => (System.Windows.Media.Brush)Resources["BarBrushRose"],
-            _ => _settings.WidgetTheme == 1
+            _ => WidgetStyles.LightCard(_settings, WidgetKind.Media)
                 ? (System.Windows.Media.Brush)Resources["BarBrushDark"]
                 : (System.Windows.Media.Brush)Resources["BarBrushWhite"]
         };
@@ -243,7 +243,7 @@ public partial class MediaWidget : Window
             4 => (System.Windows.Media.Color.FromRgb(251, 146, 60),  0.75),  // sunset amber glow
             5 => (System.Windows.Media.Color.FromRgb(167, 139, 250), 0.75),  // lavender glow
             6 => (System.Windows.Media.Color.FromRgb(251, 113, 133), 0.75),  // rose glow
-            _ => _settings.WidgetTheme == 1
+            _ => WidgetStyles.LightCard(_settings, WidgetKind.Media)
                 ? (System.Windows.Media.Color.FromRgb(34, 30, 24),   0.30)
                 : (System.Windows.Media.Color.FromRgb(255, 255, 255), 0.5)   // white glow
         };
@@ -392,6 +392,11 @@ public partial class MediaWidget : Window
         var (title, artist, isPlaying) = await _mediaManager.GetCurrentMediaInfoAsync();
         _refreshing = false;
         if (!IsLoaded || !_settings.MediaShowTrackDetails) return;
+        PrevBtn.IsEnabled = _mediaManager.CanGoBack;
+        NextBtn.IsEnabled = _mediaManager.CanGoNext;
+        PlayPauseBtn.IsEnabled = _mediaManager.CanToggle;
+        PlayPauseBtn.Content = isPlaying ? "\uE769" : "\uE768";
+        PlayPauseBtn.ToolTip = isPlaying ? "Pause" : "Play";
         Cover.Source = _mediaManager.Artwork;
         Cover.Visibility = Cover.Source == null ? Visibility.Collapsed : Visibility.Visible;
         TrackProgress.Visibility = _mediaManager.Progress.HasValue ? Visibility.Visible : Visibility.Collapsed;
@@ -400,8 +405,7 @@ public partial class MediaWidget : Window
         if (!string.IsNullOrWhiteSpace(title))
         {
             TrackTitleText.Text = title;
-            TrackArtistText.Text = !string.IsNullOrWhiteSpace(artist) ? artist : "Playing";
-            PlayPauseBtn.Content = isPlaying ? "⏸" : "▶";
+            TrackArtistText.Text = !string.IsNullOrWhiteSpace(artist) ? artist : isPlaying ? "Playing" : "Paused";
         }
         else
         {
@@ -409,37 +413,40 @@ public partial class MediaWidget : Window
             if (peak > 0.02f)
             {
                 TrackTitleText.Text = "System Audio";
-                TrackArtistText.Text = "Playing";
-                PlayPauseBtn.Content = "⏸";
+                TrackArtistText.Text = "No playback controls";
             }
             else
             {
                 TrackTitleText.Text = "No Media Playing";
                 TrackArtistText.Text = "Windows Audio";
-                PlayPauseBtn.Content = "▶";
+
             }
         }
     }
 
-    private async void PlayPauseBtn_Click(object sender, RoutedEventArgs e)
+    private async Task ControlAsync(Func<Task<bool>> command)
     {
-        await _mediaManager.TogglePlayPauseAsync();
-        await RefreshMediaInfoAsync();
+        if (!ControlsRow.IsEnabled) return;
+        ControlsRow.IsEnabled = false;
+        try
+        {
+            bool accepted = await command();
+            await Task.Delay(250);
+            if (!IsLoaded) return;
+            await RefreshMediaInfoAsync();
+            if (!accepted) TrackArtistText.Text = "Player did not accept this control";
+        }
+        finally { ControlsRow.IsEnabled = true; }
     }
 
-    private async void PrevBtn_Click(object sender, RoutedEventArgs e)
-    {
-        await _mediaManager.PreviousTrackAsync();
-        await Task.Delay(300);
-        await RefreshMediaInfoAsync();
-    }
+    private async void PlayPauseBtn_Click(object sender, RoutedEventArgs e) =>
+        await ControlAsync(_mediaManager.TogglePlayPauseAsync);
 
-    private async void NextBtn_Click(object sender, RoutedEventArgs e)
-    {
-        await _mediaManager.NextTrackAsync();
-        await Task.Delay(300);
-        await RefreshMediaInfoAsync();
-    }
+    private async void PrevBtn_Click(object sender, RoutedEventArgs e) =>
+        await ControlAsync(_mediaManager.PreviousTrackAsync);
+
+    private async void NextBtn_Click(object sender, RoutedEventArgs e) =>
+        await ControlAsync(_mediaManager.NextTrackAsync);
 
     private void ToggleCard_Click(object sender, RoutedEventArgs e)
     {

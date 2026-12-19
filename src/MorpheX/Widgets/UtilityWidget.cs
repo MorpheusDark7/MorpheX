@@ -29,6 +29,8 @@ internal sealed class UtilityWidget : Window
     private readonly TextBlock _caption = new() { FontSize = 13, Opacity = .78, Margin = new Thickness(0, 0, 0, 5) };
     private readonly Border _card = new() { Margin = new Thickness(8), MinWidth = 190, MaxWidth = 360 };
     private readonly Image _photo = new() { Width = 272, Height = 170, Stretch = Stretch.UniformToFill };
+    private readonly Border _level = new() { Height = 5, HorizontalAlignment = System.Windows.HorizontalAlignment.Left, CornerRadius = new CornerRadius(2.5) };
+    private readonly Border _gauge = new() { Width = 154, Height = 5, Margin = new Thickness(0, 7, 0, 3), CornerRadius = new CornerRadius(2.5) };
     private int _index;
     private long _lastIn, _lastOut;
     private readonly Stopwatch _elapsed = new();
@@ -44,6 +46,7 @@ internal sealed class UtilityWidget : Window
         SizeToContent = SizeToContent.WidthAndHeight;
         ShowInTaskbar = ShowActivated = false;
         (Left, Top) = settings.Position(kind);
+        _gauge.Child = _level;
         _card.Child = _body;
         Content = _card;
         ContextMenu = new ContextMenu();
@@ -79,10 +82,8 @@ internal sealed class UtilityWidget : Window
     public void Refresh()
     {
         var d = StyleData;
-        bool light = _settings.WidgetTheme == 1;
-        WidgetStyles.ApplyFrostedGlass(_card, true, d.Radius, new Thickness(18, 14, 18, 14), light);
-        if (_card.Background is { IsFrozen: false } background)
-            background.Opacity = Math.Clamp(d.PanelOpacity, 0, 1);
+        bool light = WidgetStyles.LightCard(_settings, _kind);
+        WidgetStyles.ApplyCard(_card, _settings, _kind, new Thickness(18, 14, 18, 14));
         Foreground = WidgetStyles.GetWidgetForeground(light);
         _caption.Foreground = Foreground;
         _value.Foreground = WidgetFonts.Ink(d, Foreground);
@@ -91,6 +92,15 @@ internal sealed class UtilityWidget : Window
         _body.Children.Clear();
         _body.Children.Add(_caption);
         _body.Children.Add(_value);
+        bool minimal = d.StyleIndex == 2 && _kind is WidgetKind.Focus or WidgetKind.Battery or WidgetKind.Network;
+        _caption.Visibility = minimal || _kind == WidgetKind.Tasks && d.StyleIndex == 1 ? Visibility.Collapsed : Visibility.Visible;
+        _value.FontSize = minimal ? 24 : 29;
+        if (d.StyleIndex == 1 && _kind is WidgetKind.Focus or WidgetKind.Battery)
+        {
+            _gauge.Background = WidgetStyles.GetWidgetForeground(light, .16);
+            _level.Background = _value.Foreground;
+            _body.Children.Add(_gauge);
+        }
         _caption.Text = d.Title.Length > 0 ? d.Title : _kind.ToString();
         _value.Text = "";
         _value.Visibility = Visibility.Visible;
@@ -122,13 +132,16 @@ internal sealed class UtilityWidget : Window
                 _value.Visibility = Visibility.Collapsed;
                 string[] entries = d.Items.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
                 if (entries.Length == 0) _body.Children.Add(new TextBlock { Text = "Set up in Widgets", Foreground = Foreground });
+                Panel entriesPanel = d.StyleIndex == 2 ? new System.Windows.Controls.Primitives.UniformGrid { Columns = 2 }
+                    : _kind == WidgetKind.Launcher && d.StyleIndex == 1 ? new WrapPanel() : _body;
+                if (entriesPanel != _body) _body.Children.Add(entriesPanel);
                 for (int i = 0; i < entries.Length; i++)
                 {
                     int index = i;
                     string entry = entries[i];
                     if (_kind == WidgetKind.Launcher)
                     {
-                        ActionButton(_body, Path.GetFileNameWithoutExtension(entry), () => Launch(entry));
+                        ActionButton(entriesPanel, Path.GetFileNameWithoutExtension(entry), () => Launch(entry));
                         continue;
                     }
                     bool done = entry.StartsWith("[x] ");
@@ -140,13 +153,17 @@ internal sealed class UtilityWidget : Window
                         d.Items = string.Join("\n", entries);
                         Save();
                     };
-                    _body.Children.Add(item);
+                    if (d.StyleIndex == 1) { item.MinHeight = 21; item.Padding = new Thickness(3, 0, 3, 0); }
+                    entriesPanel.Children.Add(item);
                 }
                 break;
             case WidgetKind.Battery: Schedule(60); break;
             case WidgetKind.Network: Schedule(2); break;
             case WidgetKind.Photos:
                 _value.Visibility = Visibility.Collapsed;
+                _photo.Width = d.StyleIndex switch { 1 => 220, 2 => 180, _ => 272 };
+                _photo.Height = d.StyleIndex switch { 1 => 220, 2 => 270, _ => 170 };
+                _photo.Stretch = d.StyleIndex == 3 ? Stretch.Uniform : Stretch.UniformToFill;
                 _body.Children.Add(_photo);
                 _index = 0;
                 Schedule(Math.Clamp(d.PhotoSeconds, 10, 3600));
@@ -194,15 +211,23 @@ internal sealed class UtilityWidget : Window
                     return;
                 }
                 _value.Text = $"{seconds / 60:00}:{seconds % 60:00}";
+                _level.Width = 154 * Math.Clamp(seconds / (d.Break ? 300d : Math.Max(60, d.Minutes * 60)), 0, 1);
                 break;
             case WidgetKind.Countdown:
                 if (d.Target is not { } target) { _value.Text = "Pick a date"; break; }
                 var left = target - DateTimeOffset.Now;
                 if (left <= TimeSpan.Zero) { _timer.Stop(); _value.Text = "Today’s the day"; break; }
-                _value.Text = $"{left.Days}d  {left:hh\\:mm\\:ss}";
+                _value.Text = d.StyleIndex switch
+                {
+                    1 => $"{left.Days}d\n{left:hh\\:mm\\:ss}",
+                    2 => $"{(int)Math.Ceiling(left.TotalDays)}d",
+                    _ => $"{left.Days}d  {left:hh\\:mm\\:ss}"
+                };
                 break;
             case WidgetKind.Battery:
                 var power = System.Windows.Forms.SystemInformation.PowerStatus;
+                _gauge.Visibility = power.BatteryChargeStatus.HasFlag(System.Windows.Forms.BatteryChargeStatus.NoSystemBattery) ? Visibility.Collapsed : Visibility.Visible;
+                _level.Width = 154 * Math.Clamp(power.BatteryLifePercent, 0, 1);
                 _value.Text = power.BatteryChargeStatus.HasFlag(System.Windows.Forms.BatteryChargeStatus.NoSystemBattery)
                     ? "AC power" : $"{power.BatteryLifePercent:P0}  {(power.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Online ? "AC" : "")}";
                 break;
@@ -218,8 +243,9 @@ internal sealed class UtilityWidget : Window
                         tx += stats.BytesSent;
                     }
                     double divisor = _elapsed.Elapsed.TotalSeconds * 1024;
-                    _value.FontSize = 18;
+                    _value.FontSize = d.StyleIndex == 2 ? 15 : 18;
                     _value.Text = divisor > 0 ? $"↓ {Math.Max(0, (rx - _lastIn) / divisor):N0}   ↑ {Math.Max(0, (tx - _lastOut) / divisor):N0} KB/s" : "Measuring…";
+                    if (d.StyleIndex == 1) _value.Text = _value.Text.Replace("   ↑", " KB/s\n↑");
                     (_lastIn, _lastOut) = (rx, tx);
                     _elapsed.Restart();
                 }

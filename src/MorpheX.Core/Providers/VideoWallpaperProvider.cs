@@ -31,13 +31,15 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
     private float _volume = -1;
     private float _rate = 1;
     internal bool RequiresVideoFilters { get; set; }
+    internal double OutputVolume => _windows?.OutputVolume ??
+        (_mediaPlayer is { Mute: false } player ? player.Volume / 100d : -1);
     internal bool IsWindowsPlayer => _windows != null;
     internal uint RenderedFrames => _windows?.RenderedFrames() ?? 0;
 
     public WallpaperState State { get; private set; } = WallpaperState.Unloaded;
     public string? ErrorMessage { get; private set; }
 
-    public bool AudioEnabled { get; set; } = false;
+    public bool AudioEnabled => _volume >= 0;
 
     public bool HardwareAccelerationEnabled { get; set; } = true;
 
@@ -64,7 +66,6 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
         State = WallpaperState.Loading;
         _hostHandle = hostHandle;
         _wallpaper = wallpaper;
-        _volume = AudioEnabled ? 1 : -1;
         ct.ThrowIfCancellationRequested();
         if (!RequiresVideoFilters && HardwareAccelerationEnabled &&
             Path.IsPathFullyQualified(wallpaper.EffectivePath) &&
@@ -243,32 +244,14 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
         State = WallpaperState.Playing;
         Log.Debug("Video resumed");
 
-        // Volume fade-in: ramp from 0 → target over ~800 ms so audio doesn't slam back
-        if (AudioEnabled && _mediaPlayer != null)
-        {
-            int targetVolume = _mediaPlayer.Volume;
-            _ = Task.Run(async () =>
-            {
-                try
-                {
-                    const int steps = 16;
-                    _mediaPlayer.Volume = 0;
-                    for (int i = 1; i <= steps; i++)
-                    {
-                        if (State != WallpaperState.Playing) break;
-                        _mediaPlayer.Volume = (int)Math.Round(targetVolume * (i / (float)steps));
-                        await Task.Delay(50);
-                    }
-                }
-                catch { }
-            });
-        }
+        // Restore the requested level synchronously. An old fade task could
+        // overwrite a slider change or leave a fast pause/resume at zero.
+        SetVolume(_volume);
     }
 
     public void SetVolume(float volume)
     {
         _volume = volume;
-        AudioEnabled = volume >= 0;
         if (_windows is { } player)
         {
             try { player.SetVolume(volume); }
@@ -279,12 +262,10 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
 
         if (volume < 0)
         {
-            AudioEnabled = false;
             _mediaPlayer.Mute = true;
         }
         else
         {
-            AudioEnabled = true;
             _mediaPlayer.Volume = Math.Clamp((int)Math.Round(volume * 100), 0, 100);
             _mediaPlayer.Mute = false;
         }
@@ -482,6 +463,9 @@ public sealed class VideoWallpaperProvider : IWallpaperProvider
             options.AddRange(["--avcodec-hw=any", "--vout=direct3d11", "--directx-hw-yuv", "--direct3d11-hw-blending"]);
         else
             options.Add("--avcodec-hw=none");
+        // Use a per-player audio buffer. Windows session volume is shared by
+        // concurrent VLC players, so changing one display can silence another.
+        options.Add("--aout=directsound");
         return new LibVLC(options.ToArray());
     }
 

@@ -34,8 +34,8 @@ public partial class NotesWidget : Window
     public void ApplyTheme()
     {
         Background = System.Windows.Media.Brushes.Transparent;
-        bool isLight = _settings.WidgetTheme == 1;
-        WidgetStyles.ApplyFrostedGlass(CardBorder, _settings.NotesShowBackground, cornerRadius: 12, isLightTheme: isLight);
+        bool isLight = WidgetStyles.LightCard(_settings, WidgetKind.Notes);
+        WidgetStyles.ApplyCard(CardBorder, _settings, WidgetKind.Notes);
 
         NoteText.FontSize = _settings.NotesFontSize switch { 0 => 11, 2 => 16, 3 => 18, _ => 13 };
 
@@ -60,7 +60,13 @@ public partial class NotesWidget : Window
             headerBrush = WidgetStyles.GetWidgetSubtleForeground(true);
         }
         HeaderTitleText.Foreground = headerBrush;
-        NoteText.Foreground = textBrush;
+        var design = _settings.Design(WidgetKind.Notes);
+        HeaderPanel.Visibility = design.StyleIndex == 1 ? Visibility.Collapsed : Visibility.Visible;
+        NoteText.FontFamily = new System.Windows.Media.FontFamily(design.StyleIndex switch
+        {
+            1 => "Segoe UI", 2 => "Cascadia Mono, Consolas", 3 => "Segoe Print", _ => "Segoe UI"
+        });
+        NoteText.Foreground = WidgetStyles.ParseColor(design.Ink, out var ink) ? new System.Windows.Media.SolidColorBrush(ink) : textBrush;
         NoteText.CaretBrush = textBrush;
 
         Opacity = Math.Clamp(_settings.NotesOpacity > 0 ? _settings.NotesOpacity : 1.0, 0.2, 1.0);

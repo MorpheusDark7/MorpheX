@@ -39,12 +39,16 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Label">
-                        <DockPanel>
-                            <TextBlock Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" FontWeight="SemiBold" FontSize="18"
-                                       Foreground="{TemplateBinding Foreground}"/>
-                            <Border Height="1" Margin="16,0,0,0" VerticalAlignment="Center"
-                                    Background="{DynamicResource DividerStrokeColorDefaultBrush}"/>
-                        </DockPanel>
+                        <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                                CornerRadius="8" Padding="12,10">
+                            <DockPanel>
+                                <Border Width="4" Height="22" CornerRadius="2" Margin="0,0,12,0"
+                                        Background="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                <TextBlock Text="{TemplateBinding Content}" FontWeight="SemiBold" FontSize="20"
+                                           TextWrapping="Wrap" Foreground="{TemplateBinding Foreground}"/>
+                            </DockPanel>
+                        </Border>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -58,6 +62,7 @@
         </DataTemplate>
     </Page.Resources>
 
+    <Grid>
     <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="28,20,28,32" MaxWidth="1020">
             <Grid>
@@ -117,14 +122,13 @@
                             <ui:SymbolIcon Symbol="LockClosed24" Margin="0,0,8,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
                             <TextBlock Text="Lock all widgets" Style="{StaticResource SettingLabelStyle}"/>
                         </StackPanel>
-                        <TextBlock Text="Unlock one widget from its right-click menu. Turning this switch off clears all position locks." Style="{StaticResource SettingDescriptionStyle}"/>
+                        <TextBlock Text="Use a widget’s own lock to change just that widget. Turning this switch off unlocks all widgets." Style="{StaticResource SettingDescriptionStyle}"/>
                     </StackPanel>
                     <ui:ToggleSwitch
                         x:Name="LockWidgetsToggle"
                         Grid.Column="1"
                         VerticalAlignment="Center"
-                        Checked="LockWidgetsToggle_Changed"
-                        Unchecked="LockWidgetsToggle_Changed"/>
+                        Click="LockWidgetsToggle_Changed"/>
                 </Grid>
             </Border>
 
@@ -188,74 +192,99 @@
                 </StackPanel>
                 <StackPanel x:Name="ToolOptions"/>
                 <StackPanel x:Name="Typography">
-                    <Label Content="Typeface" Style="{StaticResource EditorHeading}" Margin="0,28,0,5"/>
+                    <Label Content="Typeface" Style="{StaticResource EditorHeading}"/>
                     <TextBlock x:Name="FontStatus" Margin="0,0,0,12" TextWrapping="Wrap"
                                AutomationProperties.LiveSetting="Polite" Style="{StaticResource SettingDescriptionStyle}"/>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="1.1*"/><ColumnDefinition Width="1.6*"/><ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <ComboBox x:Name="FontCategory" SelectionChanged="FilterFonts" Margin="0,0,8,0"/>
-                        <ui:TextBox x:Name="FontSearch" Grid.Column="1" PlaceholderText="Search fonts" TextChanged="FilterFonts"/>
-                        <ui:Button Grid.Column="2" Content="Import font" Margin="8,0,0,0" Click="ImportFont_Click"/>
-                    </Grid>
-                    <ListBox x:Name="FontList" Height="166" Margin="0,12,0,0" Padding="4"
-                             BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1"
-                             Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" SelectionChanged="PickFont"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"
-                             VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
-                        <ListBox.ItemContainerStyle>
-                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
-                                <Setter Property="MinHeight" Value="48"/>
-                                <Setter Property="Padding" Value="8,4"/>
-                                <Setter Property="Margin" Value="0,2"/>
-                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                            </Style>
-                        </ListBox.ItemContainerStyle>
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
-                                <Grid Margin="6,2">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="1.1*"/><ColumnDefinition Width="1.6*"/><ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock VerticalAlignment="Center" Text="{Binding Name}" ToolTip="{Binding Name}"
-                                               Margin="0,0,10,0" TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="17" FontFamily="{Binding Family}"
-                                               Text="{Binding Preview}" TextTrimming="CharacterEllipsis"/>
-                                    <ToggleButton Grid.Column="2" Width="32" Height="32" Margin="8,0,0,0"
-                                                  IsChecked="{Binding Favorite, Mode=OneWay}" Click="Star_Click"
-                                                  AutomationProperties.Name="{Binding Name, StringFormat='Favorite {0}'}"
-                                                  ToolTip="Toggle favorite" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}">
-                                        <ToggleButton.Template>
-                                            <ControlTemplate TargetType="ToggleButton">
-                                                <Border x:Name="HitArea" Background="Transparent" BorderThickness="1"
-                                                        CornerRadius="5" BorderBrush="Transparent">
-                                                    <Path x:Name="Star" Width="18" Height="18" Stretch="Uniform"
-                                                          Stroke="{TemplateBinding Foreground}" StrokeThickness="1.6" StrokeLineJoin="Round"
-                                                          Data="M12 2 L15.1 8.4 22 9.4 17 14.3 18.2 21.2 12 18 5.8 21.2 7 14.3 2 9.4 8.9 8.4 Z"/>
-                                                </Border>
-                                                <ControlTemplate.Triggers>
-                                                    <Trigger Property="IsChecked" Value="True">
-                                                        <Setter TargetName="Star" Property="Fill" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}"/>
-                                                    </Trigger>
-                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter TargetName="HitArea" Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
-                                                    </Trigger>
-                                                    <Trigger Property="IsKeyboardFocused" Value="True">
-                                                        <Setter TargetName="HitArea" Property="BorderBrush" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
-                                                    </Trigger>
-                                                </ControlTemplate.Triggers>
-                                            </ControlTemplate>
-                                        </ToggleButton.Template>
-                                    </ToggleButton>
-                                </Grid>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <ui:Button x:Name="ChooseFont" Content="Choose font" Click="ChooseFont_Click" Margin="8,0"/>
+                            <ui:Button Content="Import font" Click="ImportFont_Click"/>
+                        </StackPanel>
+                        <TextBlock x:Name="FontSample" VerticalAlignment="Center" FontSize="20"
+                                   TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
                 </StackPanel>
                 <StackPanel x:Name="Advanced"/>
                 <StackPanel x:Name="Placement"/>
             </StackPanel>
         </StackPanel>
     </ScrollViewer>
+    <Grid x:Name="FontChooser" Visibility="Collapsed" Margin="28,20,28,28" MaxWidth="920"
+          TextElement.Foreground="{DynamicResource TextFillColorPrimaryBrush}" KeyDown="FontChooser_KeyDown">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock Text="Choose a font" Style="{StaticResource PageTitleStyle}" Margin="0,0,0,16"/>
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.1*"/><ColumnDefinition Width="1.6*"/>
+            </Grid.ColumnDefinitions>
+            <ComboBox x:Name="FontCategory" AutomationProperties.Name="Font category" SelectionChanged="FilterFonts" Margin="0,0,8,0"/>
+            <ui:TextBox x:Name="FontSearch" Grid.Column="1" PlaceholderText="Search fonts" AutomationProperties.Name="Search fonts" TextChanged="FilterFonts"/>
+        </Grid>
+        <ListBox x:Name="FontList" Grid.Row="2" Margin="0,12,0,0" Padding="4"
+                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                 Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" SelectionChanged="FontSelectionChanged" AutomationProperties.Name="Available fonts"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"
+                 VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                    <Setter Property="MinHeight" Value="48"/>
+                    <Setter Property="Padding" Value="8,4"/>
+                    <Setter Property="Margin" Value="0,2"/>
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                </Style>
+            </ListBox.ItemContainerStyle>
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <Grid Margin="6,2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.1*"/><ColumnDefinition Width="1.6*"/><ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock VerticalAlignment="Center" Text="{Binding Name}" ToolTip="{Binding Name}"
+                                   Margin="0,0,10,0" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="17" FontFamily="{Binding Family}"
+                                   Text="{Binding Preview}" TextTrimming="CharacterEllipsis"/>
+                        <ToggleButton Grid.Column="2" Width="32" Height="32" Margin="8,0,0,0"
+                                      IsChecked="{Binding Favorite, Mode=OneWay}" Click="Star_Click"
+                                      AutomationProperties.Name="{Binding Name, StringFormat='Favorite {0}'}"
+                                      ToolTip="Toggle favorite" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border x:Name="HitArea" Background="Transparent" BorderThickness="1"
+                                            CornerRadius="5" BorderBrush="Transparent">
+                                        <Path x:Name="Star" Width="18" Height="18" Stretch="Uniform"
+                                              Stroke="{TemplateBinding Foreground}" StrokeThickness="1.6" StrokeLineJoin="Round"
+                                              Data="M12 2 L15.1 8.4 22 9.4 17 14.3 18.2 21.2 12 18 5.8 21.2 7 14.3 2 9.4 8.9 8.4 Z"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="Star" Property="Fill" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}"/>
+                                        </Trigger>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="HitArea" Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
+                                        </Trigger>
+                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                            <Setter TargetName="HitArea" Property="BorderBrush" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                        </ToggleButton>
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock Grid.Row="2" x:Name="FontEmpty" VerticalAlignment="Center" HorizontalAlignment="Center"
+                   Style="{StaticResource SettingDescriptionStyle}" Text="No matching fonts" Visibility="Collapsed"/>
+        <DockPanel Grid.Row="3" Margin="0,16,0,0">
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                <ui:Button Content="Cancel" Click="CancelFont_Click" Margin="12,0"/>
+                <ui:Button x:Name="ApplyFont" Appearance="Primary" Content="Use font" Click="PickFont"/>
+            </StackPanel>
+            <TextBlock x:Name="FontCandidate" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+        </DockPanel>
+    </Grid>
+    </Grid>
 </Page>

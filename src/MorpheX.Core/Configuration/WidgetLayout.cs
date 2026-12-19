@@ -31,6 +31,11 @@ public sealed class WidgetDesign
     public double Outline { get; set; }
     public double Shadow { get; set; }
     public double Radius { get; set; } = 14;
+    public string PanelColor { get; set; } = "";
+    public string PanelEnd { get; set; } = "";
+    public bool PanelBorder { get; set; } = true;
+    public bool HidePanel { get; set; }
+    public int StyleIndex { get; set; }
     public double PanelOpacity { get; set; } = 1;
     public ClockLayout Layout { get; set; }
     public string TimeZone { get; set; } = "";

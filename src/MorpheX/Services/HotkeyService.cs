@@ -167,17 +167,7 @@ public sealed class HotkeyService : IHotkeyService
 
                 case HOTKEY_ID_MUTE_UNMUTE:
                     Log.Information("Global Hotkey: Toggle Audio Mute");
-                    var audio = _settingsService.Settings.Audio;
-                    audio.Enabled = !audio.Enabled;
-                    if (!audio.Enabled)
-                    {
-                        _wallpaperService.SetVolume(-1);
-                    }
-                    else
-                    {
-                        _wallpaperService.SetVolume(audio.Volume / 100f);
-                    }
-                    _ = _settingsService.SaveAsync();
+                    _ = _wallpaperService.SetAudioEnabledAsync(!_settingsService.Settings.Audio.Enabled);
                     break;
 
                 case HOTKEY_ID_NEXT_WALLPAPER:
@@ -187,7 +177,7 @@ public sealed class HotkeyService : IHotkeyService
 
                 case HOTKEY_ID_PREV_WALLPAPER:
                     Log.Information("Global Hotkey: Previous Wallpaper");
-                    _ = _playlistService.TriggerNextWallpaperAsync();
+                    _ = _playlistService.TriggerPreviousWallpaperAsync();
                     break;
 
                 case HOTKEY_ID_TOGGLE_APP:
@@ -270,7 +260,7 @@ public sealed class HotkeyService : IHotkeyService
                             app.HideMainWindow();
                         }
                         _playbackService.Pause();
-                        _wallpaperService.SetVolume(-1);
+                        _ = _wallpaperService.SetAudioEnabledAsync(false);
                     });
                     break;
 

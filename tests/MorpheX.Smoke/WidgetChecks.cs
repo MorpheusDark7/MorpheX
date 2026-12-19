@@ -78,6 +78,34 @@ internal static class WidgetChecks
             Render(frames, light, folder);
         }
 
+        // Cycle every layout on existing windows, with the opposite card brightness to the shell.
+        for (int style = 0; style < 4; style++)
+        {
+            foreach (var f in frames)
+            {
+                f.Design.StyleIndex = style;
+                f.Design.PanelColor = style % 2 == 0 ? "#17243A" : "#FFF8EB";
+                f.Design.PanelEnd = style % 2 == 0 ? "#362754" : "";
+                f.Design.PanelOpacity = .92;
+                f.Design.Radius = 19;
+                f.Refresh();
+                f.Window.UpdateLayout();
+                if (f.Window is SystemMonitorWidget monitor)
+                {
+                    for (int j = 0; j < 16; j++)
+                        monitor.ApplyMetrics(new MorpheX.Core.Services.SystemMetrics {
+                            CpuPercent = 20 + j * 13 % 57, RamPercent = 49 + j, GpuPercent = 72 - j * 11 % 45, DiskPercent = 2 + j % 7 });
+                    if (monitor.CardBorder.CornerRadius.TopLeft != 19 || Math.Abs(monitor.CardBorder.Background.Opacity - .92) > .01)
+                        throw new InvalidOperationException("Custom meter card settings were lost.");
+                    if (style == 0 && monitor.CpuArc.Data is PathGeometry p &&
+                        Math.Abs(p.Figures[0].StartPoint.Y - (3 + monitor.CpuTrack.StrokeThickness / 2)) > .001)
+                        throw new InvalidOperationException("Ring and track do not share a centerline.");
+                }
+            }
+            Pump();
+            Render(frames, style % 2 != 0, Directory.CreateDirectory(Path.Combine(folder, $"style-{style}")).FullName);
+        }
+        foreach (var f in frames) { f.Design.StyleIndex = 0; f.Refresh(); }
         service.LockAll(true);
         service.SetEditing(true);
         Pump();
@@ -127,6 +155,24 @@ internal static class WidgetChecks
         var snapshot = root.Snapshot();
         if (!snapshot.Design(single.Kind).Locked || snapshot.Copies[0].Options.Design(WidgetKind.Clock).Locked)
             throw new InvalidOperationException("The profile did not preserve independent locks.");
+        var copy = frames.Single(f => f.Options == extra);
+        var original = frames.Single(f => f.Options == root && f.Kind == WidgetKind.Clock);
+        // Exercise the editor path in addition to the desktop menus, including a hidden copy.
+        service.LockAll(false);
+        service.SetLocked(WidgetKind.Clock, extra, true);
+        if (!copy.Locked || original.Locked) throw new InvalidOperationException("Locking a copy locked the original.");
+        service.SetLocked(WidgetKind.Clock, root, true);
+        service.SetLocked(WidgetKind.Clock, extra, false);
+        if (copy.Locked || !original.Locked) throw new InvalidOperationException("Unlocking a copy unlocked the original.");
+        extra.ClockEnabled = false;
+        service.ApplySettings();
+        service.LockAll(true);
+        service.SetLocked(WidgetKind.Clock, root, false);
+        extra.ClockEnabled = true;
+        service.ApplySettings();
+        Pump();
+        if (original.Locked || service.Find(WidgetKind.Clock, extra)?.Locked != true)
+            throw new InvalidOperationException("Unlocking the original unlocked a hidden copy.");
         Console.WriteLine($"Checked {frames.Length} windows, themes, menus, movement and independent locks.");
         service.ClearAll();
         Pump();
@@ -167,6 +213,27 @@ internal static class WidgetChecks
         settings.Performance.AppRules["test.exe"] = Core.Models.AppPlaybackAction.Mute;
         app.WidgetService.ApplySettings();
         Pump();
+        settings.Audio.Enabled = true;
+        settings.Audio.Volume = 28;
+        settings.Audio.MuteOnOtherAudio = false;
+        settings.MonitorAssignments["second"] = new() { Volume = 71, AudioMuted = true };
+        if (settings.AutosaveProfiles) throw new InvalidOperationException("Autosave must default to off.");
+        app.WidgetService.SetLocked(WidgetKind.Clock, widgets, true);
+        app.WidgetService.SetLocked(WidgetKind.Clock, second, false);
+        clock.PanelColor = "#132C41";
+        second.Design(WidgetKind.Clock).PanelColor = "#FFEEDD";
+        second.Design(WidgetKind.Clock).PanelEnd = "#FFF8ED";
+        Finish(profiles.SaveActiveProfileAsync(original));
+        clock.PanelColor = "#224455";
+        app.WidgetService.SetLocked(WidgetKind.Clock, widgets, false);
+        app.WidgetService.SetLocked(WidgetKind.Clock, second, true);
+        settings.Audio.Enabled = false;
+        settings.Audio.Volume = 12;
+        settings.Audio.MuteOnOtherAudio = true;
+        settings.MonitorAssignments["second"].AudioMuted = false;
+        settings.MonitorAssignments["offline"].Volume = 81;
+        settings.MonitorAssignments["offline"].WallpaperId = "unsaved";
+        widgets.Design(WidgetKind.Clock).Font = "system:Arial";
         Finish(profiles.CreateProfileAsync("Blank", app));
         string empty = profiles.ActiveProfileId!;
         if (widgets.Copies.Count != 0 || Enum.GetValues<WidgetKind>().Any(widgets.Enabled) ||
@@ -174,9 +241,20 @@ internal static class WidgetChecks
             widgets.NotesText == "Weekend plans" || settings.Playback.PlaybackRate != 1 ||
             settings.Performance.AppRules.Count != 0 || settings.Performance.Preset != Core.Models.PerformancePreset.Balanced)
             throw new InvalidOperationException("New profile inherited the outgoing scene.");
+        settings.AutosaveProfiles = true;
         widgets.NotesText = "Empty desktop";
         Switch(original);
+        settings.AutosaveProfiles = false;
+        if (!settings.Audio.Enabled || settings.Audio.Volume != 28 || settings.Audio.MuteOnOtherAudio ||
+            settings.MonitorAssignments["second"].AudioMuted != true || settings.MonitorAssignments["second"].Volume != 71)
+            throw new InvalidOperationException("Unsaved audio leaked between profiles.");
+        if (settings.MonitorAssignments["offline"].WallpaperId != "sample") throw new InvalidOperationException("Unsaved wallpaper leaked.");
         var restored = widgets.Design(WidgetKind.Clock);
+        if (restored.PanelColor != "#132C41" || widgets.Copies.Single().Options.Design(WidgetKind.Clock).PanelEnd != "#FFF8ED")
+            throw new InvalidOperationException("Profile lost its independent card colors.");
+        if (!restored.Locked || widgets.Copies.Single().Options.Design(WidgetKind.Clock).Locked ||
+            app.WidgetService.Frames.Count(f => f.Locked) != 1)
+            throw new InvalidOperationException("Clock locks did not restore independently.");
         if (app.WidgetService.Frames.Count != 2 || widgets.ClockX != 123 || widgets.ClockY != 78 ||
             restored.Layout != ClockLayout.Stacked || restored.Scale != 1.25 || restored.Radius != 17 ||
             restored.Font != "system:Segoe UI" || widgets.Copies.Single().Options.Design(WidgetKind.Clock).Font != "system:Georgia" ||

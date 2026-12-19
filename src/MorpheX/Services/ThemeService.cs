@@ -16,6 +16,7 @@ namespace MorpheX.Services;
 public static class ThemeService
 {
     private static bool _initialized;
+    internal static bool IsLight { get; private set; }
 
     public static void Initialize()
     {
@@ -82,7 +83,7 @@ public static class ThemeService
             }
 
             // Apply status bar & pill brushes tailored for theme mode
-            bool isLight = (effectiveTheme == ApplicationTheme.Light);
+            bool isLight = IsLight = effectiveTheme == ApplicationTheme.Light;
             UpdateResource("MxStatusBarBrush", new SolidColorBrush(isLight ? Color.FromRgb(245, 245, 247) : Color.FromRgb(15, 15, 15)));
             UpdateResource("MxStatusBarBorderBrush", new SolidColorBrush(isLight ? Color.FromRgb(226, 232, 240) : Color.FromRgb(28, 28, 30)));
             UpdateResource("MxPillBackgroundBrush", new SolidColorBrush(isLight ? Color.FromRgb(237, 240, 243) : Color.FromRgb(28, 28, 30)));

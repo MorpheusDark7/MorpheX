@@ -90,7 +90,7 @@ public partial class ClockWidget : Window
         Background = WidgetWindowHelper.MicroAlphaBrush;
 
         // Card background (translucent smoked glass, not an opaque black box)
-        WidgetStyles.ApplyFrostedGlass(CardBorder, _settings.ClockShowBackground, 16, new Thickness(14, 8, 14, 8), _settings.WidgetTheme == 1);
+        WidgetStyles.ApplyCard(CardBorder, _settings, WidgetKind.Clock, new Thickness(14, 8, 14, 8));
 
         // Alignment
         var align = _settings.ClockTextAlignment switch
@@ -141,8 +141,6 @@ public partial class ClockWidget : Window
             _face.Effect = style.Shadow > 0 ? new DropShadowEffect { BlurRadius = style.Shadow, ShadowDepth = 2 } : TimeText.Effect;
         }
         else if (_face != null) _face.Visibility = Visibility.Collapsed;
-        CardBorder.CornerRadius = new CornerRadius(Math.Clamp(style.Radius, 0, 60));
-        if (CardBorder.Background is { IsFrozen: false } bg) bg.Opacity = Math.Clamp(style.PanelOpacity, 0, 1);
 
         // Opacity
         Opacity = Math.Clamp(_settings.ClockOpacity > 0 ? _settings.ClockOpacity : 1.0, 0.2, 1.0);
@@ -202,7 +200,7 @@ public partial class ClockWidget : Window
                 new SolidColorBrush(System.Windows.Media.Color.FromRgb(244, 63, 94)),         // Crimson Red (#F43F5E)
                 new SolidColorBrush(System.Windows.Media.Color.FromArgb(160, 244, 63, 94))
             ),
-            _ => _settings.WidgetTheme == 1
+            _ => WidgetStyles.LightCard(_settings, WidgetKind.Clock)
                 ? (
                     new SolidColorBrush(System.Windows.Media.Color.FromArgb(235, 34, 30, 24)),  // Crisp dark charcoal for light mode
                     new SolidColorBrush(System.Windows.Media.Color.FromArgb(160, 68, 56, 40))
@@ -212,7 +210,7 @@ public partial class ClockWidget : Window
                     new SolidColorBrush(System.Windows.Media.Color.FromArgb(140, 255, 255, 255))
                 )
         };
-        if (_settings.WidgetTheme == 1 && _settings.ClockShowBackground)
+        if (WidgetStyles.LightCard(_settings, WidgetKind.Clock) && _settings.ClockShowBackground)
             return (_settings.ClockColorMode == 0 ? WidgetStyles.GetWidgetForeground(true)
                 : WidgetStyles.OnLightCard(palette.Item1), WidgetStyles.GetWidgetSubtleForeground(true));
         return _settings.ClockShowBackground ? (palette.Item1, WidgetStyles.GetWidgetSubtleForeground(false)) : palette;

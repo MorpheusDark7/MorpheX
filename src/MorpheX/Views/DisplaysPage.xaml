@@ -212,7 +212,12 @@
                     </StackPanel>
                 </ui:Card>
 
-                <TextBlock Text="Connected displays" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,10" />
+                <DockPanel Margin="0,0,0,10">
+                    <ui:ToggleSwitch x:Name="DisplayAudio" DockPanel.Dock="Right" Content="Wallpaper audio"
+                                     AutomationProperties.Name="Wallpaper audio on all displays" Click="DisplayAudio_Click" />
+                    <TextBlock Text="Connected displays" VerticalAlignment="Center" Style="{StaticResource SectionHeaderStyle}"/>
+                </DockPanel>
+                <TextBlock x:Name="AudioHint" Style="{StaticResource SettingDescriptionStyle}" Margin="0,0,0,12" TextWrapping="Wrap"/>
 
                 <ItemsControl x:Name="DisplaysList">
                 <ItemsControl.ItemTemplate>
@@ -275,44 +280,8 @@
                                         </StackPanel>
                                     </StackPanel>
 
-                                    <!-- Audio + Clear -->
+                                    <!-- Clear -->
                                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <StackPanel
-                                            Orientation="Horizontal"
-                                            VerticalAlignment="Center"
-                                            Margin="0,0,12,0"
-                                            Visibility="{Binding HasAudioControls, Converter={StaticResource BoolToVis}}">
-                                            <ui:Button
-                                                Appearance="Secondary"
-                                                Padding="8,6"
-                                                ToolTip="{Binding MuteTooltip}"
-                                                Click="MuteToggle_Click"
-                                                Tag="{Binding DeviceId}"
-                                                Margin="0,0,8,0">
-                                                <Grid>
-                                                    <ui:SymbolIcon Symbol="SpeakerOff24" FontSize="16" Foreground="#FF6B6B" Visibility="{Binding IsMuted, Converter={StaticResource BoolToVis}}" />
-                                                    <ui:SymbolIcon Symbol="Speaker224" FontSize="16" Visibility="{Binding IsNotMuted, Converter={StaticResource BoolToVis}}" />
-                                                </Grid>
-                                            </ui:Button>
-                                            <Slider
-                                                Width="100"
-                                                Minimum="0"
-                                                Maximum="100"
-                                                TickFrequency="1"
-                                                IsSnapToTickEnabled="True"
-                                                Value="{Binding Volume, Mode=TwoWay}"
-                                                ValueChanged="VolumeSlider_ValueChanged"
-                                                Tag="{Binding DeviceId}"
-                                                VerticalAlignment="Center"
-                                                Margin="0,0,8,0" />
-                                            <TextBlock
-                                                Text="{Binding VolumeText}"
-                                                FontSize="12"
-                                                Width="36"
-                                                VerticalAlignment="Center"
-                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                        </StackPanel>
-
                                         <ui:Button
                                             Content="{Binding ClearLabel}"
                                             Appearance="Secondary"
@@ -320,6 +289,30 @@
                                             Click="ClearWallpaper_Click"
                                             Tag="{Binding DeviceId}" />
                                     </StackPanel>
+                                </Grid>
+
+                                <Grid Margin="16,4,16,12" Visibility="{Binding HasAudioControls, Converter={StaticResource BoolToVis}}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ui:Button Appearance="Secondary" Padding="8,6" Margin="0,0,12,0"
+                                               ToolTip="{Binding MuteTooltip}" AutomationProperties.Name="{Binding MuteTooltip}"
+                                               Click="MuteToggle_Click" Tag="{Binding DeviceId}">
+                                        <Grid>
+                                            <ui:SymbolIcon Symbol="SpeakerOff24" FontSize="16" Visibility="{Binding IsMuted, Converter={StaticResource BoolToVis}}" />
+                                            <ui:SymbolIcon Symbol="Speaker224" FontSize="16" Visibility="{Binding IsNotMuted, Converter={StaticResource BoolToVis}}" />
+                                        </Grid>
+                                    </ui:Button>
+                                    <Slider x:Name="VolumeControl" Grid.Column="1" Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                                            AutomationProperties.Name="Wallpaper volume for this display" VerticalAlignment="Center"
+                                            Value="{Binding Volume, Mode=OneWay}" ValueChanged="VolumeSlider_ValueChanged" Tag="{Binding DeviceId}"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding Value, ElementName=VolumeControl, StringFormat={}{0:0}%}"
+                                               Width="46" TextAlignment="Center" VerticalAlignment="Center"/>
+                                    <ui:Button x:Name="RestoreVolume" Grid.Column="3" Content="Use default" ToolTip="Follow the default volume in Effects"
+                                               Tag="{Binding DeviceId}" Click="DefaultVolume_Click" IsEnabled="{Binding CustomVolume}" />
                                 </Grid>
 
                                 <DockPanel Margin="16,6,16,14" Visibility="{Binding ShowScaling, Converter={StaticResource BoolToVis}}">

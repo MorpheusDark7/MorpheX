@@ -81,9 +81,9 @@ internal static class MediaEngineInterop
         void SetLoop([MarshalAs(UnmanagedType.Bool)] bool loop);
         void Play();
         void Pause();
-        void GetMuted();
+        [PreserveSig] int GetMuted();
         void SetMuted([MarshalAs(UnmanagedType.Bool)] bool muted);
-        void GetVolume();
+        [PreserveSig] double GetVolume();
         void SetVolume(double volume);
         void HasVideo(); void HasAudio();
         void GetNativeVideoSize(out uint width, out uint height);

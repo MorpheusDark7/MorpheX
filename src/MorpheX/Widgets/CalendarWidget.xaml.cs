@@ -40,8 +40,8 @@ public partial class CalendarWidget : Window
     public void ApplyTheme()
     {
         Background = WidgetWindowHelper.MicroAlphaBrush;
-        bool isLight = _settings.WidgetTheme == 1;
-        WidgetStyles.ApplyFrostedGlass(CardBorder, _settings.CalendarShowBackground, cornerRadius: 12, isLightTheme: isLight);
+        bool isLight = WidgetStyles.LightCard(_settings, WidgetKind.Calendar);
+        WidgetStyles.ApplyCard(CardBorder, _settings, WidgetKind.Calendar);
         MonthYearText.Foreground = isLight
             ? new SolidColorBrush(Color.FromArgb(220, 34, 30, 24))
             : new SolidColorBrush(Color.FromArgb(215, 255, 255, 255));
@@ -65,7 +65,7 @@ public partial class CalendarWidget : Window
 
     private void BuildDayHeaders()
     {
-        bool isLight = _settings.WidgetTheme == 1;
+        bool isLight = WidgetStyles.LightCard(_settings, WidgetKind.Calendar);
         DayHeaders.Children.Clear();
         var headerBrush = isLight
             ? new SolidColorBrush(Color.FromArgb(230, 60, 50, 40))
@@ -93,11 +93,15 @@ public partial class CalendarWidget : Window
 
     private void RenderMonth(DateTime now)
     {
-        bool isLight = _settings.WidgetTheme == 1;
+        bool isLight = WidgetStyles.LightCard(_settings, WidgetKind.Calendar);
         _lastRenderedDay = now.Date;
-        MonthYearText.Text = now.ToString("MMMM yyyy").ToUpperInvariant();
+        int style = _settings.Design(WidgetKind.Calendar).StyleIndex;
+        MonthYearText.Text = now.ToString(style == 2 ? "dddd, MMMM d" : "MMMM yyyy").ToUpperInvariant();
+        DaysGrid.Visibility = DayHeaders.Visibility = style == 2 ? Visibility.Collapsed : Visibility.Visible;
+        DaysGrid.Rows = style == 1 ? 1 : 6;
         DaysGrid.Children.Clear();
 
+        if (style == 2) return;
         var firstDay = new DateTime(now.Year, now.Month, 1);
         int startDow = (int)firstDay.DayOfWeek;
         if (_settings.CalendarStartOnMonday)
@@ -106,7 +110,8 @@ public partial class CalendarWidget : Window
         }
 
         int daysInMonth = DateTime.DaysInMonth(now.Year, now.Month);
-        for (int i = 0; i < startDow; i++) DaysGrid.Children.Add(new TextBlock());
+        int weekStart = now.Day - (now.Day - 1 + startDow) % 7;
+        for (int i = 0; style != 1 && i < startDow; i++) DaysGrid.Children.Add(new TextBlock());
 
         var todayBg = GetTodayPillBrush(isLight);
         var todayFg = (isLight && _settings.CalendarColorMode == 0)
@@ -124,8 +129,9 @@ public partial class CalendarWidget : Window
         double fsize = _settings.CalendarFontSize switch { 0 => 9, 2 => 12, _ => 10 };
         double cellWidth = _settings.CalendarFontSize switch { 0 => 22, 2 => 32, _ => 26 };
 
-        for (int day = 1; day <= daysInMonth; day++)
+        for (int position = style == 1 ? weekStart : 1; position <= (style == 1 ? weekStart + 6 : daysInMonth); position++)
         {
+            int day = firstDay.AddDays(position - 1).Day;
             if (day == now.Day)
             {
                 var b = new Border
@@ -147,7 +153,7 @@ public partial class CalendarWidget : Window
             }
             else
             {
-                int col = (startDow + day - 1) % 7;
+                int col = (startDow + position + 6) % 7;
                 bool isWeekend = _settings.CalendarStartOnMonday ? (col == 5 || col == 6) : (col == 0 || col == 6);
                 DaysGrid.Children.Add(new TextBlock
                 {

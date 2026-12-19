@@ -26,6 +26,30 @@ public sealed class AppSettings
     public TaskbarSettings Taskbar { get; set; } = new();
     public List<DesktopProfile> Profiles { get; set; } = new();
     public string? ActiveProfileId { get; set; }
+    public bool AutosaveProfiles { get; set; }
+
+    // Serialize global preferences immediately, without writing the unsaved desktop
+    // into the startup fields or replacing objects held by live widgets.
+    internal AppSettings ForStorage(DesktopProfile profile)
+    {
+        if (profile.WallpaperSettings is not { } saved) return this;
+        var copy = (AppSettings)MemberwiseClone();
+        copy.Widgets = profile.Widgets;
+        copy.UseWallpaperSettings(saved);
+        return copy;
+    }
+
+    public void UseWallpaperSettings(ProfileWallpaperSettings target)
+    {
+        Display = target.Display;
+        Playback = target.Playback;
+        Audio = target.Audio;
+        Performance = target.Performance;
+        Effects = target.Effects;
+        AmbientDim = target.AmbientDim;
+        Playlist = target.Playlist;
+        MonitorAssignments = target.MonitorAssignments;
+    }
 }
 
 /// <summary>

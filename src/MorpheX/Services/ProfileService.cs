@@ -101,13 +101,6 @@ public sealed class ProfileService
         DesktopProfile.SyncLegacyWallpaperFields(profile);
     }
 
-    private void CaptureProfileFromCurrentSetup(DesktopProfile profile)
-    {
-        profile.Widgets = DesktopProfile.CloneWidgetSettings(Settings.Widgets);
-        PopulateProfileWallpapers(profile);
-        profile.UpdatedAt = DateTimeOffset.UtcNow;
-    }
-
     private static string NormalizePlacementMode(string? mode, Dictionary<string, string>? savedWallpapers = null)
     {
         if (savedWallpapers?.Count == 1 && savedWallpapers.ContainsKey(WallpaperService.SpanDeviceId))
@@ -174,14 +167,30 @@ public sealed class ProfileService
 
     public async Task<bool> SaveActiveProfileAsync(string profileId)
     {
-        var profile = Settings.Profiles?.FirstOrDefault(p => p.Id == profileId);
-        if (profile == null || profileId != ActiveProfileId) return false;
+        await _applyLock.WaitAsync();
+        try
+        {
+            var profile = Profiles.FirstOrDefault(p => p.Id == profileId);
+            if (profile == null || profileId != ActiveProfileId) return false;
+            profile.Capture(Settings);
+            await _settingsService.SaveAsync();
+            ProfilesChanged?.Invoke(this, EventArgs.Empty);
+            return true;
+        }
+        finally { _applyLock.Release(); }
+    }
 
-        CaptureProfileFromCurrentSetup(profile);
-        await _settingsService.SaveAsync();
-        ProfilesChanged?.Invoke(this, EventArgs.Empty);
-        Log.Information("Updated desktop profile: {Name} ({Id})", profile.Name, profile.Id);
-        return true;
+    public async Task SetAutosaveAsync(bool enabled)
+    {
+        await _applyLock.WaitAsync();
+        try
+        {
+            if (Settings.AutosaveProfiles == enabled) return;
+            Settings.AutosaveProfiles = enabled;
+            await _settingsService.SaveAsync();
+            ProfilesChanged?.Invoke(this, EventArgs.Empty);
+        }
+        finally { _applyLock.Release(); }
     }
 
     public async Task<bool> RenameProfileAsync(string profileId, string newName)
@@ -248,24 +257,24 @@ public sealed class ProfileService
                 // Closing the outgoing frames flushes pending note edits and positions.
                 playlistService?.ResetForProfileChange();
                 widgetService.CloseForProfileChange();
-                if (Profiles.FirstOrDefault(p => p.Id == ActiveProfileId) is { } outgoing)
-                    CaptureProfileFromCurrentSetup(outgoing);
+                if (Settings.AutosaveProfiles && Profiles.FirstOrDefault(p => p.Id == ActiveProfileId) is { } outgoing)
+                    outgoing.Capture(Settings);
 
                 if (newProfile != null)
                 {
-                    if (copyCurrent) CaptureProfileFromCurrentSetup(profile);
+                    if (copyCurrent) profile.Capture(Settings);
                     Settings.Profiles.Add(profile);
                 }
 
                 Settings.Widgets.CopyFrom(profile.Widgets);
-                RestoreWallpaperSettings(DesktopProfile.CloneWallpaperSettings(profile.WallpaperSettings));
+                Settings.UseWallpaperSettings(DesktopProfile.CloneWallpaperSettings(profile.WallpaperSettings));
                 Settings.ActiveProfileId = profile.Id;
                 if (!copyCurrent)
                 {
                     bool missing = await ApplyProfileWallpapersAsync(wallpaperService, libraryService);
                     wallpaperService.ApplyEffectsToAll();
                     wallpaperService.SetPlaybackRate(Settings.Playback.PlaybackRate);
-                    wallpaperService.SetVolume(Settings.Audio.Enabled ? Settings.Audio.Volume / 100f : -1f);
+                    wallpaperService.ReapplyAudio();
                     playbackService?.RefreshAfterProfileChange();
                     ambientDimService?.RefreshAfterProfileChange();
                     if (missing)
@@ -274,7 +283,6 @@ public sealed class ProfileService
 
                 widgetService.ApplySettings();
                 playlistService?.UpdateSettings(triggerChangeOnStartup: false);
-                profile.UpdatedAt = DateTimeOffset.UtcNow;
             }
 
             await _settingsService.SaveAsync();
@@ -285,19 +293,6 @@ public sealed class ProfileService
         {
             _applyLock.Release();
         }
-    }
-
-    private void RestoreWallpaperSettings(ProfileWallpaperSettings target)
-    {
-        Settings.Display = target.Display;
-        Settings.Playback = target.Playback;
-        Settings.Audio = target.Audio;
-        Settings.Performance = target.Performance;
-        Settings.Effects = target.Effects;
-        Settings.AmbientDim = target.AmbientDim;
-        Settings.Playlist = target.Playlist;
-
-        Settings.MonitorAssignments = target.MonitorAssignments;
     }
 
     private static async Task<bool> ApplyProfileWallpapersAsync(

@@ -137,7 +137,7 @@
     <ItemGroup>
       <RequiredVlcFile Include="libvlc.dll;libvlccore.dll" />
       <RequiredVlcFile Include="plugins/access/libfilesystem_plugin.dll;plugins/demux/libmp4_plugin.dll;plugins/codec/libavcodec_plugin.dll" />
-      <RequiredVlcFile Include="plugins/video_output/libdirect3d11_plugin.dll;plugins/audio_output/libmmdevice_plugin.dll" />
+      <RequiredVlcFile Include="plugins/video_output/libdirect3d11_plugin.dll;plugins/audio_output/libmmdevice_plugin.dll;plugins/audio_output/libdirectsound_plugin.dll" />
     </ItemGroup>
     <Error Condition="!Exists('$(PublishDir)libvlc/win-x64/%(RequiredVlcFile.Identity)')"
            Text="Missing required VLC playback file: libvlc/win-x64/%(RequiredVlcFile.Identity)" />

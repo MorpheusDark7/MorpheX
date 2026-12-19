@@ -168,6 +168,7 @@ public partial class App : Application
         }
 
         PlaybackService = new PlaybackService(WallpaperService, MonitorService, SettingsService, AudioPeakMeter.OtherAppIsAudible);
+        WallpaperService.AudioEnabledChanged += (_, _) => PlaybackService.PollNow();
         PlaybackService.Start();
 
         _explorerWatcher = new ExplorerWatcher();
@@ -263,6 +264,11 @@ public partial class App : Application
 
         splash?.Report("Restoring widgets and shortcuts", 0.85);
         PlaylistService = new PlaylistService(WallpaperService, LibraryService, MonitorService, SettingsService, PlaybackService);
+        PlaylistService.WallpaperChanged += (_, _) =>
+        {
+            if (_mainWindow is { IsVisible: true, CurrentPage: { } page } && page is DisplaysPage or LibraryPage or FavoritesPage)
+                _mainWindow.NavigateTo(page.GetType());
+        };
         PlaylistService.Start();
 
         HotkeyService = new HotkeyService(SettingsService, PlaybackService, WallpaperService, PlaylistService);
@@ -513,11 +519,8 @@ public partial class App : Application
             Icon = icon,
             Text = "MorpheX Live",
             Visible = true,
-            ContextMenuStrip = CreateTrayContextMenu()
+            ContextMenuStrip = new TrayMenu(this)
         };
-
-        // Keep tooltip fresh: update on every right-click open via menu.Opening
-        // (already handled inside CreateTrayContextMenu)
 
         _trayIcon.MouseClick += (_, e) =>
         {
@@ -528,170 +531,27 @@ public partial class App : Application
         };
     }
 
-    private System.Windows.Forms.ContextMenuStrip CreateTrayContextMenu()
+    internal void RefreshTrayTooltip()
     {
-        var menu = new System.Windows.Forms.ContextMenuStrip
-        {
-            Renderer = new DarkContextMenuRenderer(),
-            ShowImageMargin = false,
-            BackColor = System.Drawing.Color.FromArgb(32, 32, 32),
-            ForeColor = System.Drawing.Color.FromArgb(240, 240, 240),
-            Padding = new System.Windows.Forms.Padding(4, 8, 4, 8),
-        };
+        if (_trayIcon == null) return;
+        var wallpaper = WallpaperService.GetAllActiveWallpapers().FirstOrDefault();
+        var title = wallpaper == null ? "MorpheX Live" : $"MorpheX Live · {wallpaper.Name}";
+        _trayIcon.Text = title.Length > 63 ? title[..63] : title;
+    }
 
-        var version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
-        string verStr = version != null ? $"v{version.Major}.{version.Minor}.{version.Build}" : "v1.4.1";
-        var header = new System.Windows.Forms.ToolStripMenuItem($"MorpheX Live  •  {verStr}")
-        {
-            Enabled = false,
-            Font = new System.Drawing.Font(menu.Font.FontFamily, 9.25f, System.Drawing.FontStyle.Bold)
-        };
-        menu.Items.Add(header);
-        menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+    internal void OpenPage(Type type)
+    {
+        ShowMainWindow();
+        _mainWindow?.NavigateTo(type);
+    }
 
-        var pauseResumeItem = new System.Windows.Forms.ToolStripMenuItem(
-            PlaybackService.IsManuallyPaused ? "Resume Wallpaper" : "Pause Wallpaper");
-        pauseResumeItem.Click += (_, _) =>
-        {
-            Dispatcher.InvokeAsync(() =>
-            {
-                if (PlaybackService.IsManuallyPaused)
-                {
-                    Log.Information("Tray: Resume Wallpaper clicked");
-                    PlaybackService.Resume();
-                    pauseResumeItem.Text = "Pause Wallpaper";
-                }
-                else
-                {
-                    Log.Information("Tray: Pause Wallpaper clicked");
-                    PlaybackService.Pause();
-                    pauseResumeItem.Text = "Resume Wallpaper";
-                }
-            });
-        };
-        menu.Items.Add(pauseResumeItem);
-
-        menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-
-        bool isMuted = !SettingsService.Settings.Audio.Enabled;
-        var muteItem = new System.Windows.Forms.ToolStripMenuItem(isMuted ? "Unmute Audio" : "Mute Audio");
-        muteItem.Click += (_, _) =>
-        {
-            Dispatcher.InvokeAsync(() =>
-            {
-                var audio = SettingsService.Settings.Audio;
-                audio.Enabled = !audio.Enabled;
-                if (!audio.Enabled)
-                {
-                    WallpaperService.SetVolume(-1);
-                    muteItem.Text = "Unmute Audio";
-                    Log.Information("Tray: Audio muted");
-                }
-                else
-                {
-                    WallpaperService.SetVolume(audio.Volume / 100f);
-                    muteItem.Text = "Mute Audio";
-                    Log.Information("Tray: Audio unmuted ({Volume}%)", audio.Volume);
-                }
-                _ = SettingsService.SaveAsync();
-            });
-        };
-        menu.Items.Add(muteItem);
-
-        var profilesSubMenu = new System.Windows.Forms.ToolStripMenuItem("Desktop Profiles");
-
-        menu.Opening += (_, _) =>
-        {
-            pauseResumeItem.Text = PlaybackService.IsManuallyPaused ? "Resume Wallpaper" : "Pause Wallpaper";
-            muteItem.Text = SettingsService.Settings.Audio.Enabled ? "Mute Audio" : "Unmute Audio";
-
-            var activeWallpapers = WallpaperService.GetAllActiveWallpapers();
-
-            // Also update tray icon tooltip (max 63 chars for WinForms)
-            string tooltip = activeWallpapers.Count > 0
-                ? "MorpheX - " + activeWallpapers[0].Name
-                : "MorpheX Live";
-            if (_trayIcon != null)
-                _trayIcon.Text = tooltip.Length > 63 ? tooltip[..63] : tooltip;
-
-            // Populate profiles submenu
-            profilesSubMenu.DropDownItems.Clear();
-            if (ProfileService?.Profiles != null)
-            {
-                foreach (var p in ProfileService.Profiles)
-                {
-                    var profileItem = new System.Windows.Forms.ToolStripMenuItem(p.Name);
-                    profileItem.Checked = (p.Id == ProfileService.ActiveProfileId);
-                    profileItem.Click += (_, _) =>
-                    {
-                        Dispatcher.InvokeAsync(async () =>
-                        {
-                            if (ProfileService.ActiveProfileId == p.Id) return;
-                            await ProfileService.ApplyProfileAsync(
-                                p.Id, WallpaperService, LibraryService, WidgetService,
-                                playbackService: PlaybackService,
-                                playlistService: PlaylistService,
-                                ambientDimService: _ambientDimService);
-                            _mainWindow?.RefreshProfilePage();
-                        });
-                    };
-                    profilesSubMenu.DropDownItems.Add(profileItem);
-                }
-            }
-        };
-
-        var nextItem = new System.Windows.Forms.ToolStripMenuItem("Next Wallpaper");
-        nextItem.Click += (_, _) =>
-        {
-            Dispatcher.InvokeAsync(async () =>
-            {
-                Log.Information("Tray: Next Wallpaper clicked");
-                await PlaylistService.TriggerNextWallpaperAsync();
-            });
-        };
-        menu.Items.Add(nextItem);
-
-        menu.Items.Add(profilesSubMenu);
-
-        var editWidgets = new System.Windows.Forms.ToolStripMenuItem("Edit desktop");
-        menu.Opening += (_, _) => editWidgets.Text = WidgetService?.Editing == true ? "Finish editing widgets" : "Edit desktop";
-        editWidgets.Click += (_, _) =>
-        {
-            if (WidgetService == null) return;
-            WidgetService.SetEditing(!WidgetService.Editing);
-
-        };
-        menu.Items.Add(editWidgets);
-
-        menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-
-        var openItem = new System.Windows.Forms.ToolStripMenuItem("Open MorpheX")
-        {
-            Font = new System.Drawing.Font(menu.Font, System.Drawing.FontStyle.Bold)
-        };
-        openItem.Click += (_, _) =>
-        {
-            Dispatcher.InvokeAsync(ShowMainWindow);
-        };
-        menu.Items.Add(openItem);
-
-        var settingsItem = new System.Windows.Forms.ToolStripMenuItem("Settings");
-        settingsItem.Click += (_, _) =>
-        {
-            Dispatcher.InvokeAsync(ShowSettings);
-        };
-        menu.Items.Add(settingsItem);
-
-        menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-
-        var exitItem = new System.Windows.Forms.ToolStripMenuItem("Exit");
-        exitItem.Click += (_, _) =>
-        {
-            Dispatcher.InvokeAsync(ExitApplication);
-        };
-        menu.Items.Add(exitItem);
-
-        return menu;
+    internal async Task SwitchProfileAsync(string id)
+    {
+        if (ProfileService.ActiveProfileId == id) return;
+        await ProfileService.ApplyProfileAsync(id, WallpaperService, LibraryService, WidgetService,
+            notice => Views.ModernDialogWindow.Warning("Desktop profiles", "Wallpaper unavailable", notice),
+            PlaybackService, PlaylistService, AmbientDimService);
+        _mainWindow?.RefreshProfilePage();
     }
 
     internal void NotifyWidgetEditing()
@@ -851,7 +711,7 @@ public partial class App : Application
         ExitApplication();
     }
 
-    private void ExitApplication()
+    internal void ExitApplication()
     {
         Log.Information("MorpheX exiting via Tray menu");
 
@@ -864,6 +724,7 @@ public partial class App : Application
         if (_trayIcon != null)
         {
             _trayIcon.Visible = false;
+            _trayIcon.ContextMenuStrip?.Dispose();
             _trayIcon.Dispose();
             _trayIcon = null;
         }

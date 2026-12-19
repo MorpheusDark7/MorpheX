@@ -34,9 +34,10 @@ public interface IWallpaperService : IDisposable
 
     void SetTemporaryMute(string monitorDeviceId, bool muted);
 
-    void SetVolume(float volume);
+    void ReapplyAudio();
+    Task SetAudioEnabledAsync(bool enabled);
 
-    void SetMonitorVolume(string monitorDeviceId, int volume);
+    void SetMonitorVolume(string monitorDeviceId, int? volume);
 
     void SetMonitorMuted(string monitorDeviceId, bool muted);
 
@@ -581,29 +582,32 @@ public sealed class WallpaperService : IWallpaperService
         }
     }
 
-    public void SetVolume(float volume)
+    public event EventHandler? AudioEnabledChanged;
+
+    public async Task SetAudioEnabledAsync(bool enabled)
     {
-        foreach (var (deviceId, state) in _monitorStates)
-        {
-            if (volume < 0)
-            {
-                state.Provider?.SetVolume(-1);
-            }
-            else
-            {
-                ApplyAudioToMonitor(deviceId, state.Provider);
-            }
-        }
+        var audio = _settingsService.Settings.Audio;
+        audio.Enabled = enabled;
+        ReapplyAudio();
+        AudioEnabledChanged?.Invoke(this, EventArgs.Empty);
+        await _settingsService.SaveAsync();
     }
 
-    public void SetMonitorVolume(string monitorDeviceId, int volume)
+    public void ReapplyAudio()
     {
-        volume = Math.Clamp(volume, 0, 100);
+        foreach (var (deviceId, state) in _monitorStates)
+            ApplyAudioToMonitor(deviceId, state.Provider);
+    }
+
+    public void SetMonitorVolume(string monitorDeviceId, int? volume)
+    {
+        if (volume.HasValue) volume = Math.Clamp(volume.Value, 0, 100);
         if (!_settingsService.Settings.MonitorAssignments.TryGetValue(monitorDeviceId, out var assignment))
         {
             assignment = new Configuration.MonitorAssignment();
             _settingsService.Settings.MonitorAssignments[monitorDeviceId] = assignment;
         }
+        if (assignment.Volume == volume) return;
         assignment.Volume = volume;
         _ = _settingsService.SaveAsync();
 
@@ -633,29 +637,29 @@ public sealed class WallpaperService : IWallpaperService
 
     public int GetMonitorVolume(string monitorDeviceId)
     {
-        if (_settingsService.Settings.MonitorAssignments.TryGetValue(monitorDeviceId, out var assignment) && assignment.Volume.HasValue)
-        {
-            return assignment.Volume.Value;
-        }
-        return _settingsService.Settings.Audio.Volume;
+        var settings = _settingsService.Settings;
+        return Math.Clamp(settings.MonitorAssignments.GetValueOrDefault(monitorDeviceId)?.Volume
+            ?? settings.Audio.Volume, 0, 100);
     }
 
     public bool IsMonitorMuted(string monitorDeviceId)
     {
-        if (!_settingsService.Settings.Audio.Enabled)
-            return true;
+        var settings = _settingsService.Settings;
+        if (!settings.Audio.Enabled) return true;
+        if (settings.MonitorAssignments.GetValueOrDefault(monitorDeviceId)?.AudioMuted is bool muted)
+            return muted;
 
-        if (_settingsService.Settings.MonitorAssignments.TryGetValue(monitorDeviceId, out var assignment) && assignment.AudioMuted.HasValue)
-        {
-            return assignment.AudioMuted.Value;
-        }
-        return false;
+        // Mirrored videos run in separate players. Avoid overlapping copies of the same soundtrack.
+        if (settings.Display.PlacementMode != "Duplicate" || monitorDeviceId == SpanDeviceId) return false;
+        var monitors = _monitorService.Monitors;
+        var source = monitors.FirstOrDefault(m => m.IsPrimary) ?? monitors.FirstOrDefault();
+        return source != null && monitorDeviceId != source.DeviceId;
     }
 
     private void ConfigurePlayer(VideoWallpaperProvider player, string id)
     {
         var settings = _settingsService.Settings;
-        player.AudioEnabled = settings.Audio.Enabled && !IsMonitorMuted(id) && !_temporaryMutes.Contains(id);
+        ApplyAudioToMonitor(id, player);
         player.HardwareAccelerationEnabled = settings.Playback.HardwareAcceleration;
         player.FadeInOnLoad = settings.Playback.FadeInOnLoad;
         var effects = settings.MonitorAssignments.GetValueOrDefault(id)?.Effects;
@@ -672,18 +676,8 @@ public sealed class WallpaperService : IWallpaperService
     {
         if (provider == null) return;
 
-        bool masterEnabled = _settingsService.Settings.Audio.Enabled;
-        bool isMuted = !masterEnabled || IsMonitorMuted(monitorDeviceId) || _temporaryMutes.Contains(monitorDeviceId);
-
-        if (isMuted)
-        {
-            provider.SetVolume(-1);
-        }
-        else
-        {
-            int vol = GetMonitorVolume(monitorDeviceId);
-            provider.SetVolume(vol / 100f);
-        }
+        bool muted = IsMonitorMuted(monitorDeviceId) || _temporaryMutes.Contains(monitorDeviceId);
+        provider.SetVolume(muted ? -1 : GetMonitorVolume(monitorDeviceId) / 100f);
     }
 
     private void SaveProviderPosition(string monitorDeviceId, IWallpaperProvider provider)
@@ -770,6 +764,7 @@ public sealed class WallpaperService : IWallpaperService
                 state.Host?.Reposition(monitor.Bounds.X, monitor.Bounds.Y,
                     monitor.Bounds.Width, monitor.Bounds.Height);
                 state.Provider?.Resize(monitor.Bounds.Width, monitor.Bounds.Height);
+                ApplyAudioToMonitor(state.MonitorDeviceId, state.Provider);
 
                 // Image/GIF providers render via WM_PAINT. After Windows refreshes the
                 // desktop layer on DisplaySettingsChanged, the painted content is lost.

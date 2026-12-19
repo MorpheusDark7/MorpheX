@@ -25,9 +25,16 @@ public partial class ProfilesPage : Page
 
     private void OnProfilesChanged(object? sender, EventArgs e) => Dispatcher.InvokeAsync(RenderProfiles);
 
+    private async void Autosave_Click(object sender, RoutedEventArgs e) =>
+        await Host.ProfileService.SetAutosaveAsync(Autosave.IsChecked == true);
+
     public void RenderProfiles()
     {
         var service = Host.ProfileService;
+        Autosave.IsChecked = Host.SettingsService.Settings.AutosaveProfiles;
+        SaveHint.Text = Autosave.IsChecked == true
+            ? "Changes are saved to the active profile automatically."
+            : "Use Save changes before switching profiles or quitting. Turning this on saves your current setup.";
         ProfilesContainer.ItemsSource = service.Profiles.OrderByDescending(p => p.Id == service.ActiveProfileId)
             .Select(p => new Row(p.Id, p.Name, Summary(p), p.Id == service.ActiveProfileId, service.Profiles.Count > 1))
             .ToList();

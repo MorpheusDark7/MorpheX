@@ -50,7 +50,7 @@ internal static class PlaybackChecks
         if (!worker.IsAttached) throw new InvalidOperationException("Missing isolated wallpaper parent.");
     }
 
-    public static void Run()
+    public static void Run(string? audioVideo = null)
     {
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
         List<System.Drawing.Rectangle> uncovered = [new(-1920, 0, 1920, 1080)];
@@ -69,6 +69,7 @@ internal static class PlaybackChecks
             });
             using var monitors = new Displays();
             var settings = new SettingsService(folder.FullName);
+            using var defer = settings.DeferSavesForProfileTransition();
             settings.Settings.Performance.PauseOnBattery = false;
             settings.Settings.Performance.PauseRule = PauseRule.Never;
             settings.Settings.Playback.FadeInOnLoad = false;
@@ -91,6 +92,11 @@ internal static class PlaybackChecks
                 Name = name, Type = WallpaperType.Video,
                 SourcePath = Path.Combine(AppContext.BaseDirectory, "Assets", "DefaultWallpapers", name + ".mp4")
             }).ToArray();
+            if (audioVideo != null)
+            {
+                items[0].SourcePath = items[1].SourcePath = Path.GetFullPath(audioVideo);
+                settings.Settings.Audio.Volume = 3;
+            }
             foreach (var hardware in new[] { true, false })
             {
                 Console.WriteLine($"Hardware acceleration {hardware}");
@@ -116,8 +122,47 @@ internal static class PlaybackChecks
                     player.SetPlaybackRate(.75f);
                     player.SetPlaybackRate(1);
                 }
-                settings.Settings.Audio.Enabled = true;
-                service.SetVolume(.5f);
+                service.SetMonitorMuted("left", false);
+                if (players.Any(p => p.AudioEnabled)) throw new InvalidOperationException("A display bypassed master mute.");
+                service.SetAudioEnabledAsync(true).GetAwaiter().GetResult();
+                Wait(350);
+                if (!settings.Settings.Audio.Enabled || !players[0].AudioEnabled)
+                    throw new InvalidOperationException("Display control did not enable audio.");
+                service.SetMonitorMuted("right", true);
+                service.SetMonitorVolume("left", 3);
+                players[0].Pause();
+                players[0].Resume();
+                service.SetMonitorVolume("left", 5);
+                Wait(950);
+                if (players[1].AudioEnabled || service.GetMonitorVolume("left") != 5)
+                    throw new InvalidOperationException("Display controls lost independent mute or volume.");
+                service.SetAudioEnabledAsync(false).GetAwaiter().GetResult();
+                if (players.Any(p => p.AudioEnabled)) throw new InvalidOperationException("Master mute missed a player.");
+                service.SetAudioEnabledAsync(true).GetAwaiter().GetResult();
+                if (!players[0].AudioEnabled || players[1].AudioEnabled) throw new InvalidOperationException("Lost individual mute.");
+                if (audioVideo != null)
+                {
+                    Wait(300);
+                    if (players[1].OutputVolume > 0 || Math.Abs(players[0].OutputVolume - .05) > .005)
+                        throw new InvalidOperationException($"Native mute crossed displays ({players[0].OutputVolume}, {players[1].OutputVolume}).");
+                }
+                service.SetMonitorMuted("right", false);
+                service.SetMonitorVolume("right", 2);
+                settings.Settings.Audio.Volume = 4;
+                service.ReapplyAudio();
+                Wait(200);
+                if (audioVideo != null && Math.Abs(players[1].OutputVolume - .02) > .006)
+                    throw new InvalidOperationException("Default volume overrode an independent display.");
+                service.SetMonitorVolume("right", null);
+                Wait(200);
+                if (service.GetMonitorVolume("right") != 4 || audioVideo != null && Math.Abs(players[1].OutputVolume - .04) > .006)
+                    throw new InvalidOperationException("Display did not follow the default volume.");
+                if (audioVideo != null)
+                {
+                    Console.WriteLine($"Audio output level {players[0].OutputVolume}");
+                    if (Math.Abs(players[0].OutputVolume - .05) > .005)
+                        throw new InvalidOperationException("Playback engine volume does not match the slider.");
+                }
                 settings.Settings.Performance.AppRules["example.exe"] = AppPlaybackAction.Pause;
                 playback.PollNow();
                 Wait(250);
@@ -140,7 +185,7 @@ internal static class PlaybackChecks
                 if (players.Any(p => !p.AudioEnabled)) throw new InvalidOperationException("Audio did not return.");
                 settings.Settings.Audio.Enabled = false;
                 settings.Settings.Audio.MuteOnOtherAudio = true;
-                service.SetVolume(-1);
+                service.ReapplyAudio();
                 playback.Pause();
                 Wait(700);
                 playback.PollNow();
@@ -174,6 +219,25 @@ internal static class PlaybackChecks
                 if (service.GetAllActiveWallpapers().Count != 0 || players.Any(p => p.State != WallpaperState.Unloaded))
                     throw new InvalidOperationException("Empty scene retained a player.");
             }
+            settings.Settings.Playback.HardwareAcceleration = true;
+            settings.Settings.Display.PlacementMode = "Duplicate";
+            settings.Settings.MonitorAssignments["right"].AudioMuted = null;
+            service.SetAudioEnabledAsync(true).GetAwaiter().GetResult();
+            players.Clear();
+            service.SetWallpaperOnAllMonitorsAsync(items[0]).GetAwaiter().GetResult();
+            Wait(1200);
+            if (!players[0].AudioEnabled || players[1].AudioEnabled)
+                throw new InvalidOperationException("Mirrored video played sound twice.");
+            service.SetMonitorMuted("right", false);
+            if (!players[1].AudioEnabled) throw new InvalidOperationException("Mirror ignored an explicit unmute.");
+            service.SetSpannedWallpaperAsync(items[0]).GetAwaiter().GetResult();
+            Wait(1200);
+            service.SetMonitorVolume(WallpaperService.SpanDeviceId, 2);
+            Wait(200);
+            if (players.Count != 3 || players.Take(2).Any(p => p.State != WallpaperState.Unloaded) ||
+                service.GetMonitorVolume("left") != 5 || audioVideo != null && Math.Abs(players[2].OutputVolume - .02) > .006)
+                throw new InvalidOperationException("Spanned audio did not use one independent player.");
+            Console.WriteLine("Verified master audio, independent levels, automatic mute, mirror and span.");
         }
         finally { folder.Delete(true); }
     }

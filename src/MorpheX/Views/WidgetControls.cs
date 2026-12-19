@@ -156,6 +156,7 @@ public partial class WidgetsPage
     {
         var d = Design;
         var w = Selected;
+        AddWidgetStyles(d, w);
         if (_kind >= K.Focus)
         {
             Heading(ToolOptions, "Content");
@@ -183,7 +184,7 @@ public partial class WidgetsPage
             case K.Media:
                 Heading(ToolOptions, "Playback");
                 Toggle(ToolOptions, "Track details", w.MediaShowTrackDetails, v => w.MediaShowTrackDetails = v);
-                Options(ToolOptions, "Visualizer", w.VisualizerStyle, v => w.VisualizerStyle = v, "Equalizer bars", "Mirrored bars", "Waveform");
+
                 Range(ToolOptions, "Sensitivity", w.VisualizerSensitivity, .2, 3, .1, v => w.VisualizerSensitivity = v);
                 break;
             case K.Notes:

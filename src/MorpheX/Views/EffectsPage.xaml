@@ -121,7 +121,7 @@
                 <ui:CardControl.Header>
                     <StackPanel>
                         <TextBlock Text="Wallpaper audio" Style="{StaticResource SettingLabelStyle}" />
-                        <TextBlock Text="Enable audio output from video wallpapers" Style="{StaticResource SettingDescriptionStyle}" />
+                        <TextBlock Text="Play sound from videos with audio tracks. The built-in wallpapers are silent." Style="{StaticResource SettingDescriptionStyle}" />
                     </StackPanel>
                 </ui:CardControl.Header>
                 <ui:ToggleSwitch x:Name="AudioEnabledToggle"
@@ -132,13 +132,13 @@
                 <ui:CardControl Margin="0,0,0,5">
                     <ui:CardControl.Header>
                         <StackPanel>
-                            <TextBlock Text="Volume" Style="{StaticResource SettingLabelStyle}" />
-                            <TextBlock Text="Default playback volume for video wallpapers" Style="{StaticResource SettingDescriptionStyle}" />
+                            <TextBlock x:Name="VolumeLabel" Text="Default volume" Style="{StaticResource SettingLabelStyle}" />
+                            <TextBlock Text="Default for displays without a custom volume. Adjust individual screens in Displays." Style="{StaticResource SettingDescriptionStyle}" />
                         </StackPanel>
                     </ui:CardControl.Header>
                     <Slider x:Name="VolumeSlider"
-                            Width="200"
-                            Minimum="0" Maximum="100" Value="50"
+                            Width="166" AutomationProperties.Name="Default wallpaper volume"
+                            Minimum="0" Maximum="100" Value="50" IsSnapToTickEnabled="True" TickFrequency="1"
                             ValueChanged="VolumeSlider_ValueChanged" />
                 </ui:CardControl>
 

@@ -58,7 +58,7 @@ internal sealed class ClockFace : StackPanel
         _rows.Orientation = stacked ? Orientation.Vertical : Orientation.Horizontal;
         var font = WidgetFonts.Face(s.Font, WidgetFonts.Resolve(WidgetFonts.Clock, settings.ClockFontMode), requireTime: true);
         var weight = FontWeight.FromOpenTypeWeight(s.Weight is >= 100 and <= 950 ? s.Weight : 300);
-        bool lightCard = settings.WidgetTheme == 1 && settings.ClockShowBackground;
+        bool lightCard = WidgetStyles.LightCard(settings, WidgetKind.Clock) && settings.ClockShowBackground;
         var brush = WidgetFonts.Ink(s, ink);
         if (flip && string.IsNullOrEmpty(s.Ink) && string.IsNullOrEmpty(s.Gradient))
             brush = lightCard || settings.ClockColorMode == 0 ? Brushes.White : ink;

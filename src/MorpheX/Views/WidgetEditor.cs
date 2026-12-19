@@ -23,6 +23,7 @@ public partial class WidgetsPage
 
     internal void OpenEditor(WidgetKind kind, WidgetCopy? copy = null)
     {
+        CloseFontChooser();
         _building = true;
         UpdateBadges();
         _kind = kind;
@@ -71,8 +72,7 @@ public partial class WidgetsPage
             int size = Selected.ClockFontSize switch { 0 => 40, 2 => 88, 3 => 112, 4 => 140, _ => 64 };
             face.Configure(Selected, size, colors.time, colors.date, DateTime.Now);
             var panel = new Border { Child = face, Opacity = Selected.ClockOpacity };
-            WidgetStyles.ApplyFrostedGlass(panel, Selected.ClockShowBackground, Design.Radius, new Thickness(14, 8, 14, 8), Selected.WidgetTheme == 1);
-            if (panel.Background is { IsFrozen: false } bg) bg.Opacity = Design.PanelOpacity;
+            WidgetStyles.ApplyCard(panel, Selected, K.Clock, new Thickness(14, 8, 14, 8));
             panel.LayoutTransform = new ScaleTransform(Design.Scale, Design.Scale);
             Preview.Content = panel;
             for (int i = 0; i < _styleButtons.Count; i++)
@@ -88,7 +88,10 @@ public partial class WidgetsPage
             DayWidget.DrawLetters(letters, Selected);
             letters.LayoutTransform = new ScaleTransform(Design.Scale, Design.Scale);
             letters.Opacity = Selected.DayOpacity;
-            Preview.Content = letters;
+            var panel = new Border { Child = letters, LayoutTransform = letters.LayoutTransform };
+            letters.LayoutTransform = Transform.Identity;
+            WidgetStyles.ApplyCard(panel, Selected, K.Day, new Thickness(14, 6, 14, 6));
+            Preview.Content = panel;
         }
         else if (Frame is { } frame)
         {
@@ -106,18 +109,83 @@ public partial class WidgetsPage
             var text = Sample(WidgetFonts.DisplayText(Design.Font, quote), 34);
             text.FontFamily = WidgetFonts.Face(Design.Font, WidgetFonts.Resolve(WidgetFonts.Quote, Selected.QuoteFontMode));
             text.Foreground = WidgetFonts.Ink(Design, Brushes.White);
-            Preview.Content = text;
+            var panel = new Border { Child = text, Padding = new Thickness(14) };
+            WidgetStyles.ApplyCard(panel, Selected, K.Quote);
+            Preview.Content = panel;
         }
-        else Preview.Content = SampleFor(_kind);
+        else Preview.Content = InactivePreview();
         if (Typography.Visibility == Visibility.Visible)
         {
             int id = _kind == K.Day ? Selected.DayFontMode : _kind == K.Quote ? Selected.QuoteFontMode : Selected.ClockFontMode;
             string key = Design.Font.Length > 0 ? Design.Font : "preset:" + id;
             var selected = _fonts.Find(f => f.Key == key);
             var fallback = _fonts.Find(f => f.Key == "preset:" + id) ?? _fonts[0];
+            FontSample.FontFamily = (selected ?? fallback).Family;
+            FontSample.Text = _kind == K.Clock ? "08:24" : "WEDNESDAY";
+            FontSample.Tag = (selected ?? fallback).Key;
             FontStatus.Text = selected != null ? "Selected · " + selected.Name + (selected.UppercaseOnly ? " · Uppercase only" : "")
                 : $"Font unavailable for text. Using {fallback.Name}.";
         }
+    }
+
+    // No windows, metric counters or weather requests for an inactive widget.
+    private FrameworkElement InactivePreview()
+    {
+        var sample = (StackPanel)SampleFor(_kind);
+        var ink = WidgetStyles.ShowPanel(Selected, _kind) && WidgetStyles.LightCard(Selected, _kind)
+            ? WidgetStyles.GetWidgetForeground(true) : Brushes.White;
+        foreach (var line in sample.Children.OfType<TextBlock>()) line.Foreground = ink;
+        if (_kind == K.Weather)
+        {
+            sample.Children.Clear();
+            string temp = Selected.WeatherUseFahrenheit ? "75°F" : "24°C";
+            string reading = Design.StyleIndex switch
+            {
+                1 => "☀\n" + temp, 2 => temp, 3 => $"☀   {temp}   Sunny", _ => "☀   " + temp
+            };
+            var title = Sample(reading, Design.StyleIndex == 3 ? 24 : 34);
+            title.Foreground = WidgetFonts.Ink(Design, ink);
+            sample.Children.Add(title);
+            if (Design.StyleIndex != 3) sample.Children.Add(new TextBlock { Text = "Sunny", Foreground = ink, TextAlignment = TextAlignment.Center });
+        }
+        if (_kind == K.SystemMonitor)
+        {
+            sample.Children.Clear();
+            var layout = new UniformGrid { Columns = Selected.SysMonOrientation switch { 1 => 1, 2 => 2, _ => 0 }, Rows = Selected.SysMonOrientation == 0 ? 1 : 0 };
+            sample.Children.Add(layout);
+            foreach (var (name, value, show) in new[] { ("CPU", 18, Selected.SysMonShowCpu), ("RAM", 42, Selected.SysMonShowRam),
+                         ("GPU", 7, Selected.SysMonShowGpu), ("DISK", 12, Selected.SysMonShowDisk) })
+            {
+                if (!show) continue;
+                var cell = new StackPanel { Margin = new Thickness(8, 2, 8, 2) };
+                var number = Sample($"{value}%", 20);
+                var accent = WidgetFonts.Ink(Design, ink);
+                number.Foreground = ink;
+                if (Design.StyleIndex == 0)
+                {
+                    var ring = new Grid { Width = 66, Height = 66 };
+                    ring.Children.Add(new System.Windows.Shapes.Ellipse { Stroke = accent, StrokeThickness = 4, Opacity = .2 });
+                    ring.Children.Add(new System.Windows.Shapes.Ellipse { Stroke = accent, StrokeThickness = 4,
+                        StrokeDashArray = new DoubleCollection { value * .487, 60 }, RenderTransformOrigin = new System.Windows.Point(.5, .5),
+                        RenderTransform = new RotateTransform(-90), StrokeDashCap = PenLineCap.Round });
+                    number.VerticalAlignment = VerticalAlignment.Center;
+                    ring.Children.Add(number);
+                    cell.Children.Add(ring);
+                }
+                else cell.Children.Add(number);
+                if (Design.StyleIndex == 1)
+                    cell.Children.Add(new Border { Width = 80, Height = 5, Background = new SolidColorBrush(Color.FromArgb(55, 128, 128, 128)),
+                        Child = new Border { Width = value * .8, Background = accent, HorizontalAlignment = HorizontalAlignment.Left } });
+                if (Design.StyleIndex == 2)
+                    cell.Children.Add(new System.Windows.Shapes.Polyline { Stroke = accent, StrokeThickness = 2,
+                        Points = new PointCollection { new(0, 12), new(12, 9), new(25, 15), new(38, 3), new(51, 9), new(68, 6) } });
+                if (Selected.SysMonShowLabels) cell.Children.Add(new TextBlock { Text = name, TextAlignment = TextAlignment.Center, Foreground = ink });
+                layout.Children.Add(cell);
+            }
+        }
+        var card = new Border { Child = sample, Padding = new Thickness(16, 12, 16, 12) };
+        WidgetStyles.ApplyCard(card, Selected, _kind);
+        return card;
     }
 
     private static void Preset(WidgetSettings settings, ClockLayout layout)
@@ -246,13 +314,60 @@ public partial class WidgetsPage
     private void FilterFonts(object sender, RoutedEventArgs e)
     {
         if (FontList == null || FontSearch == null) return;
+        var previous = (FontList.SelectedItem as Row)?.Key ?? FontSample.Tag as string;
         string category = FontCategory.SelectedItem as string ?? "All fonts";
         string query = FontSearch.Text.Trim();
         FontList.ItemsSource = _fonts.Where(f => (category == "All fonts" || f.Category == category ||
             category == "Favorites" && Root.FavoriteFonts.Contains(f.Key)) &&
             f.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
             .Select(f => new Row(f.Key, f.Name, f.Family, Root.FavoriteFonts.Contains(f.Key),
-                !f.SupportsTime ? "WEDNESDAY" : "08:24    WEDNESDAY")).ToList();
+                _kind == K.Clock ? "08:24" : "WEDNESDAY")).ToList();
+        FontEmpty.Visibility = FontList.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        FontList.SelectedItem = FontList.Items.OfType<Row>().FirstOrDefault(row => row.Key == previous);
+        FontSelectionChanged(sender, e);
+    }
+
+    private void FontSelectionChanged(object sender, RoutedEventArgs e)
+    {
+        if (ApplyFont == null) return;
+        ApplyFont.IsEnabled = FontList.SelectedItem is Row;
+        FontCandidate.Text = (FontList.SelectedItem as Row)?.Name ?? "";
+    }
+
+    private void ChooseFont_Click(object sender, RoutedEventArgs e)
+    {
+        Scroll.Visibility = Visibility.Collapsed;
+        FontChooser.Visibility = Visibility.Visible;
+        FontSearch.Clear();
+        FontCategory.SelectedIndex = 0;
+        FontList.SelectedItem = FontList.Items.OfType<Row>().FirstOrDefault(row => row.Key == FontSample.Tag as string);
+        if (FontList.SelectedItem != null) FontList.ScrollIntoView(FontList.SelectedItem);
+        FontSearch.Focus();
+    }
+
+    private void CloseFontChooser()
+    {
+        FontChooser.Visibility = Visibility.Collapsed;
+        Scroll.Visibility = Visibility.Visible;
+    }
+
+    private void CancelFont_Click(object sender, RoutedEventArgs e)
+    {
+        CloseFontChooser();
+        ChooseFont.Focus();
+    }
+
+    private void FontChooser_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Escape) CancelFont_Click(sender, e);
+        else if (e.Key == System.Windows.Input.Key.Enter && (FontList.IsKeyboardFocusWithin || FontSearch.IsKeyboardFocusWithin)
+                 && e.OriginalSource is not ToggleButton)
+        {
+            if (FontList.SelectedItem == null && FontList.Items.Count > 0) FontList.SelectedIndex = 0;
+            PickFont(sender, e);
+        }
+        else return;
+        e.Handled = true;
     }
 
     private void Star_Click(object sender, RoutedEventArgs e)
@@ -263,7 +378,7 @@ public partial class WidgetsPage
         QueueSave();
     }
 
-    private void PickFont(object sender, SelectionChangedEventArgs e)
+    private void PickFont(object sender, RoutedEventArgs e)
     {
         if (_building || FontList.SelectedItem is not Row row) return;
         if (row.Key.StartsWith("preset:") && int.TryParse(row.Key[7..], out int id))
@@ -274,6 +389,7 @@ public partial class WidgetsPage
             else Selected.QuoteFontMode = id;
         }
         else Design.Font = row.Key;
+        CancelFont_Click(sender, e);
         PopulateControlsFromSettings(Selected);
         RefreshSelection();
         QueueSave();
@@ -309,7 +425,8 @@ public partial class WidgetsPage
         OpenEditor(_kind, _copy);
         FontCategory.SelectedItem = "Imported";
         FontList.SelectedItem = FontList.Items.OfType<Row>().FirstOrDefault(row => row.Key == choice.Key);
-        if (FontList.SelectedItem != null) FontList.ScrollIntoView(FontList.SelectedItem);
+        RefreshSelection();
+        QueueSave();
         Scroll.ScrollToVerticalOffset(offset);
     }
 }

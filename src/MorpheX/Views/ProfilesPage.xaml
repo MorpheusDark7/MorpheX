@@ -11,8 +11,17 @@
                 </StackPanel>
                 <TextBlock Text="Desktop Profiles" TextWrapping="Wrap" Style="{StaticResource PageTitleStyle}"/>
             </DockPanel>
-            <TextBlock Text="Each profile saves its own wallpapers, widgets and settings automatically."
-                       TextWrapping="Wrap" Margin="0,6,0,24" Style="{StaticResource PageSubtitleStyle}"/>
+            <TextBlock Text="Save your wallpapers, widgets and desktop settings together."
+                       TextWrapping="Wrap" Margin="0,6,0,18" Style="{StaticResource PageSubtitleStyle}"/>
+            <ui:CardControl Margin="0,0,0,16">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="Autosave profiles" Style="{StaticResource SettingLabelStyle}"/>
+                        <TextBlock x:Name="SaveHint" Style="{StaticResource SettingDescriptionStyle}"/>
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ui:ToggleSwitch x:Name="Autosave" AutomationProperties.Name="Autosave profiles" Click="Autosave_Click"/>
+            </ui:CardControl>
             <ItemsControl x:Name="ProfilesContainer">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>

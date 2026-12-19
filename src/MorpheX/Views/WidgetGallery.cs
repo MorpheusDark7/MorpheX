@@ -82,6 +82,7 @@ public partial class WidgetsPage
 
     private void ShowGallery()
     {
+        CloseFontChooser();
         Preview.Content = null;
         _copy = null;
         if (_profile != Host.ProfileService.ActiveProfileId) FilterAll.IsChecked = true;

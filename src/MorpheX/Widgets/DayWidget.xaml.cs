@@ -58,7 +58,7 @@ public partial class DayWidget : Window
 
         var design = settings.Design(WidgetKind.Day);
         var preset = GetColorBrush(settings);
-        if (settings.WidgetTheme == 1)
+        if (WidgetStyles.LightCard(settings, WidgetKind.Day))
         {
             if (settings.DayColorMode == 0) preset = WidgetStyles.GetWidgetForeground(true);
             else if (settings.DayShowBackground) preset = WidgetStyles.OnLightCard(preset);
@@ -105,7 +105,12 @@ public partial class DayWidget : Window
             };
             TextOptions.SetTextRenderingMode(tb, TextRenderingMode.Auto);
             TextOptions.SetTextFormattingMode(tb, TextFormattingMode.Display);
-            letters.Children.Add(tb);
+            if (design.StyleIndex == 1 && letters.Children.Count % 2 == 1) tb.Opacity = .55;
+            if (design.StyleIndex == 2) tb.TextDecorations = TextDecorations.Underline;
+            if (design.StyleIndex == 3)
+                letters.Children.Add(new Border { Child = tb, BorderBrush = brush, BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(4), Padding = new Thickness(4, 0, 4, 0), Margin = new Thickness(2) });
+            else letters.Children.Add(tb);
         }
     }
 
@@ -139,7 +144,7 @@ public partial class DayWidget : Window
         Background = WidgetWindowHelper.MicroAlphaBrush;
         DrawLetters(DayLettersPanel, _settings);
 
-        WidgetStyles.ApplyFrostedGlass(CardBorder, _settings.DayShowBackground, 16, new Thickness(14, 6, 14, 6), _settings.WidgetTheme == 1);
+        WidgetStyles.ApplyCard(CardBorder, _settings, WidgetKind.Day, new Thickness(14, 6, 14, 6));
         ToggleCardMenu.Header = _settings.DayShowBackground ? "Hide background" : "Show background";
 
         if (_settings.DayGlow)

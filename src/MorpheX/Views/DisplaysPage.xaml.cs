@@ -25,7 +25,7 @@ public sealed class DisplayViewModel
     public bool IsMuted { get; set; }
     public bool IsNotMuted => !IsMuted;
     public int Volume { get; set; }
-    public string VolumeText => $"{Volume}%";
+    public bool CustomVolume { get; set; }
     public string MuteTooltip => IsMuted ? "Unmute this display" : "Mute this display";
 
     // Per-monitor effects (0-200 range for sliders, maps to 0.0-2.0f)
@@ -54,10 +54,14 @@ public partial class DisplaysPage : Page
     {
         InitializeComponent();
         Loaded += OnLoaded;
+        Unloaded += (_, _) => ((App)Application.Current).WallpaperService.AudioEnabledChanged -= SyncAudio;
     }
+
+    private void SyncAudio(object? sender, EventArgs e) => RefreshDisplays();
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        ((App)Application.Current).WallpaperService.AudioEnabledChanged += SyncAudio;
         RefreshDisplays();
     }
 
@@ -206,6 +210,8 @@ public partial class DisplaysPage : Page
                 settings.Display.MirroredWallpaperId = "";
             else if (mode == "Span")
                 settings.MonitorAssignments[WallpaperService.SpanDeviceId] = new MonitorAssignment();
+            service.ReapplyAudio();
+            app.PlaybackService?.PollNow();
             await app.SettingsService.SaveAsync();
         }
         catch (Exception ex)
@@ -249,11 +255,14 @@ public partial class DisplaysPage : Page
             monitors = [new MonitorInfo { DeviceId = WallpaperService.SpanDeviceId, DisplayName = "All displays",
                 Bounds = DisplayLayout.SpanBounds(monitors) }];
 
+        var audio = app.SettingsService.Settings.Audio;
+        bool showAudio = false;
         var list = new List<DisplayViewModel>();
         foreach (var m in monitors)
         {
             var active = app.WallpaperService.GetActiveWallpaper(m.DeviceId);
             bool hasAudio = active != null && active.Type is WallpaperType.Video or WallpaperType.Scene;
+            showAudio |= hasAudio;
             bool isMuted = app.WallpaperService.IsMonitorMuted(m.DeviceId);
             int volume = app.WallpaperService.GetMonitorVolume(m.DeviceId);
 
@@ -280,7 +289,8 @@ public partial class DisplaysPage : Page
                     ? $"{m.Bounds.Width} × {m.Bounds.Height}  ·  Shared audio and effects"
                     : $"{m.Bounds.Width} × {m.Bounds.Height}  ·  {m.RefreshRate} Hz  ·  {m.DpiScale:P0}",
                 ActiveWallpaperString = active?.Name ?? "No wallpaper",
-                HasAudioControls = hasAudio,
+                HasAudioControls = hasAudio && audio.Enabled,
+                CustomVolume = assignment?.Volume.HasValue == true,
                 IsMuted = isMuted,
                 Volume = volume,
                 BrightnessValue  = brightness,
@@ -291,6 +301,12 @@ public partial class DisplaysPage : Page
             });
         }
 
+        DisplayAudio.IsChecked = audio.Enabled;
+        DisplayAudio.Visibility = AudioHint.Visibility = showAudio ? Visibility.Visible : Visibility.Collapsed;
+        AudioHint.Text = !audio.Enabled ? "Sound is off for all displays. Your individual volume and mute settings are kept."
+            : app.SettingsService.Settings.Display.PlacementMode == "Duplicate"
+                ? "Mirrored wallpapers play sound on the primary display by default. Unmute another display to hear it there too."
+                : $"Default volume is {audio.Volume}%. Change it in Effects or adjust the sliders below.";
         DisplaysList.ItemsSource = list;
         UpdateScalingModeUI();
         _loadingEffects = false;
@@ -305,6 +321,18 @@ public partial class DisplaysPage : Page
         UpdateScalingModeUI();
     }
 
+    private async void DisplayAudio_Click(object sender, RoutedEventArgs e)
+    {
+        await ((App)Application.Current).WallpaperService.SetAudioEnabledAsync(DisplayAudio.IsChecked == true);
+    }
+
+    private void DefaultVolume_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: string id }) return;
+        ((App)Application.Current).WallpaperService.SetMonitorVolume(id, null);
+        RefreshDisplays();
+    }
+
     private void MuteToggle_Click(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement element && element.Tag is string deviceId)
@@ -312,6 +340,7 @@ public partial class DisplaysPage : Page
             var app = (App)Application.Current;
             bool currentMuted = app.WallpaperService.IsMonitorMuted(deviceId);
             app.WallpaperService.SetMonitorMuted(deviceId, !currentMuted);
+            app.PlaybackService?.PollNow();
             RefreshDisplays();
         }
     }
@@ -325,14 +354,8 @@ public partial class DisplaysPage : Page
             int newVolume = (int)Math.Round(e.NewValue);
             app.WallpaperService.SetMonitorVolume(deviceId, newVolume);
 
-            if (element.Parent is Panel panel)
-            {
-                var textBlock = panel.Children.OfType<TextBlock>().LastOrDefault();
-                if (textBlock != null)
-                {
-                    textBlock.Text = $"{newVolume}%";
-                }
-            }
+            if (element.FindName("RestoreVolume") is FrameworkElement reset)
+                reset.IsEnabled = true;
         }
     }
 

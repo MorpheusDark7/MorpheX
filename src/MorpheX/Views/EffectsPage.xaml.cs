@@ -14,6 +14,14 @@ public partial class EffectsPage : Page
     {
         InitializeComponent();
         Loaded += OnLoaded;
+        Unloaded += (_, _) => ((App)Application.Current).WallpaperService.AudioEnabledChanged -= SyncAudio;
+    }
+
+    private void SyncAudio(object? sender, EventArgs e)
+    {
+        _isInitializing = true;
+        AudioEnabledToggle.IsChecked = ((App)Application.Current).SettingsService.Settings.Audio.Enabled;
+        _isInitializing = false;
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -44,10 +52,12 @@ public partial class EffectsPage : Page
         }
         if (PlaybackRateCombo.SelectedItem == null) PlaybackRateCombo.SelectedIndex = 3; // 1×
 
+        app.WallpaperService.AudioEnabledChanged += SyncAudio;
         // Audio
         AudioEnabledToggle.IsChecked = settings.Audio.Enabled;
         AutoMuteToggle.IsChecked = settings.Audio.MuteOnOtherAudio;
         VolumeSlider.Value = settings.Audio.Volume;
+        VolumeLabel.Text = $"Default volume · {VolumeSlider.Value:0}%";
 
         // Ambient Dim
         AmbientDimToggle.IsChecked = settings.AmbientDim.Enabled;
@@ -171,23 +181,19 @@ public partial class EffectsPage : Page
     {
         if (_isInitializing) return;
         var app = (App)Application.Current;
-        app.SettingsService.Settings.Audio.Enabled = AudioEnabledToggle.IsChecked == true;
-
-        float volume = AudioEnabledToggle.IsChecked == true ? (float)VolumeSlider.Value / 100f : -1f;
-        app.WallpaperService.SetVolume(volume);
-
-        await app.SettingsService.SaveAsync();
+        await app.WallpaperService.SetAudioEnabledAsync(AudioEnabledToggle.IsChecked == true);
     }
 
     private async void VolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (_isInitializing) return;
         var app = (App)Application.Current;
-        app.SettingsService.Settings.Audio.Volume = (int)VolumeSlider.Value;
+        VolumeLabel.Text = $"Default volume · {e.NewValue:0}%";
+        app.SettingsService.Settings.Audio.Volume = (int)e.NewValue;
 
         if (app.SettingsService.Settings.Audio.Enabled)
         {
-            app.WallpaperService.SetVolume((float)VolumeSlider.Value / 100f);
+            app.WallpaperService.ReapplyAudio();
         }
 
         await app.SettingsService.SaveAsync();

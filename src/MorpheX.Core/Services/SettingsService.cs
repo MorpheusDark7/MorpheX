@@ -139,21 +139,15 @@ public sealed class SettingsService : ISettingsService
             return;
         }
         Settings.SettingsVersion = AppSettings.CurrentSettingsVersion;
-        // Keep the active desktop profile's complete live scene in sync with settings.
-        if (!string.IsNullOrEmpty(Settings.ActiveProfileId) && Settings.Profiles != null)
+        var active = Settings.Profiles?.FirstOrDefault(p => p.Id == Settings.ActiveProfileId);
+        var stored = Settings;
+        if (active != null)
         {
-            var active = Settings.Profiles.FirstOrDefault(p => p.Id == Settings.ActiveProfileId);
-            if (active != null)
-            {
-                active.Widgets = DesktopProfile.CloneWidgetSettings(Settings.Widgets);
-                active.WallpaperSettings = DesktopProfile.CaptureWallpaperSettings(Settings);
-                active.SchemaVersion = DesktopProfile.CurrentSchemaVersion;
-                DesktopProfile.SyncLegacyWallpaperFields(active);
-                active.UpdatedAt = DateTimeOffset.UtcNow;
-            }
+            if (Settings.AutosaveProfiles) active.Capture(Settings);
+            else stored = Settings.ForStorage(active);
         }
 
-        var json = JsonSerializer.Serialize(Settings, JsonOptions);
+        var json = JsonSerializer.Serialize(stored, JsonOptions);
         var tempPath = _settingsPath + ".tmp";
         await File.WriteAllTextAsync(tempPath, json, ct);
         File.Move(tempPath, _settingsPath, overwrite: true);

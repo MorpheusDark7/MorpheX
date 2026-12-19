@@ -65,14 +65,18 @@
                 Margin="0,0,0,6" />
 
             <!-- Main temp + icon row -->
-            <Grid Margin="0,0,0,8">
+            <Grid x:Name="WeatherReading" Margin="0,0,0,8">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
                 <!-- WPF vector weather icon (drawn from code-behind) -->
-                <Viewbox
+                <Viewbox x:Name="WeatherSymbol"
                     Grid.Column="0"
                     Width="52" Height="52"
                     VerticalAlignment="Center"
@@ -80,7 +84,7 @@
                     <Canvas x:Name="WeatherIconCanvas" Width="64" Height="64"/>
                 </Viewbox>
 
-                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <StackPanel x:Name="TemperatureGroup" Grid.Column="1" VerticalAlignment="Center">
                     <TextBlock
                         x:Name="TempText"
                         Text="—°"

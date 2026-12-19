@@ -349,13 +349,13 @@ public partial class WeatherWidget : Window
         string sym = UseFahrenheit ? "°F" : "°C";
         TempText.Text      = $"{Math.Round(temp, 1)}{sym}";
         HiLoText.Text      = $"↑ {Math.Round(hi, 0)}{sym}  ↓ {Math.Round(lo, 0)}{sym}";
-        HumidityText.Text  = $"💧 {humidity}%";
+        HumidityText.Text  = $"Humidity {humidity}%";
 
         // Display wind speed only if it exists in API response and is enabled in settings
         if (wind.HasValue && wind.Value >= 0 && _settings.WeatherShowWind)
         {
             string wUnit = UseFahrenheit ? "mph" : "km/h";
-            WindText.Text = $"💨 {Math.Round(wind.Value, 0)} {wUnit}";
+            WindText.Text = $"Wind {Math.Round(wind.Value, 0)} {wUnit}";
             WindText.Visibility = Visibility.Visible;
         }
         else
@@ -492,11 +492,28 @@ public partial class WeatherWidget : Window
         WidgetScaleTransform.ScaleX = scale;
         WidgetScaleTransform.ScaleY = scale;
 
+        var design = _settings.Design(WidgetKind.Weather);
+        bool stacked = design.StyleIndex == 1, textOnly = design.StyleIndex == 2, strip = design.StyleIndex == 3;
+        TemperatureGroup.Orientation = strip ? System.Windows.Controls.Orientation.Horizontal : System.Windows.Controls.Orientation.Vertical;
+        WeatherSymbol.Visibility = textOnly ? Visibility.Collapsed : Visibility.Visible;
+        WeatherSymbol.Width = WeatherSymbol.Height = stacked ? 66 : strip ? 32 : 52;
+        WeatherSymbol.Margin = stacked ? new Thickness(0, 0, 0, 4) : new Thickness(0, 0, 10, 0);
+        System.Windows.Controls.Grid.SetColumnSpan(WeatherSymbol, stacked ? 2 : 1);
+        System.Windows.Controls.Grid.SetColumn(TemperatureGroup, stacked ? 0 : 1);
+        System.Windows.Controls.Grid.SetColumnSpan(TemperatureGroup, stacked ? 2 : 1);
+        System.Windows.Controls.Grid.SetRow(TemperatureGroup, stacked ? 1 : 0);
+        LocationText.TextAlignment = ConditionText.TextAlignment = TempText.TextAlignment = stacked ? TextAlignment.Center : TextAlignment.Left;
+        TempText.FontSize = strip ? 26 : textOnly ? 48 : 40;
+        TempText.LineHeight = TempText.FontSize * 1.18;
+        ConditionText.VerticalAlignment = VerticalAlignment.Center;
+        ConditionText.Margin = strip ? new Thickness(12, 0, 0, 0) : new Thickness();
         // 2. Details visibility
         HiLoText.Visibility = _settings.WeatherShowHiLo ? Visibility.Visible : Visibility.Collapsed;
         HumidityText.Visibility = _settings.WeatherShowHumidity ? Visibility.Visible : Visibility.Collapsed;
         WindText.Visibility = (_settings.WeatherShowWind && _lastWindKmh.HasValue) ? Visibility.Visible : Visibility.Collapsed;
         HiLoHumidityRow.Visibility = (_settings.WeatherShowHiLo || _settings.WeatherShowHumidity) ? Visibility.Visible : Visibility.Collapsed;
+
+        if (design.Compact) WindText.Visibility = HiLoHumidityRow.Visibility = Visibility.Collapsed;
 
         // 3. Theme & Card styling
         ApplyTheme();
@@ -514,23 +531,11 @@ public partial class WeatherWidget : Window
     public void ApplyTheme()
     {
         Background = WidgetWindowHelper.MicroAlphaBrush;
-        bool isLight = _settings.WidgetTheme == 1;
+        bool isLight = WidgetStyles.LightCard(_settings, WidgetKind.Weather);
         bool showBg  = _settings.WeatherShowBackground;
 
-        if (showBg)
-        {
-            // Apply frosted border/shadow but preserve our dynamic gradient background
-            CardBorder.BorderBrush = new SolidColorBrush(WpfColor.FromArgb(40, 255, 255, 255));
-            CardBorder.BorderThickness = new Thickness(1);
-            CardBorder.Padding = new Thickness(16, 14, 16, 14);
-            ApplyConditionTint(_lastCode ?? -1);
-        }
-        else
-        {
-            CardBorder.Background  = Brushes.Transparent;
-            CardBorder.BorderBrush = Brushes.Transparent;
-            CardBorder.Padding     = new Thickness(16, 14, 16, 14);
-        }
+        WidgetStyles.ApplyCard(CardBorder, _settings, WidgetKind.Weather);
+        if (showBg) ApplyConditionTint(_lastCode ?? -1);
 
         if (CardBgMenuItem != null)
             CardBgMenuItem.Header = showBg ? "Hide background" : "Show background";
@@ -549,6 +554,8 @@ public partial class WeatherWidget : Window
         TempText.Foreground = (Brush)brushConv.ConvertFromString(primary)!;
         if (isLight && showBg && _settings.WeatherColorMode != 0)
             TempText.Foreground = WidgetStyles.OnLightCard(TempText.Foreground);
+        if (WidgetStyles.ParseColor(_settings.Design(WidgetKind.Weather).Ink, out var ink))
+            TempText.Foreground = new SolidColorBrush(ink);
         ConditionText.Foreground = brushConv.ConvertFromString(secondary) as Brush;
         HiLoText.Foreground      = brushConv.ConvertFromString(secondary) as Brush;
         HumidityText.Foreground  = brushConv.ConvertFromString(secondary) as Brush;
@@ -564,9 +571,10 @@ public partial class WeatherWidget : Window
     /// </summary>
     private void ApplyConditionTint(int code)
     {
-        if (!_settings.WeatherShowBackground) return;
+        var design = _settings.Design(WidgetKind.Weather);
+        if (!_settings.WeatherShowBackground || WidgetStyles.ParseColor(design.PanelColor, out _)) return;
 
-        bool isLight = _settings.WidgetTheme == 1;
+        bool isLight = WidgetStyles.LightCard(_settings, WidgetKind.Weather);
 
         // Pick gradient colours based on condition group and theme
         (Color c1, Color c2) = (isLight, code) switch
@@ -601,7 +609,7 @@ public partial class WeatherWidget : Window
                 new GradientStop(c2, 1.0)
             },
             new System.Windows.Point(0, 0),
-            new System.Windows.Point(1, 1));
+            new System.Windows.Point(1, 1)) { Opacity = Math.Clamp(design.PanelOpacity, 0, 1) };
     }
 
     // ── WPF Vector weather icon drawing ───────────────────────────────────
