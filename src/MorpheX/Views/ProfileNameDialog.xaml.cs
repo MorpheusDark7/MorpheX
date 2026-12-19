@@ -12,6 +12,7 @@ public partial class ProfileNameDialog : DialogWindow
     public ProfileNameDialog(string currentName, ProfileAction action = ProfileAction.Create)
     {
         InitializeComponent();
+        bool autosave = (System.Windows.Application.Current as App)?.SettingsService.Settings.AutosaveProfiles == true;
         (Title, Tag, DescriptionLabel.Text, OkButton.Content) = action switch
         {
             ProfileAction.Rename => ("Rename profile", SymbolRegular.Edit24,
@@ -19,7 +20,10 @@ public partial class ProfileNameDialog : DialogWindow
             ProfileAction.Copy => ("Save as copy", SymbolRegular.Copy24,
                 "Copy the current widgets, wallpapers and settings into a separate profile.", "Save copy"),
             _ => ("New profile", SymbolRegular.Layer24,
-                "Start with no widgets or wallpapers. Your current desktop will be saved before you switch.", "Create profile")
+                autosave
+                    ? "Start with no widgets or wallpapers. Autosave will keep changes to your current profile."
+                    : "Start with no widgets or wallpapers. Save your current profile first to keep any changes.",
+                "Create profile")
         };
         InputBox.Text = currentName;
         Loaded += (_, _) => { InputBox.Focus(); InputBox.SelectAll(); };

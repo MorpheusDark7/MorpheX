@@ -74,7 +74,7 @@ public partial class DisplaysPage : Page
             ?? settings.Display.DefaultScalingMode).Distinct().ToArray();
         var mode = modes.FirstOrDefault(settings.Display.DefaultScalingMode);
         ScalingHint.Text = targets.Length > 1
-            ? "Choose here to replace scaling on all displays. Adjust individual screens below."
+            ? "Apply to all screens or adjust individual displays below."
             : "Choose how the wallpaper fits your desktop.";
         var accentBrush = (System.Windows.Media.Brush)FindResource("MxAccentBrush");
         var subtleAccentBrush = (System.Windows.Media.Brush)FindResource("MxAccentSubtleBrush");
@@ -90,7 +90,7 @@ public partial class DisplaysPage : Page
 
         if (modes.Length > 1)
         {
-            ActiveScalingBadgeText.Text = "Mixed";
+            ScalingHint.Text = "Scaling varies by display. Choose a mode to apply it to all screens.";
             return;
         }
         switch (mode)
@@ -98,18 +98,15 @@ public partial class DisplaysPage : Page
             case ScalingMode.Fit:
                 ScalingFitCard.BorderBrush = accentBrush;
                 ScalingFitCard.Background = subtleAccentBrush;
-                ActiveScalingBadgeText.Text = "Fit";
                 break;
             case ScalingMode.Stretch:
                 ScalingStretchCard.BorderBrush = accentBrush;
                 ScalingStretchCard.Background = subtleAccentBrush;
-                ActiveScalingBadgeText.Text = "Stretch";
                 break;
             case ScalingMode.Fill:
             default:
                 ScalingCropCard.BorderBrush = accentBrush;
                 ScalingCropCard.Background = subtleAccentBrush;
-                ActiveScalingBadgeText.Text = "Crop to fill";
                 break;
         }
     }
@@ -161,19 +158,16 @@ public partial class DisplaysPage : Page
         {
             ModeDuplicateCard.BorderBrush = accentBrush;
             ModeDuplicateCard.Background = subtleAccentBrush;
-            ActiveModeBadgeText.Text = "Mirror";
         }
         else if (string.Equals(mode, "Span", StringComparison.OrdinalIgnoreCase))
         {
             ModeSpanCard.BorderBrush = accentBrush;
             ModeSpanCard.Background = subtleAccentBrush;
-            ActiveModeBadgeText.Text = "Span";
         }
         else
         {
             ModePerDisplayCard.BorderBrush = accentBrush;
             ModePerDisplayCard.Background = subtleAccentBrush;
-            ActiveModeBadgeText.Text = "Per display";
         }
     }
 

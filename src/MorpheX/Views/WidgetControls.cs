@@ -24,13 +24,6 @@ public partial class WidgetsPage
         QueueSave();
     }
 
-    private static void Heading(Panel panel, string text)
-    {
-        var heading = new System.Windows.Controls.Label { Content = text };
-        heading.SetResourceReference(StyleProperty, "EditorHeading");
-        panel.Children.Add(heading);
-    }
-
     private static void Field(Panel panel, string label, FrameworkElement element)
     {
         var row = new DockPanel { Margin = new Thickness(0, 6, 0, 6), MinHeight = 32 };
@@ -44,11 +37,9 @@ public partial class WidgetsPage
         panel.Children.Add(row);
     }
 
-    private Wpf.Ui.Controls.ToggleSwitch? _lockToggle;
-
     private Wpf.Ui.Controls.ToggleSwitch Toggle(Panel panel, string label, bool value, Action<bool> apply)
     {
-        var toggle = new Wpf.Ui.Controls.ToggleSwitch { IsChecked = value };
+        var toggle = new Wpf.Ui.Controls.ToggleSwitch { IsChecked = value, HorizontalAlignment = System.Windows.HorizontalAlignment.Right };
         toggle.Click += (_, _) => { apply(toggle.IsChecked == true); Changed(); };
         Field(panel, label, toggle);
         return toggle;
@@ -156,46 +147,47 @@ public partial class WidgetsPage
     {
         var d = Design;
         var w = Selected;
+        StackPanel fields = ToolOptions;
         AddWidgetStyles(d, w);
         if (_kind >= K.Focus)
         {
-            Heading(ToolOptions, "Content");
-            Input(ToolOptions, "Title", d.Title, v => d.Title = v);
+            fields = Section(ToolOptions, "Content");
+            Input(fields, "Title", d.Title, v => d.Title = v);
         }
         switch (_kind)
         {
             case K.Day:
-                Heading(ToolOptions, "Weekday text");
-                var custom = Toggle(ToolOptions, "Use custom text", w.DayUseCustomText, v => w.DayUseCustomText = v);
-                var text = Input(ToolOptions, "Text (20 characters)", w.DayCustomText ?? "", v => w.DayCustomText = v, limit: 20);
+                fields = Section(ToolOptions, "Weekday text");
+                var custom = Toggle(fields, "Use custom text", w.DayUseCustomText, v => w.DayUseCustomText = v);
+                var text = Input(fields, "Text (20 characters)", w.DayCustomText ?? "", v => w.DayCustomText = v, limit: 20);
                 text.IsEnabled = w.DayUseCustomText;
                 custom.Click += (_, _) => text.IsEnabled = w.DayUseCustomText;
-                Options(ToolOptions, "Weekday case", w.DayCaseMode, v => w.DayCaseMode = v, "UPPERCASE", "Title Case", "lowercase");
+                Options(fields, "Weekday case", w.DayCaseMode, v => w.DayCaseMode = v, "UPPERCASE", "Title Case", "lowercase");
                 break;
             case K.SystemMonitor:
-                Heading(ToolOptions, "Readings");
-                Options(ToolOptions, "Layout", w.SysMonOrientation, v => w.SysMonOrientation = v, "Row", "Column", "Grid");
-                Toggle(ToolOptions, "Processor", w.SysMonShowCpu, v => w.SysMonShowCpu = v);
-                Toggle(ToolOptions, "Memory", w.SysMonShowRam, v => w.SysMonShowRam = v);
-                Toggle(ToolOptions, "Graphics", w.SysMonShowGpu, v => w.SysMonShowGpu = v);
-                Toggle(ToolOptions, "Disk", w.SysMonShowDisk, v => w.SysMonShowDisk = v);
-                Toggle(ToolOptions, "Show labels", w.SysMonShowLabels, v => w.SysMonShowLabels = v);
+                fields = Section(ToolOptions, "Readings");
+                Options(fields, "Layout", w.SysMonOrientation, v => w.SysMonOrientation = v, "Row", "Column", "Grid");
+                Toggle(fields, "Processor", w.SysMonShowCpu, v => w.SysMonShowCpu = v);
+                Toggle(fields, "Memory", w.SysMonShowRam, v => w.SysMonShowRam = v);
+                Toggle(fields, "Graphics", w.SysMonShowGpu, v => w.SysMonShowGpu = v);
+                Toggle(fields, "Disk", w.SysMonShowDisk, v => w.SysMonShowDisk = v);
+                Toggle(fields, "Show labels", w.SysMonShowLabels, v => w.SysMonShowLabels = v);
                 break;
             case K.Media:
-                Heading(ToolOptions, "Playback");
-                Toggle(ToolOptions, "Track details", w.MediaShowTrackDetails, v => w.MediaShowTrackDetails = v);
+                fields = Section(ToolOptions, "Playback");
+                Toggle(fields, "Track details", w.MediaShowTrackDetails, v => w.MediaShowTrackDetails = v);
 
-                Range(ToolOptions, "Sensitivity", w.VisualizerSensitivity, .2, 3, .1, v => w.VisualizerSensitivity = v);
+                Range(fields, "Sensitivity", w.VisualizerSensitivity, .2, 3, .1, v => w.VisualizerSensitivity = v);
                 break;
             case K.Notes:
-                Heading(ToolOptions, "Note text");
-                Options(ToolOptions, "Text size", w.NotesFontSize, v => w.NotesFontSize = v, "Small", "Normal", "Large", "Extra large");
+                fields = Section(ToolOptions, "Note text");
+                Options(fields, "Text size", w.NotesFontSize, v => w.NotesFontSize = v, "Small", "Normal", "Large", "Extra large");
                 break;
             case K.Focus:
-                Range(ToolOptions, "Focus minutes", d.Minutes, 1, 120, 1, v => d.Minutes = (int)v);
+                Range(fields, "Focus minutes", d.Minutes, 1, 120, 1, v => d.Minutes = (int)v);
                 break;
             case K.Tasks:
-                Input(ToolOptions, "One task per line", d.Items, v => d.Items = v, true);
+                Input(fields, "One task per line", d.Items, v => d.Items = v, true);
                 break;
             case K.Countdown:
                 var picker = new DatePicker { SelectedDate = d.Target?.LocalDateTime.Date };
@@ -208,8 +200,8 @@ public partial class WidgetsPage
                 }
                 picker.SelectedDateChanged += (_, _) => UpdateTarget();
                 time.TextChanged += (_, _) => UpdateTarget();
-                Field(ToolOptions, "Date", picker);
-                Field(ToolOptions, "Local time (HH:mm)", time);
+                Field(fields, "Date", picker);
+                Field(fields, "Local time (HH:mm)", time);
                 break;
             case K.Photos:
             case K.Launcher:
@@ -227,33 +219,33 @@ public partial class WidgetsPage
                     OpenEditor(_kind, _copy);
                     Changed();
                 };
-                Field(ToolOptions, "Local files", choose);
+                Field(fields, "Local files", choose);
                 var files = d.Items.Split('\n', StringSplitOptions.RemoveEmptyEntries);
                 if (files.Length > 0)
                 {
-                    Field(ToolOptions, "Selection", new TextBlock { Text = string.Join(", ", files.Select(Path.GetFileName)), TextWrapping = TextWrapping.Wrap });
+                    Field(fields, "Selection", new TextBlock { Text = string.Join(", ", files.Select(Path.GetFileName)), TextWrapping = TextWrapping.Wrap });
                     var clear = new Button { Content = "Clear selection" };
                     clear.Click += (_, _) => { d.Items = ""; OpenEditor(_kind, _copy); Changed(); };
-                    Field(ToolOptions, "", clear);
+                    Field(fields, "", clear);
                 }
-                if (!apps) Range(ToolOptions, "Seconds per photo", d.PhotoSeconds, 10, 600, 10, v => d.PhotoSeconds = (int)v);
+                if (!apps) Range(fields, "Seconds per photo", d.PhotoSeconds, 10, 600, 10, v => d.PhotoSeconds = (int)v);
                 break;
             case K.Calendar:
-                Heading(ToolOptions, "Calendar");
-                Toggle(ToolOptions, "Start on Monday", w.CalendarStartOnMonday, v => w.CalendarStartOnMonday = v);
-                Input(ToolOptions, "YYYY-MM-DD and title, one per line", d.Items, v => d.Items = v, true);
+                fields = Section(ToolOptions, "Calendar");
+                Toggle(fields, "Start on Monday", w.CalendarStartOnMonday, v => w.CalendarStartOnMonday = v);
+                Input(fields, "YYYY-MM-DD and title, one per line", d.Items, v => d.Items = v, true);
                 break;
             case K.Quote:
-                Heading(ToolOptions, "Quotes");
-                Input(ToolOptions, "One quote per line", d.CustomQuotes, v => d.CustomQuotes = v, true);
-                Range(ToolOptions, "Rotate every (min) · 0 off", d.RotationMinutes, 0, 120, 1, v => d.RotationMinutes = (int)v);
+                fields = Section(ToolOptions, "Quotes");
+                Input(fields, "One quote per line", d.CustomQuotes, v => d.CustomQuotes = v, true);
+                Range(fields, "Rotate every (min) · 0 off", d.RotationMinutes, 0, 120, 1, v => d.RotationMinutes = (int)v);
                 break;
             case K.Weather:
-                Heading(ToolOptions, "Forecast");
-                Options(ToolOptions, "Temperature", w.WeatherUseFahrenheit ? 1 : 0, v => w.WeatherUseFahrenheit = v == 1, "Celsius (°C)", "Fahrenheit (°F)");
-                var compact = Toggle(ToolOptions, "Compact view", d.Compact, v => d.Compact = v);
+                fields = Section(ToolOptions, "Forecast");
+                Options(fields, "Temperature", w.WeatherUseFahrenheit ? 1 : 0, v => w.WeatherUseFahrenheit = v == 1, "Celsius (°C)", "Fahrenheit (°F)");
+                var compact = Toggle(fields, "Compact view", d.Compact, v => d.Compact = v);
                 var details = new StackPanel { IsEnabled = !d.Compact };
-                ToolOptions.Children.Add(details);
+                fields.Children.Add(details);
                 compact.Click += (_, _) => details.IsEnabled = !d.Compact;
                 Toggle(details, "High and low", w.WeatherShowHiLo, v => w.WeatherShowHiLo = v);
                 Toggle(details, "Humidity", w.WeatherShowHumidity, v => w.WeatherShowHumidity = v);
@@ -263,44 +255,44 @@ public partial class WidgetsPage
         }
         if (_kind is K.Clock or K.Day or K.Quote)
         {
-            Heading(Advanced, "Lettering");
+            fields = Section(Advanced, "Lettering");
             var styles = new[] { "Minimal", "Frost", "Midnight", "Editorial", "Neon", "Retro", "Monochrome" };
-            Choose(Advanced, "Apply preset", styles.Select(name => (name, name)).Prepend(("", "Choose a preset")), "", name =>
+            Choose(fields, "Apply preset", styles.Select(name => (name, name)).Prepend(("", "Choose a preset")), "", name =>
             {
                 if (name.Length == 0) return;
                 ApplyLook(name);
                 Dispatcher.InvokeAsync(() => { if (Editor.IsVisible) OpenEditor(_kind, _copy); });
             });
-            Range(Advanced, "Weight", d.Weight == 0 ? _kind == K.Clock ? 300 : 400 : d.Weight, 100, 900, 100, v => d.Weight = (int)v);
+            Range(fields, "Weight", d.Weight == 0 ? _kind == K.Clock ? 300 : 400 : d.Weight, 100, 900, 100, v => d.Weight = (int)v);
             if (_kind != K.Quote)
             {
-                Range(Advanced, "Letter spacing (%)", (_kind == K.Day ? DayWidget.LetterSpacing(w) : d.Tracking ?? 0) * 100, 0, 80, 1, v => d.Tracking = v / 100);
-                Range(Advanced, "Line spacing", d.LineGap, -10, 35, 1, v => d.LineGap = v);
-                Toggle(Advanced, "Vertical", d.Vertical, v => d.Vertical = v);
+                Range(fields, "Letter spacing (%)", (_kind == K.Day ? DayWidget.LetterSpacing(w) : d.Tracking ?? 0) * 100, 0, 80, 1, v => d.Tracking = v / 100);
+                Range(fields, "Line spacing", d.LineGap, -10, 35, 1, v => d.LineGap = v);
+                Toggle(fields, "Vertical", d.Vertical, v => d.Vertical = v);
             }
-            Heading(Advanced, "Text color");
-            AddPalette(w);
-            Toggle(Advanced, "Match wallpaper contrast", d.AutoContrast, v => d.AutoContrast = v);
-            Input(Advanced, "Custom color (#RRGGBB)", d.Ink, v => d.Ink = v.Trim());
-            Input(Advanced, "Gradient end", d.Gradient, v => d.Gradient = v.Trim());
+            fields = Section(Advanced, "Text color");
+            AddPalette(fields, w);
+            Toggle(fields, "Match wallpaper contrast", d.AutoContrast, v => d.AutoContrast = v);
+            Input(fields, "Custom color (#RRGGBB)", d.Ink, v => d.Ink = v.Trim());
+            Input(fields, "Gradient end", d.Gradient, v => d.Gradient = v.Trim());
         }
         if (_kind == K.Clock)
         {
             var faces = _fonts.Select(f => (f.Key, f.Name));
-            Heading(Advanced, "Minutes and date");
-            Choose(Advanced, "Minutes", faces.Prepend(("", "Match hours")), d.MinuteFont, v => d.MinuteFont = v);
-            Choose(Advanced, "Date", faces.Prepend(("", "Segoe UI")), d.DateFont, v => d.DateFont = v);
-            Range(Advanced, "Minute opacity (%)", 100 * d.MinuteOpacity, 5, 100, 1, v => d.MinuteOpacity = v / 100);
-            Range(Advanced, "Date opacity (%)", 100 * d.DateOpacity, 5, 100, 1, v => d.DateOpacity = v / 100);
-            Heading(Advanced, "Time and date");
-            Options(Advanced, "Alignment", w.ClockTextAlignment, v => w.ClockTextAlignment = v, "Left", "Center", "Right");
-            Toggle(Advanced, "24-hour time", w.ClockIs24Hour, v => w.ClockIs24Hour = v);
-            Toggle(Advanced, "Show seconds", w.ClockShowSeconds, v => w.ClockShowSeconds = v);
-            Toggle(Advanced, "Show date", w.ClockShowDate, v => w.ClockShowDate = v);
-            Choose(Advanced, "Time zone", TimeZoneInfo.GetSystemTimeZones().Select(z => (z.Id, z.DisplayName)).Prepend(("", "Local time")), d.TimeZone, v => d.TimeZone = v);
-            Input(Advanced, "Separator", d.Separator, v => d.Separator = v, limit: 4);
-            Input(Advanced, "Date format", d.DateFormat, v => d.DateFormat = v);
-            Toggle(Advanced, "Leading zero", d.PadHours, v => d.PadHours = v);
+            fields = Section(Advanced, "Minutes and date");
+            Choose(fields, "Minutes", faces.Prepend(("", "Match hours")), d.MinuteFont, v => d.MinuteFont = v);
+            Choose(fields, "Date", faces.Prepend(("", "Segoe UI")), d.DateFont, v => d.DateFont = v);
+            Range(fields, "Minute opacity (%)", 100 * d.MinuteOpacity, 5, 100, 1, v => d.MinuteOpacity = v / 100);
+            Range(fields, "Date opacity (%)", 100 * d.DateOpacity, 5, 100, 1, v => d.DateOpacity = v / 100);
+            fields = Section(ToolOptions, "Time and date");
+            Options(fields, "Alignment", w.ClockTextAlignment, v => w.ClockTextAlignment = v, "Left", "Center", "Right");
+            Toggle(fields, "24-hour time", w.ClockIs24Hour, v => w.ClockIs24Hour = v);
+            Toggle(fields, "Show seconds", w.ClockShowSeconds, v => w.ClockShowSeconds = v);
+            Toggle(fields, "Show date", w.ClockShowDate, v => w.ClockShowDate = v);
+            Choose(fields, "Time zone", TimeZoneInfo.GetSystemTimeZones().Select(z => (z.Id, z.DisplayName)).Prepend(("", "Local time")), d.TimeZone, v => d.TimeZone = v);
+            Input(fields, "Separator", d.Separator, v => d.Separator = v, limit: 4);
+            Input(fields, "Date format", d.DateFormat, v => d.DateFormat = v);
+            Toggle(fields, "Leading zero", d.PadHours, v => d.PadHours = v);
         }
         AddAppearance(w, d);
         AddPlacement(w, d);
@@ -310,7 +302,7 @@ public partial class WidgetsPage
 
     private void AddPlacement(WidgetSettings w, WidgetDesign d)
     {
-        Heading(Placement, "Size and position");
+        PlacementHeader.Content = SectionHeader("Size and position", Placement);
         if (_kind is K.Media or K.Notes)
         {
             bool notes = _kind == K.Notes;
@@ -338,6 +330,7 @@ public partial class WidgetsPage
                 Math.Ceiling(.35 * basis), Math.Floor(3 * basis), 1, v => d.Scale = v / basis);
             _syncDimensions = () => size.Value = Math.Round(d.Scale * basis);
         }
+        AddCoordinates(w);
         var displays = Screen.AllScreens;
         var current = displays.Any(s => s.DeviceName == d.Monitor) ? d.Monitor : "";
         Choose(Placement, "Move to display", displays.Select((s, i) =>
@@ -347,12 +340,65 @@ public partial class WidgetsPage
                 if (v.Length == 0) { d.Monitor = ""; return; }
                 if (Screen.AllScreens.FirstOrDefault(s => s.DeviceName == v) is not { } screen) return;
                 d.Monitor = v;
-                if (Frame == null) { Selected.Enable(_kind, true); Host.WidgetService.ApplySettings(); PopulateControlsFromSettings(Selected); }
-                Frame?.CenterOn(screen);
+                if (Frame != null) CenterWidget(screen);
+                else
+                {
+                    // Use the unscaled preview size before the Viewbox fits it into the editor.
+                    var dpi = VisualTreeHelper.GetDpi(this);
+                    var area = screen.WorkingArea;
+                    w.Move(_kind, area.X / dpi.DpiScaleX + Math.Max(0, area.Width / dpi.DpiScaleX - Preview.DesiredSize.Width) / 2,
+                        area.Y / dpi.DpiScaleY + Math.Max(0, area.Height / dpi.DpiScaleY - Preview.DesiredSize.Height) / 2);
+                }
             });
         Input(Placement, "Move together by group", d.Group, v => d.Group = v.Trim());
-        _lockToggle = Toggle(Placement, "Lock position", Root.WidgetsLocked || d.Locked,
-            v => Host.WidgetService.SetLocked(_kind, Selected, v));
-        Toggle(Placement, "Click through", d.PassThrough, v => d.PassThrough = v);
+    }
+
+    private void AddCoordinates(WidgetSettings w)
+    {
+        var kind = _kind;
+        var row = new UniformGrid { Columns = 2 };
+        foreach (bool horizontal in new[] { true, false })
+        {
+            string axis = horizontal ? "X" : "Y";
+            var field = new DockPanel { Margin = new Thickness(horizontal ? 0 : 12, 0, 0, 0) };
+            var input = new TextBox { MaxLength = 7, MinHeight = 32 };
+            System.Windows.Automation.AutomationProperties.SetName(input, axis + " position");
+            field.Children.Add(new TextBlock { Text = axis, VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 8, 0) });
+            field.Children.Add(input);
+            row.Children.Add(field);
+            void Sync()
+            {
+                var point = w.Position(kind);
+                input.Text = (horizontal ? point.X : point.Y).ToString("0");
+            }
+            Sync();
+            _syncDimensions += () => { if (!input.IsKeyboardFocusWithin) Sync(); };
+            void Commit()
+            {
+                if (_building || w != Selected || kind != _kind || Root.WidgetsLocked || Design.Locked) return;
+                var (x, y) = w.Position(kind);
+                if (input.Text == (horizontal ? x : y).ToString("0")) return;
+                if (int.TryParse(input.Text, out int value) && Math.Abs(value) <= 100000)
+                {
+                    w.Move(kind, horizontal ? value : x, horizontal ? y : value);
+                    if (Frame is { } frame)
+                    {
+                        frame.RestorePosition();
+                        w.Move(kind, frame.Window.Left, frame.Window.Top);
+                        Design.Monitor = Screen.FromHandle(new System.Windows.Interop.WindowInteropHelper(frame.Window).Handle).DeviceName;
+                    }
+                    QueueSave();
+                }
+                Sync();
+            }
+            input.LostKeyboardFocus += (_, _) => Commit();
+            input.KeyDown += (_, e) =>
+            {
+                if (e.Key == System.Windows.Input.Key.Enter) { Commit(); e.Handled = true; }
+                if (e.Key == System.Windows.Input.Key.Escape) { Sync(); e.Handled = true; }
+            };
+        }
+        Field(Placement, "Desktop position", row);
     }
 }

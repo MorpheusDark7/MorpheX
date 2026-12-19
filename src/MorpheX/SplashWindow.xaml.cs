@@ -1,8 +1,6 @@
-using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Media.Imaging;
 
 namespace MorpheX;
 
@@ -13,27 +11,27 @@ public partial class SplashWindow : Window
     public SplashWindow()
     {
         InitializeComponent();
-        if (SystemParameters.HighContrast) return;
+        if (SystemParameters.HighContrast)
+        {
+            Waves.Visibility = Visibility.Collapsed;
+            Landscape.Background = System.Windows.Media.Brushes.Black;
+        }
+        if (_animate) Loaded += RevealBrand;
+    }
 
-        // Decode a small bundled still. Startup must also work without the sample files.
-        var path = Path.Combine(AppContext.BaseDirectory, "Assets", "DefaultWallpapers", "violet-hour.jpg");
-        if (!File.Exists(path)) return;
-        try
-        {
-            var image = new BitmapImage();
-            image.BeginInit();
-            image.CacheOption = BitmapCacheOption.OnLoad;
-            image.DecodePixelWidth = 960;
-            image.UriSource = new Uri(path);
-            image.EndInit();
-            var landscape = new ImageBrush(image) { Stretch = Stretch.UniformToFill };
-            landscape.Freeze();
-            Landscape.Background = landscape;
-        }
-        catch (Exception ex) when (ex is IOException or NotSupportedException or UnauthorizedAccessException or ArgumentException)
-        {
-            Serilog.Log.Debug(ex, "Startup artwork unavailable");
-        }
+    private void RevealBrand(object sender, RoutedEventArgs e)
+    {
+        Loaded -= RevealBrand;
+        static DoubleAnimation Enter(double start, double end, int ms) =>
+            new(start, end, TimeSpan.FromMilliseconds(ms))
+            {
+                FillBehavior = FillBehavior.Stop,
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+        Lift.BeginAnimation(TranslateTransform.YProperty, Enter(10, 0, 340));
+        Brand.BeginAnimation(OpacityProperty, Enter(.64, 1, 290));
+        Drift.BeginAnimation(TranslateTransform.YProperty, Enter(26, 0, 640));
+        Waves.BeginAnimation(OpacityProperty, Enter(.12, 1, 520));
     }
 
     public void Report(string status, double fraction)

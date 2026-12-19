@@ -50,12 +50,9 @@
             <TextBlock Text="Performance" Style="{StaticResource PageTitleStyle}"/>
             <TextBlock Text="Choose when video wallpapers pause. The last frame stays visible."
                        Style="{StaticResource PageSubtitleStyle}" Margin="0,3,0,22"/>
+            <Label Content="Playback mode" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,10"/>
             <Border Style="{StaticResource Panel}">
                 <StackPanel>
-                    <DockPanel Margin="0,0,0,12">
-                        <TextBlock x:Name="ModeStatus" DockPanel.Dock="Right" Style="{StaticResource SettingDescriptionStyle}"/>
-                        <TextBlock Text="Playback mode" FontWeight="SemiBold" Style="{StaticResource Label}"/>
-                    </DockPanel>
                     <UniformGrid Columns="3" Margin="-3,0">
                         <RadioButton x:Name="Efficiency" ToolTip="Pause when any app is in front" Content="Efficiency" Style="{StaticResource Mode}" Click="Preset_Click"/>
                         <RadioButton x:Name="Balanced" ToolTip="Pause for fullscreen and maximized apps" Content="Balanced" Style="{StaticResource Mode}" Click="Preset_Click"/>
@@ -65,7 +62,7 @@
                 </StackPanel>
             </Border>
 
-            <TextBlock Text="Automatic pause" Style="{StaticResource SectionHeaderStyle}"/>
+            <Label Content="Automatic pause" Style="{StaticResource SectionHeaderStyle}"/>
             <Border Style="{StaticResource Panel}">
                 <StackPanel>
                     <DockPanel>
@@ -88,7 +85,7 @@
             <TextBlock Text="Videos always pause when you lock your PC or the screen goes to sleep."
                        Style="{StaticResource SettingDescriptionStyle}" Margin="2,8,0,0"/>
 
-            <TextBlock Text="App exceptions" Style="{StaticResource SectionHeaderStyle}"/>
+            <Label Content="App exceptions" Style="{StaticResource SectionHeaderStyle}"/>
             <Border Style="{StaticResource Panel}">
                 <StackPanel>
                     <DockPanel>
@@ -100,7 +97,7 @@
                 </StackPanel>
             </Border>
 
-            <TextBlock Text="Video" Style="{StaticResource SectionHeaderStyle}"/>
+            <Label Content="Video" Style="{StaticResource SectionHeaderStyle}"/>
             <Border Style="{StaticResource Panel}">
                 <StackPanel>
                     <DockPanel>

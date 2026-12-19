@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>MorpheX.Core</RootNamespace>
     <AssemblyName>MorpheX.Core</AssemblyName>
-    <Version>1.5.1</Version>
+    <Version>1.6.0</Version>
     <Description>Core logic for MorpheX Live Wallpaper — models, services, providers, desktop integration</Description>
   </PropertyGroup>
 

@@ -17,7 +17,7 @@
         <Border Style="{StaticResource DialogActions}">
             <WrapPanel HorizontalAlignment="Right">
                 <ui:Button x:Name="Cancel" Content="Cancel" Click="Cancel_Click" MinWidth="90" Margin="0,0,8,0"/>
-                <ui:Button x:Name="Create" Content="Create copy" Appearance="Primary" Click="Create_Click"/>
+                <ui:Button x:Name="Create" Content="Create copy" Appearance="Primary" Background="{DynamicResource MxActionBrush}" Foreground="White" Click="Create_Click"/>
             </WrapPanel>
         </Border>
     </StackPanel>

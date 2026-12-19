@@ -10,7 +10,7 @@ namespace MorpheX;
 public partial class ProfilesPage : Page
 {
     private static App Host => (App)Application.Current;
-    private sealed record Row(string Id, string Name, string Summary, bool Active, bool CanDelete);
+    private sealed record Row(string Id, string Name, string Summary, bool Active, bool CanDelete, Visibility Changes = Visibility.Collapsed);
 
     public ProfilesPage()
     {
@@ -18,12 +18,27 @@ public partial class ProfilesPage : Page
         Loaded += (_, _) =>
         {
             Host.ProfileService.ProfilesChanged += OnProfilesChanged;
+            Host.SettingsService.SettingsChanged += OnProfilesChanged;
             RenderProfiles();
         };
-        Unloaded += (_, _) => Host.ProfileService.ProfilesChanged -= OnProfilesChanged;
+        Unloaded += (_, _) =>
+        {
+            Host.ProfileService.ProfilesChanged -= OnProfilesChanged;
+            Host.SettingsService.SettingsChanged -= OnProfilesChanged;
+        };
     }
 
-    private void OnProfilesChanged(object? sender, EventArgs e) => Dispatcher.InvokeAsync(RenderProfiles);
+    private bool _queued;
+    private void OnProfilesChanged(object? sender, EventArgs e)
+    {
+        if (_queued) return;
+        _queued = true;
+        Dispatcher.InvokeAsync(() =>
+        {
+            _queued = false;
+            if (IsLoaded) RenderProfiles();
+        });
+    }
 
     private async void Autosave_Click(object sender, RoutedEventArgs e) =>
         await Host.ProfileService.SetAutosaveAsync(Autosave.IsChecked == true);
@@ -35,12 +50,42 @@ public partial class ProfilesPage : Page
         SaveHint.Text = Autosave.IsChecked == true
             ? "Changes are saved to the active profile automatically."
             : "Use Save changes before switching profiles or quitting. Turning this on saves your current setup.";
-        ProfilesContainer.ItemsSource = service.Profiles.OrderByDescending(p => p.Id == service.ActiveProfileId)
-            .Select(p => new Row(p.Id, p.Name, Summary(p), p.Id == service.ActiveProfileId, service.Profiles.Count > 1))
-            .ToList();
+        var active = service.Profiles.FirstOrDefault(p => p.Id == service.ActiveProfileId);
+        if (active != null)
+        {
+            var live = new DesktopProfile();
+            live.Capture(Host.SettingsService.Settings);
+            bool dirty = !Host.SettingsService.Settings.AutosaveProfiles && HasChanges(active, live);
+            var row = new Row(active.Id, active.Name, Summary(live, active.UpdatedAt), true,
+                service.Profiles.Count > 1, dirty ? Visibility.Visible : Visibility.Collapsed);
+            if (!row.Equals(ActiveCard.Content)) ActiveCard.Content = row;
+        }
+        var others = service.Profiles.Where(p => p != active)
+            .Select(p => new Row(p.Id, p.Name, Summary(p, p.UpdatedAt), false, true)).ToList();
+        SavedGroup.Visibility = others.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (ProfilesContainer.ItemsSource is not List<Row> previous || !previous.SequenceEqual(others))
+            ProfilesContainer.ItemsSource = others;
     }
 
-    private static string Summary(DesktopProfile profile)
+    // Compare only the fields Save changes captures. Opening a widget editor can
+    // create a default design, which is equivalent to an absent design.
+    internal static bool HasChanges(DesktopProfile saved, DesktopProfile current)
+    {
+        static System.Text.Json.Nodes.JsonNode? Snapshot(DesktopProfile profile)
+        {
+            var widgets = profile.Widgets.Snapshot();
+            static void Normalize(WidgetSettings settings)
+            {
+                foreach (var kind in Enum.GetValues<WidgetKind>()) settings.Design(kind);
+                foreach (var copy in settings.Copies) Normalize(copy.Options);
+            }
+            Normalize(widgets);
+            return System.Text.Json.JsonSerializer.SerializeToNode(new { widgets, profile.WallpaperSettings });
+        }
+        return !System.Text.Json.Nodes.JsonNode.DeepEquals(Snapshot(saved), Snapshot(current));
+    }
+
+    private static string Summary(DesktopProfile profile, DateTimeOffset savedAt)
     {
         var widgets = profile.Widgets;
         int count = Enum.GetValues<WidgetKind>().Count(widgets.Enabled) + widgets.Copies.Count(c => c.Options.Enabled(c.Kind));
@@ -52,7 +97,7 @@ public partial class ProfilesPage : Page
             1 => "1 display",
             int n => $"{n} displays"
         };
-        return $"{layout}   ·   {count} {(count == 1 ? "widget" : "widgets")}   ·   Updated {profile.UpdatedAt:MMM d, yyyy}";
+        return $"{layout}   ·   {count} {(count == 1 ? "widget" : "widgets")}   ·   Updated {savedAt:MMM d, yyyy}";
     }
 
     private static Row Selected(object sender) => (Row)((FrameworkElement)sender).DataContext;

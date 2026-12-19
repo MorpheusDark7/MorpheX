@@ -20,22 +20,7 @@
                 Style="{StaticResource PageSubtitleStyle}"
                 Margin="0,0,0,24" />
 
-            <TextBlock Text="General" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,8" />
-
-            <Border Margin="0,0,0,5" Padding="14,12" CornerRadius="8"
-                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                    BorderThickness="1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
-                <DockPanel>
-                    <ui:Button DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0"
-                               Content="Save profile" Icon="{ui:SymbolIcon Save24}" Click="SaveProfile_Click"/>
-                    <StackPanel>
-                        <TextBlock Text="Autosave profiles" Style="{StaticResource SettingLabelStyle}"/>
-                        <TextBlock x:Name="ProfileHint" Style="{StaticResource SettingDescriptionStyle}"/>
-                        <ui:ToggleSwitch x:Name="Autosave" HorizontalAlignment="Left" Margin="0,8,0,0"
-                                         AutomationProperties.Name="Autosave profiles" Click="Autosave_Click"/>
-                    </StackPanel>
-                </DockPanel>
-            </Border>
+            <Label Content="General" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,8" />
 
             <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
@@ -72,7 +57,7 @@
                               Checked="CheckForUpdatesToggle_Toggled" Unchecked="CheckForUpdatesToggle_Toggled" />
             </ui:CardControl>
 
-            <TextBlock Text="Appearance" Style="{StaticResource SectionHeaderStyle}" />
+            <Label Content="Appearance" Style="{StaticResource SectionHeaderStyle}" />
 
             <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
@@ -90,7 +75,7 @@
                 </ComboBox>
             </ui:CardControl>
 
-            <TextBlock Text="Playlist" Style="{StaticResource SectionHeaderStyle}" />
+            <Label Content="Playlist" Style="{StaticResource SectionHeaderStyle}" />
             <Border CornerRadius="8" Padding="16,14"
                     Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
@@ -163,7 +148,7 @@
                 </StackPanel>
             </Border>
 
-            <TextBlock Text="Shortcuts" Style="{StaticResource SectionHeaderStyle}" />
+            <Label Content="Shortcuts" Style="{StaticResource SectionHeaderStyle}" />
 
             <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
@@ -175,23 +160,7 @@
                 <ui:Button Content="Edit shortcuts" Icon="{ui:SymbolIcon Keyboard24}" Appearance="Secondary" Click="OpenKeybinds_Click" />
             </ui:CardControl>
 
-            <TextBlock Text="About" Style="{StaticResource SectionHeaderStyle}" />
-
-            <ui:CardControl Margin="0,0,0,12">
-                <ui:CardControl.Header>
-                    <StackPanel>
-                        <TextBlock Text="Diagnostics" Style="{StaticResource SettingLabelStyle}" />
-                        <TextBlock Text="Open the log folder or copy a quick support summary when something goes wrong."
-                                   Style="{StaticResource SettingDescriptionStyle}" />
-                    </StackPanel>
-                </ui:CardControl.Header>
-                <StackPanel Orientation="Horizontal">
-                    <ui:Button Content="Open logs" Icon="{ui:SymbolIcon FolderOpen24}"
-                               Appearance="Secondary" Click="OpenLogsButton_Click" Margin="0,0,8,0" />
-                    <ui:Button Content="Copy diagnostics" Icon="{ui:SymbolIcon Copy24}"
-                               Appearance="Secondary" Click="CopyDiagnosticsButton_Click" />
-                </StackPanel>
-            </ui:CardControl>
+            <Label Content="About" Style="{StaticResource SectionHeaderStyle}" />
 
             <ui:CardControl Margin="0,0,0,12">
                 <ui:CardControl.Header>
@@ -270,7 +239,7 @@
                             Grid.Column="1"
                             x:Name="InstallUpdateBtn"
                             Content="Download and install"
-                            Appearance="Primary"
+                            Appearance="Primary" Background="{DynamicResource MxActionBrush}" Foreground="White"
                             VerticalAlignment="Center"
                             Click="InstallUpdateBtn_Click" />
                     </Grid>

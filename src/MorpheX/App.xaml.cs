@@ -130,8 +130,6 @@ public partial class App : Application
         Log.Information("MorpheX Live starting up");
         Log.Information("═══════════════════════════════════════");
 
-        ThemeService.Initialize();
-
         // Library thumbnails and metadata do not depend on profile settings.
         var libraryLoad = Task.Run(() => LibraryService.LoadAsync());
         var settingsLoad = SettingsService.LoadAsync();
@@ -144,6 +142,7 @@ public partial class App : Application
         }
 
         await settingsLoad;
+        ThemeService.Initialize();
         ProfileService = new ProfileService(SettingsService);
 
         splash?.Report("Preparing your wallpaper library", 0.35);

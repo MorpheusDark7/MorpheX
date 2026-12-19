@@ -83,12 +83,14 @@ public partial class WidgetsPage
     private void ShowGallery()
     {
         CloseFontChooser();
-        Preview.Content = null;
+        ClearPreview();
         _copy = null;
         if (_profile != Host.ProfileService.ActiveProfileId) FilterAll.IsChecked = true;
         _profile = Host.ProfileService.ActiveProfileId;
         PageHeading.Text = "Widgets";
         Editor.Visibility = BackButton.Visibility = Visibility.Collapsed;
+        EditButton.Visibility = Visibility.Visible;
+        QuickOffset.Y = 0;
         Gallery.Visibility = ProfilesButton.Visibility = Visibility.Visible;
         EditButton.Content = Host.WidgetService.Editing ? "Done" : "Edit desktop";
         EditingBar.Visibility = Host.WidgetService.Editing ? Visibility.Visible : Visibility.Collapsed;
@@ -139,9 +141,17 @@ public partial class WidgetsPage
             bool show = FilterAll.IsChecked == true || (FilterOn.IsChecked == true) == enabled;
             tile.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
             if (show) visible++;
+            var design = options.Designs.GetValueOrDefault(kind);
+            bool locked = Root.WidgetsLocked || design?.Locked == true;
+            bool through = design?.PassThrough == true;
             badge.Text = enabled ? "On" : "Off";
+            var flags = (StackPanel)badge.Parent;
+            flags.Children[0].Visibility = locked ? Visibility.Visible : Visibility.Collapsed;
+            flags.Children[1].Visibility = through ? Visibility.Visible : Visibility.Collapsed;
+            System.Windows.Automation.AutomationProperties.SetItemStatus(tile, badge.Text +
+                (locked ? ", position locked" : "") + (through ? ", click through" : ""));
             badge.SetResourceReference(TextBlock.ForegroundProperty,
-                enabled ? "AccentTextFillColorPrimaryBrush" : "TextFillColorSecondaryBrush");
+                enabled ? "AccentTextFillColorPrimaryBrush" : "MxSecondaryBrush");
         }
         static Visibility Group(Panel panel) => panel.Children.Cast<UIElement>().Any(t => t.Visibility == Visibility.Visible)
             ? Visibility.Visible : Visibility.Collapsed;
@@ -152,7 +162,7 @@ public partial class WidgetsPage
         NoMatches.Visibility = visible == 0 ? Visibility.Visible : Visibility.Collapsed;
         NoMatches.Text = count == 0 ? "No widgets on this desktop. Choose All to add one." : "All widgets are on your desktop.";
         string title = Host.ProfileService.Profiles.FirstOrDefault(p => p.Id == _profile)?.Name ?? "Desktop";
-        ProfileLabel.Text = $"{title}   ·   {count} on desktop";
+        ProfileLabel.Text = title;
         ProfileLabel.MaxWidth = Math.Max(155, ActualWidth - 365);
         ProfileLabel.TextTrimming = TextTrimming.CharacterEllipsis;
     }
@@ -249,8 +259,14 @@ public partial class WidgetsPage
         box.Children.Add(visual);
         var row = new DockPanel { Margin = new Thickness(13, 10, 13, 11) };
         var badge = new TextBlock { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
-        DockPanel.SetDock(badge, Dock.Right);
-        row.Children.Add(badge);
+        var flags = new StackPanel { Orientation = Orientation.Horizontal };
+        DockPanel.SetDock(flags, Dock.Right);
+        flags.Children.Add(new Wpf.Ui.Controls.SymbolIcon { Symbol = Wpf.Ui.Controls.SymbolRegular.LockClosed24,
+            FontSize = 14, ToolTip = "Position locked", Margin = new Thickness(4, 0, 4, 0) });
+        flags.Children.Add(new Wpf.Ui.Controls.SymbolIcon { Symbol = Wpf.Ui.Controls.SymbolRegular.CursorClick24,
+            FontSize = 14, ToolTip = "Click through", Margin = new Thickness(4, 0, 4, 0) });
+        flags.Children.Add(badge);
+        row.Children.Add(flags);
         _badges.Add((badge, kind, copy?.Options ?? Root, button));
         string label = NameOf(kind);
         if (copy != null) label += " " + (Root.Copies.TakeWhile(c => c != copy).Count(c => c.Kind == kind) + 2);
@@ -275,7 +291,11 @@ public partial class WidgetsPage
         var service = Host.WidgetService;
         EditingBar.Visibility = service.Editing ? Visibility.Visible : Visibility.Collapsed;
         EditButton.Content = service.Editing ? "Done" : "Edit desktop";
-        if (!service.Editing && Editor.Visibility == Visibility.Visible) OpenEditor(_kind, _copy);
+        if (Editor.Visibility == Visibility.Visible)
+        {
+            SyncQuickControls();
+            RefreshSummaries();
+        }
     }
 
     private void Undo_Click(object sender, RoutedEventArgs e) => Host.WidgetService.Undo(false);

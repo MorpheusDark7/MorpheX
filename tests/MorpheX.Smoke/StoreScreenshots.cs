@@ -75,12 +75,14 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
                 Pump();
                 if (name.EndsWith("-colors"))
                 {
-                    var background = page.Advanced.Children.OfType<Label>().Single(item => Equals(item.Content, "Background"));
-                    scroll.ScrollToVerticalOffset(scroll.VerticalOffset + background.TranslatePoint(new Point(), scroll).Y);
+                    var background = page.SectionToggle("Background");
+                    if (background.IsChecked != true) ((System.Windows.Automation.Provider.IToggleProvider)new System.Windows.Automation.Peers.ToggleButtonAutomationPeer(background)).Toggle();
+                    window.UpdateLayout();
+                    scroll.ScrollToVerticalOffset(scroll.VerticalOffset + background.TranslatePoint(new Point(), scroll).Y - page.QuickControls.ActualHeight - 10);
                 }
                 else if (name.EndsWith("-stats") || name.EndsWith("-weather")) scroll.ScrollToTop();
                 else if (scroll.IsVisible)
-                    scroll.ScrollToVerticalOffset(scroll.VerticalOffset + typography.TranslatePoint(new Point(), scroll).Y);
+                    scroll.ScrollToVerticalOffset(scroll.VerticalOffset + typography.TranslatePoint(new Point(), scroll).Y - page.QuickControls.ActualHeight - 10);
                 for (int i = 0; i < 24; i++) { Pump(); Thread.Sleep(18); }
                 window.UpdateLayout();
                 var image = new RenderTargetBitmap((int)window.ActualWidth, (int)window.ActualHeight, 96, 96, PixelFormats.Pbgra32);
@@ -150,7 +152,7 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
                     page.OpenEditor(kind);
                     window.UpdateLayout();
                     if (kind == WidgetKind.Clock) continue;
-                    var options = page.ToolOptions.Children.OfType<UniformGrid>().First();
+                    var options = page.ToolOptions.Children.OfType<StackPanel>().First().Children.OfType<UniformGrid>().Single();
                     foreach (Button option in options.Children) option.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                     ((Button)options.Children[0]).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                 }
@@ -208,7 +210,7 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
                 splash.Show();
                 Pump();
                 if (!splash.StatusText.IsVisible || splash.StatusText.Opacity < 1 ||
-                    (!SystemParameters.HighContrast && splash.Landscape.Background is not ImageBrush))
+                    (!SystemParameters.HighContrast && splash.Landscape.Background is not LinearGradientBrush || !splash.Brand.IsVisible))
                     throw new InvalidOperationException("Startup content missing on the first frame.");
                 splash.Report("Restoring widgets and shortcuts", 0.85);
                 // Advance WPF's animation clock without blocking the dispatcher.
@@ -220,6 +222,13 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
                 }
                 if (Math.Abs(splash.ProgressScale.ScaleX - .85) > .001)
                     throw new InvalidOperationException($"Startup progress stalled at {splash.ProgressScale.ScaleX}.");
+
+                var preview = new RenderTargetBitmap(480, 252, 96, 96, PixelFormats.Pbgra32);
+                preview.Render(splash);
+                var encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(preview));
+                Directory.CreateDirectory("dist/startup-review");
+                using (var file = File.Create($"dist/startup-review/{theme}.png")) encoder.Save(file);
 
                 var page = new SettingsPage();
                 var window = new Window
@@ -234,6 +243,8 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
                 if (page.ResetAppButton.Content as string != "Reset app" ||
                     page.ResetAppButton.Appearance != Wpf.Ui.Controls.ControlAppearance.Danger)
                     throw new InvalidOperationException("Reset button must be clearly labeled and red.");
+                if (page.FindName("Autosave") != null || page.FindName("ProfileHint") != null)
+                    throw new InvalidOperationException("Profile controls belong on Desktop Profiles.");
                 if (page.RotationOptions.IsVisible || page.FindName("ScalingModeCombo") != null)
                     throw new InvalidOperationException("Inactive playlist or duplicate scaling controls.");
                 page.PlaylistEnabledToggle.IsChecked = true;
@@ -318,6 +329,17 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
             window.Height = 810;
             ThemeService.ApplyTheme("Dark");
             Save(window, "library");
+            var libraryPage = (LibraryPage)window.CurrentPage!;
+            var first = app.LibraryService.Wallpapers[0];
+            string source = first.SourcePath;
+            first.SourcePath = "demo.jpg";
+            libraryPage.RefreshWallpaperList();
+            if (libraryPage.WallpaperGrid.Items.Count != 2)
+                throw new InvalidOperationException("Personal and built-in items were not separated.");
+            first.SourcePath = source;
+            libraryPage.RefreshWallpaperList();
+            if (libraryPage.WallpaperGrid.Items.Count != 1)
+                throw new InvalidOperationException("Empty library section was retained.");
             var sample = app.LibraryService.Wallpapers.First(w => w.Type == WallpaperType.Video);
             var details = new WallpaperInfo
             {
@@ -349,15 +371,15 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
                     ActiveWallpaperString = "Violet Hour" }
             };
             // Fit complete control groups into each 16:9 capture without altering the live layout.
-            window.Width = 1200;
-            window.Height = 675;
+            window.Width = 1184;
+            window.Height = 666;
             Save(window, "displays");
             var widgets = app.SettingsService.Settings.Widgets;
             widgets.ClockEnabled = widgets.DayEnabled = widgets.CalendarEnabled = true;
             widgets.Enable(WidgetKind.Focus, true);
             window.NavigateTo(typeof(WidgetsPage));
-            window.Width = 1168;
-            window.Height = 657;
+            window.Width = 1248;
+            window.Height = 702;
             Save(window, "widgets");
             var page = (WidgetsPage)window.CurrentPage!;
             widgets.Copies.Add(new WidgetCopy(WidgetKind.Clock, widgets.Snapshot(false)));
@@ -366,8 +388,8 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
             window.NavigateTo(typeof(WidgetsPage));
             Pump();
             page.FilterOn.IsChecked = true;
-            window.Width = 1200;
-            window.Height = 675;
+            window.Width = 1296;
+            window.Height = 729;
             Save(window, "widgets-on");
             if (page.DesktopGallery.IsVisible || !page.CopiesPanel.IsVisible ||
                 page.ToolsGallery.Children.Cast<UIElement>().Count(c => c.IsVisible) != 1)
@@ -405,11 +427,14 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
             page.OpenEditor(WidgetKind.Day);
             var editorScroll = (ScrollViewer)page.FindName("Scroll");
             var typography = (FrameworkElement)page.FindName("Typography");
-            editorScroll.ScrollToVerticalOffset(typography.TranslatePoint(new Point(), editorScroll).Y);
+            page.SectionToggle("Lettering").IsChecked = true;
+            window.UpdateLayout();
+            editorScroll.ScrollToVerticalOffset(editorScroll.VerticalOffset + typography.TranslatePoint(new Point(), editorScroll).Y - page.QuickControls.ActualHeight - 8);
             Save(window, "lettering");
             window.Width = 1280;
             window.Height = 720;
             page.OpenEditor(WidgetKind.Focus);
+            page.SectionToggle("Size and position").IsChecked = true;
             window.UpdateLayout();
             editorScroll.ScrollToEnd();
             Save(window, "placement");
@@ -429,6 +454,18 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
                 {
                     page.OpenEditor(kind);
                     window.UpdateLayout();
+                    var position = page.SectionToggle("Size and position");
+                    position.IsChecked = false;
+                    if (page.Placement.IsVisible) throw new InvalidOperationException("Position did not collapse.");
+                    position.IsChecked = true;
+                    window.UpdateLayout();
+                    if (!page.Placement.IsVisible || !position.Focusable || !page.PositionLock.Focusable ||
+                        !page.ClickThrough.Focusable) throw new InvalidOperationException("Inaccessible quick controls.");
+                    page.Scroll.ScrollToEnd();
+                    window.UpdateLayout();
+                    Pump();
+                    if (Math.Abs(page.QuickControls.TranslatePoint(new Point(), page.Scroll).Y) > 2)
+                        throw new InvalidOperationException($"Quick controls scrolled away for {kind}.");
                     CheckEditorText(page, dark);
                     var placement = (Panel)page.FindName("Placement");
                     var dimensions = placement.Children.OfType<DockPanel>()
@@ -450,14 +487,35 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
                         throw new InvalidOperationException($"Unexpected editor overflow for {kind}.");
                 }
             }
+            CheckInactivePreviews(app, page, widgets);
+            var original = widgets.Design(WidgetKind.Clock);
+            original.Locked = true;
+            original.PanelColor = "#552211";
+            var testCopy = new WidgetCopy(WidgetKind.Clock, widgets.Snapshot(false));
+            widgets.Copies.Add(testCopy);
+            page.OpenEditor(WidgetKind.Clock, testCopy);
+            page.PositionLock.IsChecked = false;
+            page.PositionLock.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            page.ClickThrough.IsChecked = true;
+            page.ClickThrough.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            page.ResetSection("Background");
+            var copyDesign = testCopy.Options.Design(WidgetKind.Clock);
+            if (copyDesign.Locked || !copyDesign.PassThrough || copyDesign.PanelColor.Length != 0 ||
+                !original.Locked || original.PassThrough || original.PanelColor != "#552211")
+                throw new InvalidOperationException("Quick controls or section reset leaked to the original.");
+            widgets.Copies.Clear();
             ThemeService.ApplyTheme("Dark");
-            window.Width = 1280;
-            window.Height = 720;
+            window.Width = 1376;
+            window.Height = 774;
             using var holdFixture = app.SettingsService.DeferSavesForProfileTransition();
-            profile.Widgets.ClockEnabled = true;
-            profile.Widgets.Design(WidgetKind.Clock).Layout = ClockLayout.Stacked;
-            profile.Widgets.DayEnabled = true;
-            profile.MonitorWallpapers = new() { ["sample1"] = "silk", ["sample2"] = "violet" };
+            widgets.CopyFrom(profile.Widgets);
+            widgets.ClockEnabled = widgets.DayEnabled = true;
+            widgets.Design(WidgetKind.Clock).Layout = ClockLayout.Stacked;
+            app.SettingsService.Settings.MonitorAssignments = new()
+            {
+                ["sample1"] = new() { WallpaperId = "silk" }, ["sample2"] = new() { WallpaperId = "violet" }
+            };
+            profile.Capture(app.SettingsService.Settings);
             var work = new DesktopProfile { Name = "Deep work" };
             work.Widgets.Enable(WidgetKind.Tasks, true);
             work.Widgets.Enable(WidgetKind.Focus, true);
@@ -473,16 +531,22 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
             ThemeService.ApplyTheme("Dark");
             window.NavigateTo(typeof(EffectsPage));
             Save(window, "effects");
+            window.Width = 1408;
+            window.Height = 792;
             window.NavigateTo(typeof(KeybindsPage));
             Save(window, "keybinds");
+            window.Width = 1392;
+            window.Height = 783;
             ThemeService.ApplyTheme("Light");
             window.NavigateTo(typeof(SettingsPage));
             Save(window, "settings");
             var general = (SettingsPage)window.CurrentPage!;
+            window.Width = 1264;
+            window.Height = 711;
             ((ScrollViewer)general.Content).ScrollToEnd();
             Save(window, "about");
-            window.Width = 1328;
-            window.Height = 747;
+            window.Width = 1200;
+            window.Height = 675;
             window.NavigateTo(typeof(PerformancePage));
             Save(window, "performance");
             window.Width = 720;
@@ -523,6 +587,44 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
         finally { folder.Delete(recursive: true); }
     }
 
+    private static void CheckInactivePreviews(StoreScreenshots app, WidgetsPage page, WidgetSettings widgets)
+    {
+        var before = app.Windows.Count;
+        byte[] Pixels()
+        {
+            page.Scroll.ScrollToTop();
+            page.UpdateLayout();
+            Pump();
+            var drawing = new DrawingVisual();
+            using (var context = drawing.RenderOpen())
+                context.DrawRectangle(new VisualBrush(page.Preview) { Stretch = Stretch.Uniform }, null, new Rect(0, 0, 320, 160));
+            var image = new RenderTargetBitmap(320, 160, 96, 96, PixelFormats.Pbgra32);
+            image.Render(drawing);
+            var pixels = new byte[320 * 160 * 4];
+            image.CopyPixels(pixels, 320 * 4, 0);
+            return pixels;
+        }
+
+        foreach (var kind in Enum.GetValues<WidgetKind>())
+        {
+            page.OpenEditor(kind);
+            var styles = kind == WidgetKind.Clock ? page.StyleChoices :
+                page.ToolOptions.Children.OfType<StackPanel>().First().Children.OfType<UniformGrid>().Single();
+            ((Button)styles.Children[0]).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            var initial = Pixels();
+            ((Button)styles.Children[1]).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            var changed = Pixels();
+            if (!initial.Any(b => b != 0) || !changed.Any(b => b != 0) || initial.SequenceEqual(changed))
+                throw new InvalidOperationException($"Inactive {kind} preview did not visibly change with style.");
+            if (widgets.Enabled(kind) || app.Windows.Count != before || app.WidgetService.Frames.Count != 0 ||
+                page.MoveButton.IsVisible || page.CenterButton.IsVisible)
+                throw new InvalidOperationException($"Editing {kind} activated desktop controls or opened a window.");
+            if (kind == WidgetKind.Weather && !page.WeatherSearchBtn.IsEnabled)
+                throw new InvalidOperationException("Weather setup requires an active desktop widget.");
+        }
+        Console.WriteLine("Verified all 15 previews change visually without opening desktop widgets.");
+    }
+
     private static void CheckEditorText(WidgetsPage page, bool dark)
     {
         // Plain WPF TextBlocks can inherit black even under a dark WPF UI theme.
@@ -538,7 +640,7 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
 
         var labels = new[] { "ToolOptions", "Advanced", "Placement" }
             .SelectMany(name => Labels((Panel)page.FindName(name))).ToArray();
-        if (!labels.Any(t => t.Text == "Lock position"))
+        if (!page.PositionLock.IsVisible || !page.ClickThrough.IsVisible || !labels.Any(t => t.Text == "Move together by group"))
             throw new InvalidOperationException("Missing position controls.");
         foreach (var label in labels)
         {

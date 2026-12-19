@@ -44,10 +44,11 @@ public partial class QuoteWidget : Window
         "The light changes while you wait for the perfect photograph.",
     ];
 
-    public QuoteWidget(WidgetSettings settings)
+    public QuoteWidget(WidgetSettings settings, bool preview = false)
     {
         InitializeComponent();
         _settings = settings;
+        if (preview) return;
 
         Left = settings.QuoteX;
         Top  = settings.QuoteY;
@@ -65,17 +66,23 @@ public partial class QuoteWidget : Window
 
     public void RefreshDisplay()
     {
-        ApplyTheme();
+        RenderQuote();
         var design = _settings.Design(WidgetKind.Quote);
-        var custom = design.CustomQuotes.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-        _lines = custom.Length == 0 ? Quotes : custom;
-        ShowQuote(_settings.QuoteIndex);
         _rotation.Stop();
         if (design.RotationMinutes > 0)
         {
             _rotation.Interval = TimeSpan.FromMinutes(Math.Clamp(design.RotationMinutes, 1, 1440));
             _rotation.Start();
         }
+    }
+
+    internal void RenderQuote(bool preview = false)
+    {
+        ApplyTheme();
+        var design = _settings.Design(WidgetKind.Quote);
+        var custom = design.CustomQuotes.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        _lines = custom.Length == 0 ? Quotes : custom;
+        ShowQuote(_settings.QuoteIndex, preview);
     }
 
     public void ApplyTheme()
@@ -135,10 +142,10 @@ public partial class QuoteWidget : Window
             ToggleCardMenu.Header = _settings.QuoteShowBackground ? "Hide background" : "Show background";
     }
 
-    private void ShowQuote(int index)
+    private void ShowQuote(int index, bool preview = false)
     {
         index = ((index % _lines.Length) + _lines.Length) % _lines.Length;
-        _settings.QuoteIndex = index;
+        if (!preview) _settings.QuoteIndex = index;
         QuoteText.Text = WidgetFonts.DisplayText(_settings.Design(WidgetKind.Quote).Font, _lines[index]);
         AuthorText.Text = _lines == Quotes ? "MorpheX Live" : "";
     }

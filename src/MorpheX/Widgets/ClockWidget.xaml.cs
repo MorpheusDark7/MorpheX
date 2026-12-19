@@ -13,21 +13,21 @@ namespace MorpheX.Widgets;
 
 public partial class ClockWidget : Window
 {
-    private readonly DispatcherTimer _timer;
+    private readonly DispatcherTimer _timer = new();
     private ClockFace? _face;
     private readonly WidgetSettings _settings;
 
-    public ClockWidget(WidgetSettings settings)
+    public ClockWidget(WidgetSettings settings, bool preview = false)
     {
         InitializeComponent();
         _settings = settings;
+        if (preview) return;
 
         Left = settings.ClockX;
         Top  = settings.ClockY;
 
         ApplyAppearance();
 
-        _timer = new DispatcherTimer();
         _timer.Tick += (_, _) => Tick();
         Tick();
         _timer.Start();

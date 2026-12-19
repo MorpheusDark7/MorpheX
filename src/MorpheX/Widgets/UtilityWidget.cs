@@ -35,9 +35,18 @@ internal sealed class UtilityWidget : Window
     private long _lastIn, _lastOut;
     private readonly Stopwatch _elapsed = new();
 
-    public UtilityWidget(WidgetKind kind, WidgetSettings settings)
+    private readonly bool _preview;
+    private string? _previewPhoto;
+    internal ImageSource? ExamplePhoto { get; set; }
+
+    public UtilityWidget(WidgetKind kind, WidgetSettings settings, bool preview = false)
     {
         (_kind, _settings) = (kind, settings);
+        _preview = preview;
+        _gauge.Child = _level;
+        _card.Child = _body;
+        Content = _card;
+        if (preview) return;
         Title = "MorpheX " + kind;
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
@@ -46,9 +55,6 @@ internal sealed class UtilityWidget : Window
         SizeToContent = SizeToContent.WidthAndHeight;
         ShowInTaskbar = ShowActivated = false;
         (Left, Top) = settings.Position(kind);
-        _gauge.Child = _level;
-        _card.Child = _body;
-        Content = _card;
         ContextMenu = new ContextMenu();
         LocationChanged += (_, _) =>
         {
@@ -75,7 +81,7 @@ internal sealed class UtilityWidget : Window
             MinHeight = 28,
             FontSize = 12
         };
-        button.Click += (_, _) => action();
+        if (!_preview) button.Click += (_, _) => action();
         parent.Children.Add(button);
     }
 
@@ -131,6 +137,8 @@ internal sealed class UtilityWidget : Window
             case WidgetKind.Launcher:
                 _value.Visibility = Visibility.Collapsed;
                 string[] entries = d.Items.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                if (_preview && entries.Length == 0)
+                    entries = _kind == WidgetKind.Tasks ? ["[x] Plan the day", "Read", "Take a walk"] : ["Files", "Music", "Photos"];
                 if (entries.Length == 0) _body.Children.Add(new TextBlock { Text = "Set up in Widgets", Foreground = Foreground });
                 Panel entriesPanel = d.StyleIndex == 2 ? new System.Windows.Controls.Primitives.UniformGrid { Columns = 2 }
                     : _kind == WidgetKind.Launcher && d.StyleIndex == 1 ? new WrapPanel() : _body;
@@ -147,7 +155,7 @@ internal sealed class UtilityWidget : Window
                     bool done = entry.StartsWith("[x] ");
                     string label = done ? entry[4..] : entry;
                     var item = new CheckBox { Content = new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap, MaxWidth = 255, Foreground = Foreground }, IsChecked = done };
-                    item.Click += (_, _) =>
+                    if (!_preview) item.Click += (_, _) =>
                     {
                         entries[index] = (item.IsChecked == true ? "[x] " : "") + label;
                         d.Items = string.Join("\n", entries);
@@ -187,6 +195,7 @@ internal sealed class UtilityWidget : Window
 
     private void Schedule(int seconds)
     {
+        if (_preview) return;
         _timer.Interval = TimeSpan.FromSeconds(seconds);
         _timer.Start();
     }
@@ -201,7 +210,8 @@ internal sealed class UtilityWidget : Window
         {
             case WidgetKind.Focus:
                 int seconds = Remaining;
-                if (seconds <= 0)
+                if (_preview) seconds = Math.Max(0, seconds);
+                else if (seconds <= 0)
                 {
                     d.Break = !d.Break;
                     d.Target = null;
@@ -214,7 +224,8 @@ internal sealed class UtilityWidget : Window
                 _level.Width = 154 * Math.Clamp(seconds / (d.Break ? 300d : Math.Max(60, d.Minutes * 60)), 0, 1);
                 break;
             case WidgetKind.Countdown:
-                if (d.Target is not { } target) { _value.Text = "Pick a date"; break; }
+                if (d.Target == null && !_preview) { _value.Text = "Pick a date"; break; }
+                var target = d.Target ?? DateTimeOffset.Now.AddDays(3).AddHours(4).AddMinutes(16);
                 var left = target - DateTimeOffset.Now;
                 if (left <= TimeSpan.Zero) { _timer.Stop(); _value.Text = "Today’s the day"; break; }
                 _value.Text = d.StyleIndex switch
@@ -225,6 +236,12 @@ internal sealed class UtilityWidget : Window
                 };
                 break;
             case WidgetKind.Battery:
+                if (_preview)
+                {
+                    _level.Width = 154 * .76;
+                    _value.Text = "76%";
+                    break;
+                }
                 var power = System.Windows.Forms.SystemInformation.PowerStatus;
                 _gauge.Visibility = power.BatteryChargeStatus.HasFlag(System.Windows.Forms.BatteryChargeStatus.NoSystemBattery) ? Visibility.Collapsed : Visibility.Visible;
                 _level.Width = 154 * Math.Clamp(power.BatteryLifePercent, 0, 1);
@@ -232,6 +249,12 @@ internal sealed class UtilityWidget : Window
                     ? "AC power" : $"{power.BatteryLifePercent:P0}  {(power.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Online ? "AC" : "")}";
                 break;
             case WidgetKind.Network:
+                if (_preview)
+                {
+                    _value.FontSize = d.StyleIndex == 2 ? 15 : 18;
+                    _value.Text = d.StyleIndex == 1 ? "↓ 420 KB/s\n↑ 38 KB/s" : "↓ 420   ↑ 38 KB/s";
+                    break;
+                }
                 try
                 {
                     long rx = 0, tx = 0;
@@ -253,6 +276,18 @@ internal sealed class UtilityWidget : Window
                 break;
             case WidgetKind.Photos:
                 var files = d.Items.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                if (_preview)
+                {
+                    if (files.Length == 0 && ExamplePhoto != null)
+                    {
+                        _previewPhoto = null;
+                        _photo.Source = ExamplePhoto;
+                        _photo.Visibility = Visibility.Visible;
+                        break;
+                    }
+                    if (files.Length > 0 && files[0] == _previewPhoto && _photo.Source != null) break;
+                    _previewPhoto = files.FirstOrDefault();
+                }
                 _photo.Source = null;
                 _photo.Visibility = Visibility.Collapsed;
                 _value.Visibility = Visibility.Visible;

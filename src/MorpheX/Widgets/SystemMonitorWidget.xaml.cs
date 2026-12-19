@@ -21,10 +21,11 @@ public partial class SystemMonitorWidget : Window
     private readonly WidgetSettings _settings;
     private ISystemMetricsService? _metricsService;
 
-    public SystemMonitorWidget(WidgetSettings settings)
+    public SystemMonitorWidget(WidgetSettings settings, bool preview = false)
     {
         InitializeComponent();
         _settings = settings;
+        if (preview) return;
 
         Left = settings.SystemMonitorX;
         Top  = settings.SystemMonitorY;

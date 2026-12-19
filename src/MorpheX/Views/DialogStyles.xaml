@@ -7,7 +7,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Window">
-                    <Border Margin="18" Background="{DynamicResource MxPillBackgroundBrush}"
+                    <Border Margin="18" Background="{DynamicResource MxShellBrush}"
                             CornerRadius="13" BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
                         <Border.Effect>
                             <DropShadowEffect ShadowDepth="4" BlurRadius="19" Opacity="0.3"/>
@@ -43,13 +43,13 @@
         <Setter Property="Margin" Value="0,20,0,0"/>
         <Setter Property="BorderThickness" Value="0,1,0,0"/>
         <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}"/>
-        <Setter Property="Background" Value="{DynamicResource MxStatusBarBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource MxToolbarBrush}"/>
         <Setter Property="CornerRadius" Value="0,0,12,12"/>
     </Style>
     <Style x:Key="DialogBody" TargetType="TextBlock">
         <Setter Property="FontSize" Value="14"/>
         <Setter Property="LineHeight" Value="21"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource MxSecondaryBrush}"/>
     </Style>
 </ResourceDictionary>

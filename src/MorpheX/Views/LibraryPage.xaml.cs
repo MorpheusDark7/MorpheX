@@ -79,6 +79,8 @@ public partial class LibraryPage : Page
 
     private void SortCombo_SelectionChanged(object sender, SelectionChangedEventArgs e) => ApplyFilter();
 
+    private sealed record WallpaperGroup(string Title, List<WallpaperInfo> Wallpapers, Visibility HeadingVisibility);
+
     private void ApplyFilter()
     {
         // ComboBox selection events can fire while XAML is still creating this
@@ -112,7 +114,31 @@ public partial class LibraryPage : Page
             _ => filtered.OrderByDescending(w => w.DateAdded).ToList()
         };
 
-        WallpaperGrid.ItemsSource = results;
+        // Assign each tile once, even when a wallpaper belongs to multiple collections.
+        // In a single-group library the page title already supplies the context.
+        var library = ((App)Application.Current).LibraryService;
+        var groups = new List<WallpaperGroup>();
+        var assigned = new HashSet<string>();
+        foreach (var collection in library.Collections)
+        {
+            if (collection.WallpaperIds.Count == 0) continue;
+            var ids = collection.WallpaperIds.ToHashSet();
+            var matches = results.Where(w => ids.Contains(w.Id) && assigned.Add(w.Id)).ToList();
+            if (matches.Count > 0) groups.Add(new(collection.Name, matches, Visibility.Visible));
+        }
+        var personal = new List<WallpaperInfo>();
+        var builtIn = new List<WallpaperInfo>();
+        var samples = Path.Combine(AppContext.BaseDirectory, "Assets", "DefaultWallpapers");
+        foreach (var wallpaper in results)
+        {
+            if (assigned.Contains(wallpaper.Id)) continue;
+            bool bundled = string.Equals(Path.GetDirectoryName(wallpaper.SourcePath), samples, StringComparison.OrdinalIgnoreCase);
+            (bundled ? builtIn : personal).Add(wallpaper);
+        }
+        if (personal.Count > 0) groups.Add(new("Your wallpapers", personal, Visibility.Visible));
+        if (builtIn.Count > 0) groups.Add(new("Built-in wallpapers", builtIn, Visibility.Visible));
+        if (groups.Count == 1) groups[0] = groups[0] with { HeadingVisibility = Visibility.Collapsed };
+        WallpaperGrid.ItemsSource = groups;
 
         bool isSearching = !string.IsNullOrEmpty(query) || filter != "All";
         WallpaperCountText.Text = isSearching

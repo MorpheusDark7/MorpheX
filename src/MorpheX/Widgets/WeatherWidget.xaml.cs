@@ -34,7 +34,7 @@ public partial class WeatherWidget : Window
 
     // ── State ──────────────────────────────────────────────────────────────
     private readonly WidgetSettings _settings;
-    private readonly DispatcherTimer _refreshTimer;
+    private readonly DispatcherTimer _refreshTimer = new() { Interval = TimeSpan.FromMinutes(RefreshMinutes) };
     private static readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(15) };
 
     // Cached base metric values (Celsius & km/h) to allow instant unit conversion without waiting for network
@@ -51,10 +51,22 @@ public partial class WeatherWidget : Window
     private string LocationName  => !string.IsNullOrEmpty(_settings.WeatherLocationName) ? _settings.WeatherLocationName : "Set location";
 
     // ── Constructor ────────────────────────────────────────────────────────
-    public WeatherWidget(WidgetSettings settings)
+    public WeatherWidget(WidgetSettings settings, bool preview = false)
     {
         InitializeComponent();
         _settings = settings;
+        if (preview)
+        {
+            _lastTempC = 24;
+            _lastLoC = 18;
+            _lastHiC = 27;
+            _lastWindKmh = 12;
+            _lastHumidity = 57;
+            _lastCode = 1;
+            for (int i = 0; i < 5; i++) _days.Add((DateTime.Today.AddDays(i), 27 - i, 18 - i));
+            _sun = "Sunrise 06:18    Sunset 18:45";
+            return;
+        }
 
         // Determine if initial centering on Monitor 1 is needed:
         // 1. Default initial coordinates (30, 760)
@@ -90,10 +102,6 @@ public partial class WeatherWidget : Window
 
         ApplyCustomizations();
 
-        _refreshTimer = new DispatcherTimer
-        {
-            Interval = TimeSpan.FromMinutes(RefreshMinutes)
-        };
         _refreshTimer.Tick += async (_, _) => await FetchWeatherAsync();
         _refreshTimer.Start();
 

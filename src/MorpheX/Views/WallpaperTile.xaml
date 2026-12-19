@@ -75,7 +75,7 @@
             <StackPanel VerticalAlignment="Center">
                 <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" TextTrimming="CharacterEllipsis"
                            FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                <TextBlock FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                <TextBlock FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource MxSecondaryBrush}">
                     <Run Text="{Binding Type, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding ResolutionText, Mode=OneWay, TargetNullValue='Auto'}" />
                 </TextBlock>
             </StackPanel>

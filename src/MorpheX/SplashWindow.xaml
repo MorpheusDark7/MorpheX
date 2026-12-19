@@ -5,35 +5,48 @@
         AllowsTransparency="True" Background="Transparent" ShowActivated="False"
         WindowStartupLocation="CenterScreen" ShowInTaskbar="False" ResizeMode="NoResize"
         UseLayoutRounding="True" Foreground="White">
-    <Border x:Name="Landscape" CornerRadius="14" Background="#10162C">
-        <Border CornerRadius="14" BorderThickness="1" BorderBrush="#32FFFFFF">
-            <Border.Background>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                    <GradientStop Color="#71050818" Offset="0"/>
-                    <GradientStop Color="#08050818" Offset="0.38"/>
-                    <GradientStop Color="#24050818" Offset="0.62"/>
-                    <GradientStop Color="#F5090D1F" Offset="1"/>
-                </LinearGradientBrush>
-            </Border.Background>
-            <Grid Margin="24,20,24,20">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Top">
-                    <Image Source="pack://application:,,,/MorpheX;component/Assets/Branding/morphex-icon.png"
-                           Width="36" Height="36" RenderOptions.BitmapScalingMode="HighQuality"/>
-                    <TextBlock Text="MorpheX Live" Margin="10,0,0,1" VerticalAlignment="Center"
-                               FontSize="21" FontWeight="SemiBold" Foreground="White"/>
-                </StackPanel>
-                <StackPanel VerticalAlignment="Bottom">
-                    <TextBlock x:Name="StatusText" Text="Opening MorpheX Live" FontSize="13"
-                               Foreground="White" Margin="0,0,0,11" AutomationProperties.LiveSetting="Polite"/>
-                    <Border Height="3" CornerRadius="1.5" Background="#40FFFFFF">
-                        <Border CornerRadius="1.5" Background="#D6E5FF">
-                            <Border.RenderTransform>
-                                <ScaleTransform x:Name="ProgressScale" ScaleX="0"/>
-                            </Border.RenderTransform>
-                        </Border>
+    <Window.Resources>
+        <LinearGradientBrush x:Key="Ribbon" StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Color="#36DEFF" Offset="0"/>
+            <GradientStop Color="#618FFF" Offset=".38"/>
+            <GradientStop Color="#AE78FF" Offset=".72"/>
+            <GradientStop Color="#FF78DB" Offset="1"/>
+        </LinearGradientBrush>
+    </Window.Resources>
+    <Border x:Name="Landscape" CornerRadius="16" BorderThickness="1" BorderBrush="#42C4D7FF">
+        <Border.Background>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="1,.85">
+                <GradientStop Color="#0D344D" Offset="0"/>
+                <GradientStop Color="#10152E" Offset=".48"/>
+                <GradientStop Color="#2E1748" Offset="1"/>
+            </LinearGradientBrush>
+        </Border.Background>
+        <Grid>
+            <Canvas x:Name="Waves" IsHitTestVisible="False" ClipToBounds="True">
+                <Canvas.RenderTransform><TranslateTransform x:Name="Drift"/></Canvas.RenderTransform>
+                <Path Fill="{StaticResource Ribbon}" Opacity=".16"
+                      Data="M-20,62 C110,60 126,202 260,153 S389,44 505,68 L505,90 C384,41 341,189 227,177 S100,78 -20,116 Z"/>
+                <Path Fill="{StaticResource Ribbon}" Opacity=".2"
+                      Data="M-20,140 C105,163 105,83 211,108 S398,199 505,122 L505,164 C377,198 290,140 207,123 S93,189 -20,161 Z"/>
+                <Path Stroke="{StaticResource Ribbon}" StrokeThickness="1.4" Opacity=".74"
+                      Data="M-20,62 C110,60 126,202 260,153 S389,44 505,68 M-20,161 C93,189 124,106 207,123 S377,198 505,164"/>
+            </Canvas>
+            <StackPanel x:Name="Brand" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,64,0,0">
+                <StackPanel.RenderTransform><TranslateTransform x:Name="Lift"/></StackPanel.RenderTransform>
+                <Image Source="pack://application:,,,/MorpheX;component/Assets/Branding/morphex-icon.png"
+                       Width="58" Height="58" RenderOptions.BitmapScalingMode="HighQuality"/>
+                <TextBlock Text="MorpheX Live" Margin="12,0,0,2" VerticalAlignment="Center"
+                           FontSize="30" FontWeight="SemiBold" Foreground="White"/>
+            </StackPanel>
+            <StackPanel VerticalAlignment="Bottom" Margin="28,0,28,24">
+                <TextBlock x:Name="StatusText" Text="Opening MorpheX Live" FontSize="13"
+                           Foreground="White" Margin="0,0,0,11" AutomationProperties.LiveSetting="Polite"/>
+                <Border Height="3" CornerRadius="1.5" Background="#40FFFFFF">
+                    <Border CornerRadius="1.5" Background="{StaticResource Ribbon}">
+                        <Border.RenderTransform><ScaleTransform x:Name="ProgressScale" ScaleX="0"/></Border.RenderTransform>
                     </Border>
-                </StackPanel>
-            </Grid>
-        </Border>
+                </Border>
+            </StackPanel>
+        </Grid>
     </Border>
 </Window>

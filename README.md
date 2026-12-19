@@ -26,7 +26,7 @@ The library shown here is from the current source tree. It includes six stills a
 
 ## Bring your own files
 
-Drag files into **Library** or select **Import folder**. Keep the originals in place. MorpheX saves their paths and generates local previews. For videos, MP4 with H.264 is a good starting point.
+Drag files into **Library** or select **Import folder**. When the library contains both imported and built-in wallpapers, it separates them into sections. Search and sorting apply within those sections. Keep the originals in place. MorpheX saves their paths and generates local previews. For videos, MP4 with H.264 is a good starting point.
 
 | Media | File extensions |
 | --- | --- |
@@ -49,7 +49,7 @@ Choose scaling in **Displays**. **Crop to fill** preserves proportions and trims
 
 ## Set up your widgets
 
-Open **Widgets**, select a preview and choose **Add to desktop**. Use **Duplicate** for a second clock in another time zone or a separate list of tasks. Each copy has its own settings. **All**, **On desktop** and **Off** filter the gallery and count copies separately. **Clear all** turns off every widget in the active profile after confirmation. Add a widget again to bring back its content, position and style.
+Open **Widgets**, choose a widget and customize its preview before selecting **Add to desktop**. Inactive widgets use sample readings and stay off the desktop until you add them. Use **Duplicate** for a second clock in another time zone or a separate list of tasks. Each copy has its own settings. **All**, **On desktop** and **Off** filter the gallery and count copies separately. **Clear all** turns off every widget in the active profile after confirmation. Add a widget again to bring back its content, position and style.
 
 | Group | Widgets |
 | --- | --- |
@@ -58,15 +58,17 @@ Open **Widgets**, select a preview and choose **Add to desktop**. Use **Duplicat
 | Desktop | Weather, daily quote, slideshow, media player with audio visualizer |
 | System | Battery, network speed, system monitor |
 
+**Quick controls.** Use **Lock position** and **Click through** under the preview. Both stay accessible while scrolling. Turn off click-through here to interact with the widget again. Expand a section to edit it or use its reset arrow to restore just that section after confirmation.
+
 **Move one widget.** Drag the widget by its background or header. Right-click and choose **Move and resize** for handles. If locked, choose **Unlock to move and resize** to edit just that widget, even after **Lock all widgets**. Choose **Lock position** when you finish. **Customize** opens the editor for that exact copy. See the right-click menu in [light mode](docs/images/menu-light.png) and [dark mode](docs/images/menu-dark.png).
 
-**Arrange the desktop.** Select **Size and position** for a single size percentage. Notes and the media player have separate width and height controls. Notes can also change text size independently. In **Edit desktop**, drag the center to move or an edge or corner to resize. Hold Alt to bypass snapping or Shift to preserve proportions. Double-click a resize handle to reset size. Give widgets the same group name to move them together. Finish from the tray or choose **Done**.
+**Arrange the desktop.** Select **Size and position** to enter X and Y coordinates or change the size percentage. Notes and the media player have separate width and height controls. Notes can also change text size independently. In **Edit desktop**, drag the center to move or an edge or corner to resize. Hold Alt to bypass snapping or Shift to preserve proportions. Double-click a resize handle to reset size. Give widgets the same group name to move them together. Finish from the tray or choose **Done**.
 
 **Style a clock.** Try Classic, Stacked, Minimal, Editorial, Horizon, Flip, Ring or Digital. A stacked clock can use bright hours, softer minutes and a separate date face. For a spaced weekday, try Bruno Ace or Megrim. For a pixel clock, try Doto, VT323 or Silkscreen. Open **Choose font** to search and preview fonts separately from the editor. Use **Use font** to apply or Escape to cancel. The font picker includes bundled fonts, Windows fonts, favorites and local TTF or OTF imports. Weekday and Quote accept A–Z display fonts and show capitals for uppercase-only faces. Clock also requires digits and a colon. If you import a letters-only font from Clock, find it under Imported in Weekday or Quote. An older profile that selected an icon font uses its last built-in typeface instead. Use trusted fonts with permission for your intended use.
 
 **Customize a widget.** Select a style in the widget editor. System Monitor offers rings, bars, trends and numbers with row, column and grid layouts. Weather offers classic, stacked, type and strip layouts. Use **Background** to set a solid color or two-color gradient, transparency, corners and border. **Auto** restores theme colors and weather tinting. Each widget copy has its own appearance and position lock.
 
-**Switch layouts.** Choose **New profile** to start with the Windows background, no widgets and default desktop settings. Choose **Save as copy** to start from your current setup. Choose **Save changes** in Profiles, **Save profile** in Settings or **Save active profile** in the tray menu to save the current desktop. **Autosave profiles** is off by default. Unsaved desktop edits, including notes, are discarded when you switch profiles or quit. Enabling autosave saves the current setup immediately. You can switch from **Profiles** or the tray menu.
+**Switch layouts.** Choose **New profile** to start with the Windows background, no widgets and default desktop settings. Choose **Save as copy** to start from your current setup. Choose **Save changes** in Profiles or **Save active profile** in the tray menu to save the current desktop. The active profile shows **Unsaved changes** until you save or undo your edits. **Autosave profiles** under **Profile preferences** is off by default. Unsaved desktop edits, including notes, are discarded when you switch profiles or quit. Enabling autosave saves the current setup immediately. You can switch from **Profiles** or the tray menu.
 
 Each profile remembers its widgets and copies, positions, sizes, fonts, shapes, locks, notes, display assignments, scaling, effects, playback, audio and playlist settings. The library, app theme, startup preferences and shortcuts are shared. Former widgets-only profiles use their last saved wallpaper assignments when available. An unassigned display or missing file shows the Windows background. Switching profiles never deletes the underlying wallpaper files.
 
@@ -100,7 +102,7 @@ These 1920 × 1080 captures show the main features of MorpheX Live. Some details
 | **Favorites** | **Performance** |
 | [![Favorite wallpapers](docs/images/favorites.png)](docs/images/favorites.png) | [![Playback modes and pause rules](docs/images/performance.png)](docs/images/performance.png) |
 | **Optimize video** | **About and updates** |
-| [![Create a smaller video copy](docs/images/optimize-video.png)](docs/images/optimize-video.png) | [![Diagnostics, reset and updates](docs/images/about.png)](docs/images/about.png) |
+| [![Create a smaller video copy](docs/images/optimize-video.png)](docs/images/optimize-video.png) | [![Reset and updates](docs/images/about.png)](docs/images/about.png) |
 
 For the Microsoft Store, use the gallery files and the library image above. The two widget menu captures are separate interaction examples. Exclude the older font specimen. Display examples use sample monitor details.
 
@@ -108,7 +110,7 @@ The gallery is refreshed for major redesigns. See the [screenshot workflow](CONT
 
 ## Everyday controls
 
-- **Settings** controls startup, light and dark themes, and playlist rotation.
+- **Settings** controls startup, light and dark gradient themes, and playlist rotation.
 - **Performance** controls video playback and pause rules for the current desktop profile.
 - Turn on **Auto-rotation** to choose the interval, source and order. Turning it off hides the controls and keeps your choices. **Start in the tray** appears when **Start with Windows** is on.
 - **Settings → About → Reset app** restores first-run defaults after a three-second hold with the mouse or Space. Release early or press Escape to cancel. This permanently removes profiles, notes, settings, backups, library entries, imported copies, custom font copies, caches and logs. It disables Windows startup and restarts with the bundled wallpapers. Keep original files outside MorpheX data folders.

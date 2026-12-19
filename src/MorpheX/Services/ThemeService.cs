@@ -84,6 +84,24 @@ public static class ThemeService
 
             // Apply status bar & pill brushes tailored for theme mode
             bool isLight = IsLight = effectiveTheme == ApplicationTheme.Light;
+            // A single static gradient lives behind the shell. Desktop widget
+            // windows keep their independent transparent composition targets.
+            var shell = new LinearGradientBrush
+            {
+                StartPoint = new System.Windows.Point(0, 0),
+                EndPoint = new System.Windows.Point(1, .85),
+                GradientStops =
+                {
+                    new GradientStop(isLight ? Color.FromRgb(210, 234, 245) : Color.FromRgb(15, 36, 52), 0),
+                    new GradientStop(isLight ? Color.FromRgb(225, 230, 246) : Color.FromRgb(20, 24, 41), .46),
+                    new GradientStop(isLight ? Color.FromRgb(235, 222, 245) : Color.FromRgb(39, 26, 55), 1)
+                }
+            };
+            shell.Freeze();
+            UpdateResource("MxShellBrush", SystemParameters.HighContrast ? System.Windows.SystemColors.WindowBrush : shell);
+            UpdateResource("MxPageBrush", new SolidColorBrush(isLight ? Color.FromArgb(83, 255, 255, 255) : Color.FromArgb(43, 46, 54, 74)));
+            UpdateResource("MxToolbarBrush", new SolidColorBrush(isLight ? Color.FromRgb(241, 245, 252) : Color.FromRgb(34, 40, 60)));
+            UpdateResource("MxSecondaryBrush", new SolidColorBrush(isLight ? Color.FromRgb(80, 85, 94) : Color.FromRgb(198, 201, 207)));
             UpdateResource("MxStatusBarBrush", new SolidColorBrush(isLight ? Color.FromRgb(245, 245, 247) : Color.FromRgb(15, 15, 15)));
             UpdateResource("MxStatusBarBorderBrush", new SolidColorBrush(isLight ? Color.FromRgb(226, 232, 240) : Color.FromRgb(28, 28, 30)));
             UpdateResource("MxPillBackgroundBrush", new SolidColorBrush(isLight ? Color.FromRgb(237, 240, 243) : Color.FromRgb(28, 28, 30)));
@@ -167,6 +185,12 @@ public static class ThemeService
                 : Colors.White;             // Crisp White for deeper accents (slate blue, purple, crimson)
 
             // 5. Update Application Resources dynamically
+            // Primary action labels use white in both themes. Limit the relative
+            // luminance of bright Windows accent colors to maintain contrast.
+            var action = Color.FromRgb(accentColor.R, accentColor.G, accentColor.B);
+            while (.2126 * action.ScR + .7152 * action.ScG + .0722 * action.ScB > .18)
+                action = Blend(action, Colors.Black, .08);
+            UpdateResource("MxActionBrush", new SolidColorBrush(action));
             UpdateResource("MxAccentColor", accentColor);
             UpdateResource("MxAccentBrush", new SolidColorBrush(accentColor));
             UpdateResource("MxAccentLightBrush", new SolidColorBrush(accentLight));

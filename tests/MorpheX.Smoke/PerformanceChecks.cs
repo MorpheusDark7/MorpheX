@@ -169,10 +169,19 @@ internal static class PerformanceChecks
             window.NavigateTo(typeof(LibraryPage));
             PlaybackChecks.Wait(350);
             var library = (LibraryPage)window.CurrentPage!;
+            static IEnumerable<Wpf.Ui.Controls.CardAction> WallpaperCards(DependencyObject parent)
+            {
+                for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+                {
+                    var child = VisualTreeHelper.GetChild(parent, i);
+                    if (child is Wpf.Ui.Controls.CardAction card) yield return card;
+                    else foreach (var nested in WallpaperCards(child)) yield return nested;
+                }
+            }
+            var cards = WallpaperCards(library.WallpaperGrid).ToArray();
             foreach (var item in app.LibraryService.Wallpapers)
             {
-                var presenter = (ContentPresenter)library.WallpaperGrid.ItemContainerGenerator.ContainerFromItem(item);
-                var card = (FrameworkElement)VisualTreeHelper.GetChild(presenter, 0);
+                var card = cards.Single(c => ReferenceEquals(c.Tag, item));
                 var menu = card.ContextMenu;
                 menu.PlacementTarget = card;
                 PlaybackChecks.Wait(50);

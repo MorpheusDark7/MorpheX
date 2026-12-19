@@ -21,7 +21,7 @@
                 Margin="0,0,0,24" />
 
             <!-- ── Category 1: Navigation & Quick Access ─────── -->
-            <TextBlock Text="Navigation" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,6" />
+            <Label Content="Navigation" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,10" />
 
             <!-- Open Library -->
             <ui:CardControl Margin="0,0,0,4">
@@ -92,7 +92,7 @@
             </ui:CardControl>
 
             <!-- ── Category 2: Wallpaper Playback & Audio ───────── -->
-            <TextBlock Text="Playback and audio" Style="{StaticResource SectionHeaderStyle}" Margin="0,20,0,6" />
+            <Label Content="Playback and audio" Style="{StaticResource SectionHeaderStyle}" Margin="0,24,0,10" />
 
             <!-- Pause / Resume -->
             <ui:CardControl Margin="0,0,0,4">
@@ -197,7 +197,7 @@
             </ui:CardControl>
 
             <!-- ── Category 3: Power User & Desktop Controls ─── -->
-            <TextBlock Text="Desktop controls" Style="{StaticResource SectionHeaderStyle}" Margin="0,20,0,6" />
+            <Label Content="Desktop controls" Style="{StaticResource SectionHeaderStyle}" Margin="0,24,0,10" />
 
             <!-- Boss Key -->
             <ui:CardControl Margin="0,0,0,4">

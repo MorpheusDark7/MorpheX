@@ -114,6 +114,7 @@ public sealed class WidgetService : IDisposable
 
     public void RefreshTheme() => Application.Current?.Dispatcher.InvokeAsync(() =>
     {
+        foreach (var copy in _settings.Copies) copy.Options.WidgetTheme = _settings.WidgetTheme;
         foreach (var f in _frames)
         {
             f.Options.WidgetTheme = _settings.WidgetTheme;

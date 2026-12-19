@@ -42,7 +42,7 @@
         <Border Style="{StaticResource DialogActions}">
             <WrapPanel HorizontalAlignment="Right">
                 <ui:Button Content="Open file location" Icon="{ui:SymbolIcon FolderOpen24}" Click="OpenLocationButton_Click"/>
-                <ui:Button Content="Done" MinWidth="92" Margin="8,0,0,0" Appearance="Primary" Click="CloseButton_Click"/>
+                <ui:Button Content="Done" MinWidth="92" Margin="8,0,0,0" Appearance="Primary" Background="{DynamicResource MxActionBrush}" Foreground="White" Click="CloseButton_Click"/>
             </WrapPanel>
         </Border>
     </StackPanel>

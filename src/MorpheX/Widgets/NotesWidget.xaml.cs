@@ -12,10 +12,11 @@ public partial class NotesWidget : Window
     private readonly WidgetSettings _settings;
     private bool _loading = true;
 
-    public NotesWidget(WidgetSettings settings)
+    public NotesWidget(WidgetSettings settings, bool preview = false)
     {
         InitializeComponent();
         _settings = settings;
+        if (preview) return;
 
         Left   = settings.NotesX;
         Top    = settings.NotesY;

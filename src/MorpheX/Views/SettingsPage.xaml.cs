@@ -1,8 +1,6 @@
 using System.Reflection;
 using System.Diagnostics;
-using System.Text;
 using System.IO;
-using Clipboard = System.Windows.Clipboard;
 using MessageBox = System.Windows.MessageBox;
 using System.Windows;
 using Application = System.Windows.Application;
@@ -56,29 +54,6 @@ public partial class SettingsPage : Page
         }
     }
 
-    private void SyncProfile()
-    {
-        var app = (App)Application.Current;
-        var active = app.ProfileService.Profiles.FirstOrDefault(p => p.Id == app.ProfileService.ActiveProfileId);
-        Autosave.IsChecked = app.SettingsService.Settings.AutosaveProfiles;
-        ProfileHint.Text = Autosave.IsChecked == true
-            ? $"Wallpapers, widgets and desktop settings save automatically to “{active?.Name}”."
-            : $"Save “{active?.Name}” before switching profiles or quitting. Turning this on saves your current setup.";
-    }
-
-    private async void Autosave_Click(object sender, RoutedEventArgs e)
-    {
-        await ((App)Application.Current).ProfileService.SetAutosaveAsync(Autosave.IsChecked == true);
-        SyncProfile();
-    }
-
-    private async void SaveProfile_Click(object sender, RoutedEventArgs e)
-    {
-        var service = ((App)Application.Current).ProfileService;
-        if (service.ActiveProfileId is { } id && await service.SaveActiveProfileAsync(id))
-            ModernDialogWindow.Success("Desktop profiles", "Profile saved", "Your wallpapers, widgets and desktop settings have been saved.");
-    }
-
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         _isInitializing = true;
@@ -86,7 +61,6 @@ public partial class SettingsPage : Page
         var app = (App)Application.Current;
         var settings = app.SettingsService.Settings;
 
-        SyncProfile();
         StartWithWindowsToggle.IsChecked = app.StartupService.IsRegistered;
         StartMinimizedToggle.IsChecked = settings.General.StartMinimized;
         CheckForUpdatesToggle.IsChecked = settings.General.CheckForUpdates;
@@ -145,7 +119,7 @@ public partial class SettingsPage : Page
         PlaylistSkipPausedToggle.IsChecked = settings.Playlist.SkipWhenPaused;
 
         var version = Assembly.GetExecutingAssembly().GetName().Version;
-        VersionText.Text = $"Version {version?.ToString(3) ?? "1.5.1"}";
+        VersionText.Text = $"Version {version?.ToString(3) ?? "1.6.0"}";
 
         if (app.AvailableUpdate != null && _pendingUpdate == null && CheckUpdatesBtn.IsEnabled)
         {
@@ -280,33 +254,6 @@ public partial class SettingsPage : Page
     #endregion
 
 
-
-    #region Diagnostics
-    private void OpenLogsButton_Click(object sender, RoutedEventArgs e)
-    {
-        var logDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MorpheX", "logs");
-        Directory.CreateDirectory(logDirectory);
-        Process.Start(new ProcessStartInfo { FileName = logDirectory, UseShellExecute = true });
-    }
-
-    private void CopyDiagnosticsButton_Click(object sender, RoutedEventArgs e)
-    {
-        var app = (App)Application.Current;
-        var builder = new StringBuilder()
-            .AppendLine($"MorpheX Live {Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)}")
-            .AppendLine($"Windows: {Environment.OSVersion.VersionString}")
-            .AppendLine($"Displays: {app.MonitorService.Monitors.Count}")
-            .AppendLine($"Library wallpapers: {app.LibraryService.Wallpapers.Count}")
-            .AppendLine($"Collections: {app.LibraryService.Collections.Count}")
-            .AppendLine($"Manual pause: {app.PlaybackService.IsManuallyPaused}")
-            .AppendLine($"Active wallpapers: {app.WallpaperService.GetAllActiveWallpapers().Count}");
-        Clipboard.SetText(builder.ToString());
-        ModernDialogWindow.Success(
-            title:   "Diagnostics",
-            heading: "Copied to clipboard",
-            message: "Diagnostics information has been copied to the clipboard.");
-    }
-    #endregion
 
     #region Updates
     private UpdateInfo? _pendingUpdate;

@@ -15,6 +15,7 @@
             </ResourceDictionary.MergedDictionaries>
 
             <!-- Dynamic System Accent Brushes with Opacity & Contrast Variants -->
+            <SolidColorBrush x:Key="MxActionBrush" Color="#405E81"/>
             <SolidColorBrush x:Key="MxAccentBrush" Color="#38BDF8" />
             <SolidColorBrush x:Key="MxAccentLightBrush" Color="#7DD3FC" />
             <SolidColorBrush x:Key="MxAccentDarkBrush" Color="#0284C7" />
@@ -24,6 +25,7 @@
             <SolidColorBrush x:Key="MxAccentForegroundBrush" Color="#FFFFFF" />
             <SolidColorBrush x:Key="MxActiveBadgeBrush" Color="#0D7A45" />
 
+            <SolidColorBrush x:Key="MxSecondaryBrush" Color="#C6C9CF"/>
             <SolidColorBrush x:Key="MxStatusBarBrush" Color="#0F0F0F" />
             <SolidColorBrush x:Key="MxStatusBarBorderBrush" Color="#222222" />
             <SolidColorBrush x:Key="MxPillBackgroundBrush" Color="#1C1C1E" />
@@ -76,16 +78,44 @@
 
             <Style x:Key="PageSubtitleStyle" TargetType="TextBlock">
                 <Setter Property="FontSize" Value="13" />
-                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource MxSecondaryBrush}" />
                 <Setter Property="TextWrapping" Value="Wrap" />
                 <Setter Property="Margin" Value="0,3,0,0" />
             </Style>
 
-            <Style x:Key="SectionHeaderStyle" TargetType="TextBlock">
-                <Setter Property="FontSize" Value="18" />
-                <Setter Property="FontWeight" Value="SemiBold" />
-                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-                <Setter Property="Margin" Value="0,28,0,12" />
+            <Style x:Key="SectionSurface" TargetType="Border">
+                <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="CornerRadius" Value="8"/>
+                <Setter Property="Padding" Value="12,10"/>
+            </Style>
+            <Style x:Key="SectionTitle" TargetType="Label">
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Label">
+                            <DockPanel>
+                                <Border Width="4" Height="22" CornerRadius="2" Margin="0,0,12,0"
+                                        Background="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                <TextBlock Text="{TemplateBinding Content}" FontSize="20" FontWeight="SemiBold"
+                                           VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{TemplateBinding Foreground}"/>
+                            </DockPanel>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="SectionHeaderStyle" TargetType="Label">
+                <Setter Property="Margin" Value="0,24,0,10"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Label">
+                            <Border Style="{StaticResource SectionSurface}">
+                                <Label Style="{StaticResource SectionTitle}" Content="{TemplateBinding Content}"/>
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
             </Style>
 
             <Style x:Key="SettingLabelStyle" TargetType="TextBlock">
@@ -95,7 +125,7 @@
 
             <Style x:Key="SettingDescriptionStyle" TargetType="TextBlock">
                 <Setter Property="FontSize" Value="13" />
-                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource MxSecondaryBrush}" />
                 <Setter Property="TextWrapping" Value="Wrap" />
                 <Setter Property="Margin" Value="0,2,0,0" />
             </Style>

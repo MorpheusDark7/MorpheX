@@ -60,6 +60,7 @@ public partial class ModernDialogWindow : DialogWindow
         SecondaryButton.Visibility = choice ? Visibility.Visible : Visibility.Collapsed;
         PrimaryButton.IsDefault = !choice;
         if (choice && icon == ModernDialogIcon.Warning) PrimaryButton.Appearance = ControlAppearance.Danger;
+        else PrimaryButton.SetResourceReference(BackgroundProperty, "MxActionBrush");
         Loaded += (_, _) =>
         {
             if (InputTextBox.IsVisible) return;

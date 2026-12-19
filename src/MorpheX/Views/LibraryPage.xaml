@@ -18,7 +18,7 @@
                     <ui:Button Content="Import folder" Icon="{ui:SymbolIcon FolderAdd24}"
                                Click="ImportFolderButton_Click" Margin="0,0,8,0" />
                     <ui:Button x:Name="AddWallpaperButton" Content="Add wallpaper" Icon="{ui:SymbolIcon Add24}"
-                               Appearance="Primary" Click="AddWallpaperButton_Click" />
+                               Appearance="Primary" Background="{DynamicResource MxActionBrush}" Foreground="White" Click="AddWallpaperButton_Click" />
                 </StackPanel>
                 <StackPanel>
                     <TextBlock Text="Library" Style="{StaticResource PageTitleStyle}" />
@@ -58,54 +58,64 @@
             VerticalScrollBarVisibility="Auto"
             HorizontalScrollBarVisibility="Disabled">
             <ItemsControl x:Name="WallpaperGrid">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <local:WallpaperPanel />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <ui:CardAction
-                            Style="{StaticResource WallpaperCardStyle}"
-                            Tag="{Binding}" AutomationProperties.Name="{Binding Name}"
-                            Click="WallpaperCard_Click">
+                        <StackPanel>
+                            <Label Content="{Binding Title}" Visibility="{Binding HeadingVisibility}"
+                                   Style="{StaticResource SectionHeaderStyle}" Margin="0,0,16,10"/>
+                            <ItemsControl ItemsSource="{Binding Wallpapers}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <local:WallpaperPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <ui:CardAction
+                                            Style="{StaticResource WallpaperCardStyle}"
+                                            Tag="{Binding}" AutomationProperties.Name="{Binding Name}"
+                                            Click="WallpaperCard_Click">
 
-                            <ui:CardAction.ContextMenu>
-                                <ContextMenu DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}">
-                                    <MenuItem Header="Apply as Wallpaper" Click="ContextMenu_Apply_Click">
-                                        <MenuItem.Icon><ui:SymbolIcon Symbol="Play24" /></MenuItem.Icon>
-                                    </MenuItem>
-                                    <MenuItem Header="Toggle Favorite" Click="ContextMenu_Favorite_Click">
-                                        <MenuItem.Icon><ui:SymbolIcon Symbol="Heart24" /></MenuItem.Icon>
-                                    </MenuItem>
-                                    <Separator />
-                                    <MenuItem Header="Info / Rename" Click="ContextMenu_Info_Click">
-                                        <MenuItem.Icon><ui:SymbolIcon Symbol="Info24" /></MenuItem.Icon>
-                                    </MenuItem>
-                                    <MenuItem Header="Optimize video" Click="Optimize_Click">
-                                        <MenuItem.Icon><ui:SymbolIcon Symbol="TopSpeed24" /></MenuItem.Icon>
-                                        <MenuItem.Style>
-                                            <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
-                                                <Setter Property="Visibility" Value="Collapsed"/>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding Type}" Value="Video">
-                                                        <Setter Property="Visibility" Value="Visible"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </MenuItem.Style>
-                                    </MenuItem>
-                                    <MenuItem Header="Open File Location" Click="ContextMenu_OpenLocation_Click">
-                                        <MenuItem.Icon><ui:SymbolIcon Symbol="FolderOpen24" /></MenuItem.Icon>
-                                    </MenuItem>
-                                    <Separator />
-                                    <MenuItem Header="Remove from Library" Click="ContextMenu_Delete_Click" Foreground="{DynamicResource SystemFillColorCriticalBrush}">
-                                        <MenuItem.Icon><ui:SymbolIcon Symbol="Delete24" Foreground="{DynamicResource SystemFillColorCriticalBrush}" /></MenuItem.Icon>
-                                    </MenuItem>
-                                </ContextMenu>
-                            </ui:CardAction.ContextMenu>
-                            <local:WallpaperTile />
-                        </ui:CardAction>
+                                            <ui:CardAction.ContextMenu>
+                                                <ContextMenu DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}">
+                                                    <MenuItem Header="Apply as Wallpaper" Click="ContextMenu_Apply_Click">
+                                                        <MenuItem.Icon><ui:SymbolIcon Symbol="Play24" /></MenuItem.Icon>
+                                                    </MenuItem>
+                                                    <MenuItem Header="Toggle Favorite" Click="ContextMenu_Favorite_Click">
+                                                        <MenuItem.Icon><ui:SymbolIcon Symbol="Heart24" /></MenuItem.Icon>
+                                                    </MenuItem>
+                                                    <Separator />
+                                                    <MenuItem Header="Info / Rename" Click="ContextMenu_Info_Click">
+                                                        <MenuItem.Icon><ui:SymbolIcon Symbol="Info24" /></MenuItem.Icon>
+                                                    </MenuItem>
+                                                    <MenuItem Header="Optimize video" Click="Optimize_Click">
+                                                        <MenuItem.Icon><ui:SymbolIcon Symbol="TopSpeed24" /></MenuItem.Icon>
+                                                        <MenuItem.Style>
+                                                            <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding Type}" Value="Video">
+                                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </MenuItem.Style>
+                                                    </MenuItem>
+                                                    <MenuItem Header="Open File Location" Click="ContextMenu_OpenLocation_Click">
+                                                        <MenuItem.Icon><ui:SymbolIcon Symbol="FolderOpen24" /></MenuItem.Icon>
+                                                    </MenuItem>
+                                                    <Separator />
+                                                    <MenuItem Header="Remove from Library" Click="ContextMenu_Delete_Click" Foreground="{DynamicResource SystemFillColorCriticalBrush}">
+                                                        <MenuItem.Icon><ui:SymbolIcon Symbol="Delete24" Foreground="{DynamicResource SystemFillColorCriticalBrush}" /></MenuItem.Icon>
+                                                    </MenuItem>
+                                                </ContextMenu>
+                                            </ui:CardAction.ContextMenu>
+                                            <local:WallpaperTile />
+                                        </ui:CardAction>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
@@ -136,7 +146,7 @@
                 FontWeight="Medium"
                 HorizontalAlignment="Center"
                 Margin="0,0,0,8"
-                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                Foreground="{DynamicResource MxSecondaryBrush}" />
             <TextBlock
                 Text="Drop an image or video here, or choose a file."
                 FontSize="12"
@@ -145,11 +155,11 @@
                 TextWrapping="Wrap"
                 MaxWidth="280"
                 Margin="0,0,0,22"
-                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                Foreground="{DynamicResource MxSecondaryBrush}" />
             <ui:Button
                 Content="Add Wallpaper"
                 Icon="{ui:SymbolIcon Add24}"
-                Appearance="Primary"
+                Appearance="Primary" Background="{DynamicResource MxActionBrush}" Foreground="White"
                 HorizontalAlignment="Center"
                 Click="AddWallpaperButton_Click" />
         </StackPanel>
@@ -168,7 +178,7 @@
                 <ui:SymbolIcon
                     Symbol="Search24"
                     FontSize="26"
-                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                    Foreground="{DynamicResource MxSecondaryBrush}"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
                     Opacity="0.7" />
@@ -179,12 +189,12 @@
                 FontWeight="Medium"
                 HorizontalAlignment="Center"
                 Margin="0,0,0,8"
-                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                Foreground="{DynamicResource MxSecondaryBrush}" />
             <TextBlock
                 Text="Try a different search term."
                 FontSize="12"
                 HorizontalAlignment="Center"
-                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                Foreground="{DynamicResource MxSecondaryBrush}" />
         </StackPanel>
 
     </Grid>

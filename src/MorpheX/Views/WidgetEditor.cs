@@ -10,7 +10,6 @@ using Brushes = System.Windows.Media.Brushes;
 using Color = System.Windows.Media.Color;
 using FontFamily = System.Windows.Media.FontFamily;
 using HorizontalAlignment = System.Windows.HorizontalAlignment;
-using Screen = System.Windows.Forms.Screen;
 using K = MorpheX.Core.Configuration.WidgetKind;
 
 namespace MorpheX;
@@ -24,7 +23,12 @@ public partial class WidgetsPage
     internal void OpenEditor(WidgetKind kind, WidgetCopy? copy = null)
     {
         CloseFontChooser();
+        bool same = Editor.IsVisible && _kind == kind && _copy == copy;
+        double offset = same ? Scroll.VerticalOffset : 0;
         _building = true;
+        _sections.Clear();
+        if (!same) { QuickOffset.Y = 0; EditorSections.Clip = null; }
+        EditButton.Visibility = Visibility.Collapsed;
         UpdateBadges();
         _kind = kind;
         _copy = copy;
@@ -48,11 +52,14 @@ public partial class WidgetsPage
         Advanced.Children.Clear();
         ToolOptions.Children.Clear();
         Placement.Children.Clear();
+        if (kind == K.Clock) ClockHeader.Content = SectionHeader("Clock style", StyleChoices);
+        if (kind == K.Weather) WeatherHeader.Content = SectionHeader("Location", WeatherFields);
+        if (Typography.Visibility == Visibility.Visible) TypeHeader.Content = SectionHeader("Typeface", TypeFields);
         BuildControls();
         RenderPreview();
-        Scroll.ScrollToTop();
+        Scroll.ScrollToVerticalOffset(offset);
         _building = false;
-        Reveal(Editor);
+        if (!same) Reveal(Editor);
     }
 
     private void RefreshSelection()
@@ -64,17 +71,9 @@ public partial class WidgetsPage
     private void RenderPreview()
     {
         UpdateBadges();
-        VisibilityButton.Content = Selected.Enabled(_kind) ? "Hide widget" : "Add to desktop";
+        SyncQuickControls();
         if (_kind == K.Clock)
         {
-            var face = new ClockFace();
-            var colors = ClockWidget.GetColorBrushes(Selected);
-            int size = Selected.ClockFontSize switch { 0 => 40, 2 => 88, 3 => 112, 4 => 140, _ => 64 };
-            face.Configure(Selected, size, colors.time, colors.date, DateTime.Now);
-            var panel = new Border { Child = face, Opacity = Selected.ClockOpacity };
-            WidgetStyles.ApplyCard(panel, Selected, K.Clock, new Thickness(14, 8, 14, 8));
-            panel.LayoutTransform = new ScaleTransform(Design.Scale, Design.Scale);
-            Preview.Content = panel;
             for (int i = 0; i < _styleButtons.Count; i++)
             {
                 var button = _styleButtons[i];
@@ -82,38 +81,24 @@ public partial class WidgetsPage
                 button.BorderThickness = new Thickness(i == (int)Design.Layout ? 2 : 1);
             }
         }
-        else if (_kind == K.Day)
+        if (Frame is { } frame && _kind is not (K.Clock or K.Day))
         {
-            var letters = new StackPanel();
-            DayWidget.DrawLetters(letters, Selected);
-            letters.LayoutTransform = new ScaleTransform(Design.Scale, Design.Scale);
-            letters.Opacity = Selected.DayOpacity;
-            var panel = new Border { Child = letters, LayoutTransform = letters.LayoutTransform };
-            letters.LayoutTransform = Transform.Identity;
-            WidgetStyles.ApplyCard(panel, Selected, K.Day, new Thickness(14, 6, 14, 6));
-            Preview.Content = panel;
-        }
-        else if (Frame is { } frame)
-        {
+            _sample = null;
             Preview.Content = new Border
             {
                 Background = new VisualBrush((Visual)frame.Window.Content) { Stretch = Stretch.Uniform },
                 Width = Math.Max(180, frame.Window.ActualWidth),
-                Height = Math.Max(100, frame.Window.ActualHeight)
+                Height = Math.Max(100, frame.Window.ActualHeight),
+                Opacity = frame.Window.Opacity
             };
         }
-        else if (_kind == K.Quote)
+        else
         {
-            var quote = Design.CustomQuotes.Split('\n', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()
-                ?? "Leave a little room for the unexpected.";
-            var text = Sample(WidgetFonts.DisplayText(Design.Font, quote), 34);
-            text.FontFamily = WidgetFonts.Face(Design.Font, WidgetFonts.Resolve(WidgetFonts.Quote, Selected.QuoteFontMode));
-            text.Foreground = WidgetFonts.Ink(Design, Brushes.White);
-            var panel = new Border { Child = text, Padding = new Thickness(14) };
-            WidgetStyles.ApplyCard(panel, Selected, K.Quote);
-            Preview.Content = panel;
+            if (_sample == null || !_sample.Matches(_kind, Selected))
+                _sample = new WidgetPreview(_kind, Selected, _kind == K.Photos
+                    ? (BackgroundFor("sea-glass") as ImageBrush)?.ImageSource : null);
+            Preview.Content = _sample.Render();
         }
-        else Preview.Content = InactivePreview();
         if (Typography.Visibility == Visibility.Visible)
         {
             int id = _kind == K.Day ? Selected.DayFontMode : _kind == K.Quote ? Selected.QuoteFontMode : Selected.ClockFontMode;
@@ -123,69 +108,18 @@ public partial class WidgetsPage
             FontSample.FontFamily = (selected ?? fallback).Family;
             FontSample.Text = _kind == K.Clock ? "08:24" : "WEDNESDAY";
             FontSample.Tag = (selected ?? fallback).Key;
-            FontStatus.Text = selected != null ? "Selected · " + selected.Name + (selected.UppercaseOnly ? " · Uppercase only" : "")
+            FontStatus.Text = selected != null ? selected.Name + (selected.UppercaseOnly ? " · Uppercase only" : "")
                 : $"Font unavailable for text. Using {fallback.Name}.";
         }
+        RefreshSummaries();
     }
 
-    // No windows, metric counters or weather requests for an inactive widget.
-    private FrameworkElement InactivePreview()
+    private WidgetPreview? _sample;
+
+    private void ClearPreview()
     {
-        var sample = (StackPanel)SampleFor(_kind);
-        var ink = WidgetStyles.ShowPanel(Selected, _kind) && WidgetStyles.LightCard(Selected, _kind)
-            ? WidgetStyles.GetWidgetForeground(true) : Brushes.White;
-        foreach (var line in sample.Children.OfType<TextBlock>()) line.Foreground = ink;
-        if (_kind == K.Weather)
-        {
-            sample.Children.Clear();
-            string temp = Selected.WeatherUseFahrenheit ? "75°F" : "24°C";
-            string reading = Design.StyleIndex switch
-            {
-                1 => "☀\n" + temp, 2 => temp, 3 => $"☀   {temp}   Sunny", _ => "☀   " + temp
-            };
-            var title = Sample(reading, Design.StyleIndex == 3 ? 24 : 34);
-            title.Foreground = WidgetFonts.Ink(Design, ink);
-            sample.Children.Add(title);
-            if (Design.StyleIndex != 3) sample.Children.Add(new TextBlock { Text = "Sunny", Foreground = ink, TextAlignment = TextAlignment.Center });
-        }
-        if (_kind == K.SystemMonitor)
-        {
-            sample.Children.Clear();
-            var layout = new UniformGrid { Columns = Selected.SysMonOrientation switch { 1 => 1, 2 => 2, _ => 0 }, Rows = Selected.SysMonOrientation == 0 ? 1 : 0 };
-            sample.Children.Add(layout);
-            foreach (var (name, value, show) in new[] { ("CPU", 18, Selected.SysMonShowCpu), ("RAM", 42, Selected.SysMonShowRam),
-                         ("GPU", 7, Selected.SysMonShowGpu), ("DISK", 12, Selected.SysMonShowDisk) })
-            {
-                if (!show) continue;
-                var cell = new StackPanel { Margin = new Thickness(8, 2, 8, 2) };
-                var number = Sample($"{value}%", 20);
-                var accent = WidgetFonts.Ink(Design, ink);
-                number.Foreground = ink;
-                if (Design.StyleIndex == 0)
-                {
-                    var ring = new Grid { Width = 66, Height = 66 };
-                    ring.Children.Add(new System.Windows.Shapes.Ellipse { Stroke = accent, StrokeThickness = 4, Opacity = .2 });
-                    ring.Children.Add(new System.Windows.Shapes.Ellipse { Stroke = accent, StrokeThickness = 4,
-                        StrokeDashArray = new DoubleCollection { value * .487, 60 }, RenderTransformOrigin = new System.Windows.Point(.5, .5),
-                        RenderTransform = new RotateTransform(-90), StrokeDashCap = PenLineCap.Round });
-                    number.VerticalAlignment = VerticalAlignment.Center;
-                    ring.Children.Add(number);
-                    cell.Children.Add(ring);
-                }
-                else cell.Children.Add(number);
-                if (Design.StyleIndex == 1)
-                    cell.Children.Add(new Border { Width = 80, Height = 5, Background = new SolidColorBrush(Color.FromArgb(55, 128, 128, 128)),
-                        Child = new Border { Width = value * .8, Background = accent, HorizontalAlignment = HorizontalAlignment.Left } });
-                if (Design.StyleIndex == 2)
-                    cell.Children.Add(new System.Windows.Shapes.Polyline { Stroke = accent, StrokeThickness = 2,
-                        Points = new PointCollection { new(0, 12), new(12, 9), new(25, 15), new(38, 3), new(51, 9), new(68, 6) } });
-                if (Selected.SysMonShowLabels) cell.Children.Add(new TextBlock { Text = name, TextAlignment = TextAlignment.Center, Foreground = ink });
-                layout.Children.Add(cell);
-            }
-        }
-        var card = new Border { Child = sample, Padding = new Thickness(16, 12, 16, 12) };
-        WidgetStyles.ApplyCard(card, Selected, _kind);
-        return card;
+        Preview.Content = null;
+        _sample = null;
     }
 
     private static void Preset(WidgetSettings settings, ClockLayout layout)
@@ -278,7 +212,7 @@ public partial class WidgetsPage
         options.FavoriteFonts.Clear();
         var (x, y) = options.Position(_kind);
         options.Move(_kind, x + 48, y + 48);
-        options.Enable(_kind, true);
+        options.Enable(_kind, Selected.Enabled(_kind));
         var copy = new WidgetCopy(_kind, options);
         Root.Copies.Add(copy);
         Host.WidgetService.ApplySettings();
@@ -294,12 +228,6 @@ public partial class WidgetsPage
         Host.WidgetService.ApplySettings();
         ShowGallery();
         QueueSave();
-    }
-
-    private void Center_Click(object sender, RoutedEventArgs e)
-    {
-        if (Frame == null) Visibility_Click(sender, e);
-        if (Screen.PrimaryScreen is { } screen) Frame?.CenterOn(screen);
     }
 
     private sealed record Row(string Key, string Name, FontFamily Family, bool Favorite, string Preview);
@@ -331,7 +259,6 @@ public partial class WidgetsPage
     {
         if (ApplyFont == null) return;
         ApplyFont.IsEnabled = FontList.SelectedItem is Row;
-        FontCandidate.Text = (FontList.SelectedItem as Row)?.Name ?? "";
     }
 
     private void ChooseFont_Click(object sender, RoutedEventArgs e)

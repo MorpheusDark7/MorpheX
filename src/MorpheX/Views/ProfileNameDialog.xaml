@@ -17,7 +17,7 @@
         <Border Style="{StaticResource DialogActions}">
             <WrapPanel HorizontalAlignment="Right">
                 <ui:Button Content="Cancel" MinWidth="92" IsCancel="True" Margin="0,0,8,0"/>
-                <ui:Button x:Name="OkButton" Content="Apply" MinWidth="104" Appearance="Primary" IsDefault="True" Click="Ok_Click"/>
+                <ui:Button x:Name="OkButton" Content="Apply" MinWidth="104" Appearance="Primary" Background="{DynamicResource MxActionBrush}" Foreground="White" IsDefault="True" Click="Ok_Click"/>
             </WrapPanel>
         </Border>
     </StackPanel>

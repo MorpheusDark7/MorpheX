@@ -48,6 +48,7 @@ public partial class WidgetsPage : Page
 
     private void PopulateControlsFromSettings(WidgetSettings w)
     {
+        _locationRequest++;
         _isInitializing = true;
         try
         {
@@ -57,9 +58,7 @@ public partial class WidgetsPage : Page
             if (_kind == WidgetKind.Weather)
             {
                 UpdateWeatherLocationStatusText(w);
-                if (!w.WeatherEnabled)
-                    WeatherLocationStatusText.Text = "Add Weather to the desktop to set a location.";
-                WeatherLocationInput.IsEnabled = WeatherSearchBtn.IsEnabled = WeatherAutoDetectBtn.IsEnabled = w.WeatherEnabled;
+                WeatherSearchBtn.IsEnabled = WeatherAutoDetectBtn.IsEnabled = true;
             }
         }
         finally
@@ -97,12 +96,11 @@ public partial class WidgetsPage : Page
         }
     }
 
-    private void Placement_Click(object sender, RoutedEventArgs e) => Scroll.ScrollToEnd();
-
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        _locationRequest++;
         FlushSave();
-        Preview.Content = null;
+        ClearPreview();
         var app = (App)Application.Current;
         if (app?.SettingsService != null)
         {
@@ -122,13 +120,13 @@ public partial class WidgetsPage : Page
                 UpdateBadges();
                 return;
             }
-            if (_lockToggle != null) _lockToggle.IsChecked = Root.WidgetsLocked || Design.Locked;
+            SyncQuickControls();
+            RefreshSummaries();
             _building = true;
             try { _syncDimensions?.Invoke(); }
             finally { _building = false; }
-            if (_kind == WidgetKind.Weather && WeatherLocationInput.IsEnabled != Selected.WeatherEnabled)
-                PopulateControlsFromSettings(Selected);
-            VisibilityButton.Content = Selected.Enabled(_kind) ? "Hide widget" : "Add to desktop";
+            if ((_sample != null) != (Frame == null || _kind is WidgetKind.Clock or WidgetKind.Day))
+                RenderPreview();
         });
     }
 
@@ -170,34 +168,71 @@ public partial class WidgetsPage : Page
         await SetWeatherLocationAsync(null);
     }
 
+    private int _locationRequest;
+
     private async Task SetWeatherLocationAsync(string? city)
     {
-        var app = (App)Application.Current;
-        if (app.WidgetService.WeatherFor(Selected) is not { } weather) return;
+        var settings = Selected;
+        var profile = Host.ProfileService.ActiveProfileId;
+        var request = ++_locationRequest;
+        bool StillEditing() => request == _locationRequest && IsLoaded && Editor.IsVisible &&
+            _kind == WidgetKind.Weather && Selected == settings && profile == Host.ProfileService.ActiveProfileId;
         WeatherSearchBtn.IsEnabled = WeatherAutoDetectBtn.IsEnabled = false;
         WeatherLocationStatusText.Text = "Finding location…";
         try
         {
-            if (await weather.SetLocationAsync(city, Window.GetWindow(this)))
-            {
-                WeatherLocationInput.Clear();
-                UpdateWeatherLocationStatusText(Selected);
-            }
+            bool found;
+            var owner = Window.GetWindow(this);
+            if (Host.WidgetService.WeatherFor(settings) is { } weather)
+                found = await weather.SetLocationAsync(city, owner);
             else
             {
-                WeatherLocationStatusText.Text = "Location unchanged. Try another city or check Windows location access.";
+                // A deliberate location lookup is allowed before activation. Forecasts wait for Add.
+                var location = city == null
+                    ? await WeatherLocation.FromWindowsAsync(owner)
+                    : await WeatherLocation.SearchAsync(city);
+                if (!StillEditing()) return;
+                found = location != null;
+                if (location != null)
+                {
+                    settings.WeatherLat = location.Latitude;
+                    settings.WeatherLon = location.Longitude;
+                    settings.WeatherLocationName = location.Name;
+                    Changed();
+                }
             }
+            if (!StillEditing()) return;
+            if (!found) WeatherLocationStatusText.Text = "Location unchanged. Try another city or check Windows location access.";
+            else
+            {
+                WeatherLocationInput.Clear();
+                UpdateWeatherLocationStatusText(settings);
+                RefreshSummaries();
+            }
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Warning("Weather location unavailable ({Reason})", ex.GetType().Name);
+            if (StillEditing()) WeatherLocationStatusText.Text = "Location unchanged. Check your connection or location access.";
         }
         finally
         {
-            WeatherSearchBtn.IsEnabled = WeatherAutoDetectBtn.IsEnabled = true;
+            if (StillEditing()) WeatherSearchBtn.IsEnabled = WeatherAutoDetectBtn.IsEnabled = true;
         }
     }
 
     private void ClearLocation_Click(object sender, RoutedEventArgs e)
     {
-        var app = (App)Application.Current;
-        app.WidgetService.WeatherFor(Selected)?.ClearLocation();
+        _locationRequest++;
+        WeatherSearchBtn.IsEnabled = WeatherAutoDetectBtn.IsEnabled = true;
+        if (Host.WidgetService.WeatherFor(Selected) is { } weather) weather.ClearLocation();
+        else
+        {
+            Selected.WeatherLat = Selected.WeatherLon = 0;
+            Selected.WeatherLocationName = "";
+            Changed();
+        }
+        RefreshSummaries();
         WeatherLocationInput.Clear();
         UpdateWeatherLocationStatusText(Selected);
     }

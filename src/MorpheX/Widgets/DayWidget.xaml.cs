@@ -12,19 +12,20 @@ namespace MorpheX.Widgets;
 public partial class DayWidget : Window
 {
     private readonly WidgetSettings _settings;
-    private readonly DispatcherTimer _timer;
+    private readonly DispatcherTimer _timer = new();
 
-    public DayWidget(WidgetSettings settings)
+    public DayWidget(WidgetSettings settings, bool preview = false)
     {
         InitializeComponent();
         _settings = settings;
+        if (preview) return;
 
         Left = settings.DayX;
         Top  = settings.DayY;
 
         UpdateDayDisplay();
 
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+        _timer.Interval = TimeSpan.FromMinutes(1);
         var lastDay = DateTime.Today;
         _timer.Tick += (_, _) =>
         {

@@ -94,7 +94,7 @@
                 FontWeight="Medium"
                 HorizontalAlignment="Center"
                 Margin="0,0,0,8"
-                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                Foreground="{DynamicResource MxSecondaryBrush}" />
             <TextBlock
                 Text="Mark wallpapers as favorites in the Library&#x0a;to quickly access them here."
                 FontSize="12"
@@ -102,7 +102,7 @@
                 TextAlignment="Center"
                 TextWrapping="Wrap"
                 MaxWidth="280"
-                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                Foreground="{DynamicResource MxSecondaryBrush}" />
         </StackPanel>
     </Grid>
 </Page>

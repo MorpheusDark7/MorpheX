@@ -19,10 +19,11 @@ public partial class CalendarWidget : Window
     private readonly WidgetSettings _settings;
     private DateTime _lastRenderedDay;
 
-    public CalendarWidget(WidgetSettings settings)
+    public CalendarWidget(WidgetSettings settings, bool preview = false)
     {
         InitializeComponent();
         _settings = settings;
+        if (preview) return;
         Left = settings.CalendarX;
         Top  = settings.CalendarY;
 

@@ -19,7 +19,7 @@
                 Margin="0,0,0,24" />
 
             <!-- ── Wallpaper Effects ───────────────────────────── -->
-            <TextBlock Text="Picture" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,6" />
+            <Label Content="Picture" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,10" />
 
             <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
@@ -69,8 +69,8 @@
                             Minimum="-50" Maximum="50" Value="0" SmallChange="1" LargeChange="5"
                             ValueChanged="ColorTempSlider_ValueChanged" />
                     <Grid Margin="0,2,0,0">
-                        <TextBlock Text="Cool" FontSize="10" Opacity="0.5" HorizontalAlignment="Left" />
-                        <TextBlock Text="Warm" FontSize="10" Opacity="0.5" HorizontalAlignment="Right" />
+                        <TextBlock Text="Cool" FontSize="12" Foreground="{DynamicResource MxSecondaryBrush}" HorizontalAlignment="Left" />
+                        <TextBlock Text="Warm" FontSize="12" Foreground="{DynamicResource MxSecondaryBrush}" HorizontalAlignment="Right" />
                     </Grid>
                 </StackPanel>
             </ui:CardControl>
@@ -86,7 +86,7 @@
             </ui:CardControl>
 
             <!-- ── Playback & Audio ────────────────────────────── -->
-            <TextBlock Text="Playback and audio" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,6" />
+            <Label Content="Playback and audio" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,10" />
 
             <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>
@@ -157,7 +157,7 @@
             </StackPanel>
 
             <!-- ── Ambient Dimming ─────────────────────────────── -->
-            <TextBlock Text="Idle dimming" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,6" />
+            <Label Content="Idle dimming" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,10" />
 
             <ui:CardControl Margin="0,0,0,5">
                 <ui:CardControl.Header>

@@ -8,7 +8,7 @@
 
     <Page.Resources>
         <Style x:Key="GalleryFilter" TargetType="RadioButton">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource MxSecondaryBrush}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
@@ -33,22 +33,34 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="EditorHeading" TargetType="Label">
-            <Setter Property="Margin" Value="0,28,0,12"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+        <Style x:Key="SectionToggle" TargetType="ToggleButton">
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="Label">
-                        <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1"
-                                CornerRadius="8" Padding="12,10">
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="HitArea" Padding="11,9" BorderThickness="1" BorderBrush="Transparent"
+                                Background="Transparent" CornerRadius="7">
                             <DockPanel>
-                                <Border Width="4" Height="22" CornerRadius="2" Margin="0,0,12,0"
-                                        Background="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
-                                <TextBlock Text="{TemplateBinding Content}" FontWeight="SemiBold" FontSize="20"
-                                           TextWrapping="Wrap" Foreground="{TemplateBinding Foreground}"/>
+                                <ui:SymbolIcon x:Name="Chevron" Symbol="ChevronDown24" DockPanel.Dock="Right"
+                                               VerticalAlignment="Center" Margin="12,0,0,0" FontSize="16"
+                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                <Label Content="{TemplateBinding Content}" Style="{StaticResource SectionTitle}"/>
+                                <TextBlock x:Name="Summary" Text="{TemplateBinding Tag}" Margin="12,0,0,0"
+                                           VerticalAlignment="Center" TextAlignment="Right" TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource MxSecondaryBrush}"/>
                             </DockPanel>
                         </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Chevron" Property="Symbol" Value="ChevronUp24"/>
+                                <Setter TargetName="Summary" Property="Visibility" Value="Collapsed"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="HitArea" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="HitArea" Property="BorderBrush" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -63,7 +75,7 @@
     </Page.Resources>
 
     <Grid>
-    <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <ScrollViewer x:Name="Scroll" ScrollChanged="EditorScrolled" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="28,20,28,32" MaxWidth="1020">
             <Grid>
                 <StackPanel HorizontalAlignment="Left">
@@ -73,7 +85,7 @@
                 <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal">
                     <ui:Button x:Name="BackButton" Content="Gallery" Icon="{ui:SymbolIcon ArrowLeft24}" Click="Back_Click" Visibility="Collapsed"/>
                     <ui:Button x:Name="ProfilesButton" Content="Profiles" Icon="{ui:SymbolIcon Layer24}" Click="OpenProfiles_Click"/>
-                    <ui:Button x:Name="EditButton" Margin="8,0,0,0" Content="Edit desktop" Appearance="Primary" Click="Edit_Click"/>
+                    <ui:Button x:Name="EditButton" Margin="8,0,0,0" Content="Edit desktop" Appearance="Primary" Background="{DynamicResource MxActionBrush}" Foreground="White" Click="Edit_Click"/>
                 </StackPanel>
             </Grid>
             <StackPanel x:Name="EditingBar" Visibility="Collapsed" Margin="0,14,0,0">
@@ -97,21 +109,21 @@
                     </WrapPanel>
                 </DockPanel>
                 <TextBlock x:Name="NoMatches" Margin="0,26,0,8" Style="{StaticResource PageSubtitleStyle}" TextWrapping="Wrap"/>
-                <TextBlock x:Name="TimeHeading" Text="Time and date" Style="{StaticResource SectionHeaderStyle}"/>
+                <Label x:Name="TimeHeading" Content="Time and date" Style="{StaticResource SectionHeaderStyle}"/>
                 <UniformGrid x:Name="TimeGallery" Columns="3"/>
                 <StackPanel x:Name="CopiesPanel">
-                    <TextBlock Text="Your copies" Style="{StaticResource SectionHeaderStyle}"/>
+                    <Label Content="Your copies" Style="{StaticResource SectionHeaderStyle}"/>
                     <UniformGrid x:Name="CopiesGallery" Columns="3"/>
                 </StackPanel>
-                <TextBlock x:Name="DesktopHeading" Text="Desktop" Style="{StaticResource SectionHeaderStyle}"/>
+                <Label x:Name="DesktopHeading" Content="Desktop" Style="{StaticResource SectionHeaderStyle}"/>
                 <UniformGrid x:Name="DesktopGallery" Columns="3"/>
-                <TextBlock x:Name="ToolsHeading" Text="Tools" Style="{StaticResource SectionHeaderStyle}"/>
+                <Label x:Name="ToolsHeading" Content="Tools" Style="{StaticResource SectionHeaderStyle}"/>
                 <UniformGrid x:Name="ToolsGallery" Columns="3"/>
-                <TextBlock Text="Widget settings" Style="{StaticResource SectionHeaderStyle}"/>
+                <Label Content="Widget settings" Style="{StaticResource SectionHeaderStyle}"/>
                             <!-- Lock All Widgets ─────────────────────────────────── -->
             <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1" CornerRadius="8" Padding="16,14" Margin="0,16,0,0">
+                    BorderThickness="1" CornerRadius="8" Padding="16,14" Margin="0,0,0,0">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -159,53 +171,79 @@
 
             <StackPanel x:Name="Editor" Visibility="Collapsed"
                         TextElement.Foreground="{DynamicResource TextFillColorPrimaryBrush}">
-                <Border x:Name="Backdrop" Height="230" CornerRadius="10" Margin="0,20,0,14" Padding="16">
+                <Border x:Name="Backdrop" Height="180" CornerRadius="10" Margin="0,16,0,10" Padding="16">
                     <Viewbox Stretch="Uniform" StretchDirection="DownOnly">
-                        <ContentControl x:Name="Preview" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
+                        <ContentControl x:Name="Preview" IsHitTestVisible="False" Focusable="False" KeyboardNavigation.TabNavigation="None" KeyboardNavigation.DirectionalNavigation="None" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
                     </Viewbox>
                 </Border>
-                <WrapPanel>
-                    <ui:Button x:Name="VisibilityButton" Click="Visibility_Click" Appearance="Primary"/>
-                    <ui:Button Content="Duplicate" Margin="8,0,0,0" Click="Duplicate_Click"/>
-                    <ui:Button Content="Center" Margin="8,0,0,0" Click="Center_Click"/>
-                    <ui:Button Content="Size and position" Margin="8,0,0,0" Click="Placement_Click"/>
-                    <ui:Button x:Name="DeleteButton" Content="Delete copy" Margin="8,0,0,0" Click="Delete_Click"/>
-                </WrapPanel>
-                <StackPanel x:Name="ClockStyles">
-                    <Label Content="Clock style" Style="{StaticResource EditorHeading}"/>
-                    <UniformGrid x:Name="StyleChoices" Columns="4"/>
-                </StackPanel>
-                <StackPanel x:Name="WeatherOptionsPanel" Visibility="Collapsed">
-                    <Label Content="Location" Style="{StaticResource EditorHeading}"/>
-                    <TextBlock Text="City searches go to Open-Meteo. Forecasts use approximate coordinates every 30 minutes while enabled. City data by GeoNames. Windows location is a one-time lookup." Style="{StaticResource SettingDescriptionStyle}"/>
-                    <TextBlock x:Name="WeatherLocationStatusText" Style="{StaticResource SettingDescriptionStyle}" Margin="0,8,0,8"/>
-                    <DockPanel>
-                        <Button x:Name="WeatherSearchBtn" DockPanel.Dock="Right" Content="Set city"
-                                Margin="8,0,0,0" Click="WeatherSearchBtn_Click"/>
-                        <ui:TextBox x:Name="WeatherLocationInput" AutomationProperties.Name="City or coordinates"
-                                    PlaceholderText="City or coordinates" KeyDown="WeatherLocationInput_KeyDown"/>
-                    </DockPanel>
-                    <WrapPanel Margin="0,8,0,0">
-                        <Button x:Name="WeatherAutoDetectBtn" Click="WeatherAutoDetectBtn_Click" Content="Use Windows location"/>
-                        <Button Content="Clear location" Click="ClearLocation_Click" Margin="8,0,0,0"/>
-                    </WrapPanel>
-                </StackPanel>
-                <StackPanel x:Name="ToolOptions"/>
-                <StackPanel x:Name="Typography">
-                    <Label Content="Typeface" Style="{StaticResource EditorHeading}"/>
-                    <TextBlock x:Name="FontStatus" Margin="0,0,0,12" TextWrapping="Wrap"
-                               AutomationProperties.LiveSetting="Polite" Style="{StaticResource SettingDescriptionStyle}"/>
-                    <DockPanel>
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                            <ui:Button x:Name="ChooseFont" Content="Choose font" Click="ChooseFont_Click" Margin="8,0"/>
-                            <ui:Button Content="Import font" Click="ImportFont_Click"/>
+                <Border x:Name="QuickControls" Panel.ZIndex="1" Style="{StaticResource SectionSurface}"
+                        Background="{DynamicResource MxToolbarBrush}" Padding="12,10">
+                    <Border.RenderTransform><TranslateTransform x:Name="QuickOffset"/></Border.RenderTransform>
+                    <StackPanel>
+                        <WrapPanel Margin="0,0,0,2">
+                            <ui:Button x:Name="VisibilityButton" Click="Visibility_Click" Appearance="Primary" Background="{DynamicResource MxActionBrush}" Foreground="White" Margin="0,0,6,6"/>
+                            <ui:Button x:Name="MoveButton" Icon="{ui:SymbolIcon ArrowMove24}" Content="Move and resize" Margin="0,0,6,6" Click="Move_Click"/>
+                            <ui:Button x:Name="CenterButton" Content="Center" ToolTip="Center on the current display" Icon="{ui:SymbolIcon Target24}" Margin="0,0,6,6" Click="Center_Click"/>
+                            <ui:Button Content="Duplicate" Icon="{ui:SymbolIcon Copy24}" Margin="0,0,6,6" Click="Duplicate_Click"/>
+                            <ui:Button x:Name="DeleteButton" Appearance="Danger" Icon="{ui:SymbolIcon Delete24}" Margin="0,0,0,6"
+                                       ToolTip="Delete copy" AutomationProperties.Name="Delete copy" Click="Delete_Click"/>
+                        </WrapPanel>
+                        <UniformGrid Columns="2">
+                            <DockPanel Margin="0,0,18,0">
+                                <ui:ToggleSwitch DockPanel.Dock="Right" x:Name="PositionLock" Click="PositionLock_Click"
+                                                 AutomationProperties.Name="Lock position" ToolTip="Prevent dragging and resizing this widget"/>
+                                <TextBlock Text="Lock position" VerticalAlignment="Center" Style="{StaticResource SettingLabelStyle}"/>
+                            </DockPanel>
+                            <DockPanel Margin="18,0,0,0">
+                                <ui:ToggleSwitch DockPanel.Dock="Right" x:Name="ClickThrough" Click="ClickThrough_Click"
+                                                 AutomationProperties.Name="Click through" ToolTip="Pass clicks to the desktop. Turn this off here to interact with the widget."/>
+                                <TextBlock Text="Click through" VerticalAlignment="Center" Style="{StaticResource SettingLabelStyle}"/>
+                            </DockPanel>
+                        </UniformGrid>
+                    </StackPanel>
+                </Border>
+                <StackPanel x:Name="EditorSections" GotKeyboardFocus="SectionFocused">
+                    <StackPanel x:Name="ClockStyles">
+                        <ContentControl x:Name="ClockHeader" HorizontalContentAlignment="Stretch"/>
+                        <UniformGrid x:Name="StyleChoices" Columns="4"/>
+                    </StackPanel>
+                    <StackPanel x:Name="ToolOptions"/>
+                    <StackPanel x:Name="WeatherOptionsPanel" Visibility="Collapsed">
+                        <ContentControl x:Name="WeatherHeader" HorizontalContentAlignment="Stretch"/>
+                        <StackPanel x:Name="WeatherFields">
+                            <TextBlock Text="City searches go to Open-Meteo. Forecasts use approximate coordinates every 30 minutes while enabled. City data by GeoNames. Windows location is a one-time lookup." Style="{StaticResource SettingDescriptionStyle}"/>
+                            <TextBlock x:Name="WeatherLocationStatusText" Style="{StaticResource SettingDescriptionStyle}" Margin="0,8,0,8"/>
+                            <DockPanel>
+                                <Button x:Name="WeatherSearchBtn" DockPanel.Dock="Right" Content="Set city"
+                                        Margin="8,0,0,0" Click="WeatherSearchBtn_Click"/>
+                                <ui:TextBox x:Name="WeatherLocationInput" AutomationProperties.Name="City or coordinates"
+                                            PlaceholderText="City or coordinates" KeyDown="WeatherLocationInput_KeyDown"/>
+                            </DockPanel>
+                            <WrapPanel Margin="0,8,0,0">
+                                <Button x:Name="WeatherAutoDetectBtn" Click="WeatherAutoDetectBtn_Click" Content="Use Windows location"/>
+                                <Button Content="Clear location" Click="ClearLocation_Click" Margin="8,0,0,0"/>
+                            </WrapPanel>
                         </StackPanel>
-                        <TextBlock x:Name="FontSample" VerticalAlignment="Center" FontSize="20"
-                                   TextTrimming="CharacterEllipsis"/>
-                    </DockPanel>
+                    </StackPanel>
+                    <StackPanel x:Name="Typography">
+                        <ContentControl x:Name="TypeHeader" HorizontalContentAlignment="Stretch"/>
+                        <StackPanel x:Name="TypeFields">
+                            <TextBlock x:Name="FontStatus" Margin="0,0,0,8" Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextWrapping="Wrap"
+                                       AutomationProperties.LiveSetting="Polite" Style="{StaticResource SettingDescriptionStyle}"/>
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <ui:Button x:Name="ChooseFont" Content="Choose font" Click="ChooseFont_Click" Margin="8,0"/>
+                                    <ui:Button Content="Import font" Click="ImportFont_Click"/>
+                                </StackPanel>
+                                <TextBlock x:Name="FontSample" VerticalAlignment="Center" FontSize="23" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                           TextTrimming="CharacterEllipsis"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel x:Name="Advanced"/>
+                    <ContentControl x:Name="PlacementHeader" HorizontalContentAlignment="Stretch"/>
+                    <StackPanel x:Name="Placement"/>
                 </StackPanel>
-                <StackPanel x:Name="Advanced"/>
-                <StackPanel x:Name="Placement"/>
             </StackPanel>
         </StackPanel>
     </ScrollViewer>
@@ -278,13 +316,10 @@
         </ListBox>
         <TextBlock Grid.Row="2" x:Name="FontEmpty" VerticalAlignment="Center" HorizontalAlignment="Center"
                    Style="{StaticResource SettingDescriptionStyle}" Text="No matching fonts" Visibility="Collapsed"/>
-        <DockPanel Grid.Row="3" Margin="0,16,0,0">
-            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                <ui:Button Content="Cancel" Click="CancelFont_Click" Margin="12,0"/>
-                <ui:Button x:Name="ApplyFont" Appearance="Primary" Content="Use font" Click="PickFont"/>
-            </StackPanel>
-            <TextBlock x:Name="FontCandidate" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-        </DockPanel>
+        <StackPanel Grid.Row="3" Margin="0,16,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
+            <ui:Button Content="Cancel" Click="CancelFont_Click" Margin="12,0"/>
+            <ui:Button x:Name="ApplyFont" Appearance="Primary" Background="{DynamicResource MxActionBrush}" Foreground="White" Content="Use font" Click="PickFont"/>
+        </StackPanel>
     </Grid>
     </Grid>
 </Page>

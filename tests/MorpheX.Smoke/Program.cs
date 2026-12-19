@@ -275,9 +275,25 @@ internal static class Program
             string id = profiles.ActiveProfileId!;
             service.Settings.MonitorAssignments["saved"] = new() { WallpaperId = "morning", Volume = 17 };
             await profiles.SaveActiveProfileAsync(id);
+            var savedProfile = profiles.Profiles.Single();
+            bool Changed()
+            {
+                var current = new DesktopProfile();
+                current.Capture(service.Settings);
+                return ProfilesPage.HasChanges(savedProfile, current);
+            }
+            restored.Design(WidgetKind.Battery);
+            service.Settings.General.StartMinimized = true;
+            if (Changed()) throw new InvalidOperationException("Opening an editor or changing startup marked a profile dirty.");
+            restored.Copies.Single().Options.Design(WidgetKind.Clock).Scale += 1;
+            if (!Changed()) throw new InvalidOperationException("Independent copy edit not marked dirty.");
+            restored.Copies.Single().Options.Design(WidgetKind.Clock).Scale -= 1;
+            service.Settings.MonitorAssignments["saved"].WallpaperId = "temporary";
+            if (!Changed()) throw new InvalidOperationException("Wallpaper change not marked dirty.");
+            service.Settings.MonitorAssignments["saved"].WallpaperId = "morning";
+            if (Changed()) throw new InvalidOperationException("Reverting edits left a dirty indicator.");
             restored.NotesText = "discard";
             service.Settings.MonitorAssignments["saved"].WallpaperId = "temporary";
-            service.Settings.General.StartMinimized = true;
             await service.SaveAsync();
             if (restored.NotesText != "discard") throw new InvalidOperationException("Live edit reverted too early.");
             var reopened = new SettingsService(folder.FullName);

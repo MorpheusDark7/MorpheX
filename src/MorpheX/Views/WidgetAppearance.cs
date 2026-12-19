@@ -28,7 +28,7 @@ public partial class WidgetsPage
 
     // Palette indices are stored in profiles. In particular, the weekday and clock
     // have a different order for the last four colors.
-    private void AddPalette(WidgetSettings w)
+    private void AddPalette(Panel fields, WidgetSettings w)
     {
         (int, Action<int>, string[]) palette = _kind switch
         {
@@ -60,7 +60,7 @@ public partial class WidgetsPage
             set(picker.SelectedIndex);
             Changed();
         };
-        Field(Advanced, _kind == K.Weather ? "Temperature color" : "Palette", picker);
+        Field(fields, _kind == K.Weather ? "Temperature color" : "Palette", picker);
     }
 
     private void AddWidgetStyles(WidgetDesign d, WidgetSettings w)
@@ -85,12 +85,13 @@ public partial class WidgetsPage
             _ => []
         };
         if (choices.Length == 0) return;
-        Heading(ToolOptions, "Style");
+        var style = Section(ToolOptions, "Style");
         var row = new System.Windows.Controls.Primitives.UniformGrid { Columns = choices.Length, Margin = new Thickness(0, 6, 0, 12) };
-        ToolOptions.Children.Add(row);
+        style.Children.Add(row);
         int selected = _kind == K.Media ? w.VisualizerStyle : d.StyleIndex;
         void Highlight()
         {
+            _styleName = choices[Math.Clamp(selected, 0, choices.Length - 1)].Name;
             for (int n = 0; n < row.Children.Count; n++)
             {
                 var button = (Button)row.Children[n];
@@ -154,43 +155,48 @@ public partial class WidgetsPage
 
     private void AddAppearance(WidgetSettings w, WidgetDesign d)
     {
-        if (_kind is not (K.Tasks or K.Launcher or K.Photos)) Heading(Advanced, "Appearance");
-        if (_kind >= K.Focus)
+        if (_kind is K.Tasks or K.Launcher or K.Photos)
         {
-            if (_kind is K.Focus or K.Countdown or K.Network or K.Battery)
-                Input(Advanced, "Value color (#RRGGBB)", d.Ink, v => d.Ink = v.Trim());
             CardStyle(d, !d.HidePanel, v => d.HidePanel = !v);
             return;
         }
-        if (_kind is not (K.Clock or K.Day or K.Quote)) AddPalette(w);
+        var fields = Section(Advanced, _kind is K.Clock or K.Day or K.Quote ? "Effects" : "Appearance");
+        if (_kind >= K.Focus)
+        {
+            if (_kind is K.Focus or K.Countdown or K.Network or K.Battery)
+                Input(fields, "Value color (#RRGGBB)", d.Ink, v => d.Ink = v.Trim());
+            CardStyle(d, !d.HidePanel, v => d.HidePanel = !v);
+            return;
+        }
+        if (_kind is not (K.Clock or K.Day or K.Quote)) AddPalette(fields, w);
         if (_kind is K.SystemMonitor or K.Weather or K.Notes)
-            Input(Advanced, "Custom color (#RRGGBB)", d.Ink, v => d.Ink = v.Trim(), limit: 7);
+            Input(fields, "Custom color (#RRGGBB)", d.Ink, v => d.Ink = v.Trim(), limit: 7);
         Action<bool>? changePanel = null;
         void Surface(bool background, Action<bool> setBackground, double opacity, Action<double> setOpacity)
         {
             changePanel = setBackground;
-            Range(Advanced, "Widget opacity (%)", 100 * opacity, 20, 100, 1, v => setOpacity(v / 100));
+            Range(fields, "Widget opacity (%)", 100 * opacity, 20, 100, 1, v => setOpacity(v / 100));
         }
         switch (_kind)
         {
             case K.Clock:
                 Surface(w.ClockShowBackground, v => w.ClockShowBackground = v, w.ClockOpacity, v => w.ClockOpacity = v);
 
-                Toggle(Advanced, "Neon glow", w.ClockGlow, v => w.ClockGlow = v);
-                Range(Advanced, "Outline", d.Outline, 0, 4, .25, v => d.Outline = v);
-                Range(Advanced, "Shadow", d.Shadow, 0, 25, 1, v => d.Shadow = v);
+                Toggle(fields, "Neon glow", w.ClockGlow, v => w.ClockGlow = v);
+                Range(fields, "Outline", d.Outline, 0, 4, .25, v => d.Outline = v);
+                Range(fields, "Shadow", d.Shadow, 0, 25, 1, v => d.Shadow = v);
                 break;
             case K.Day:
                 Surface(w.DayShowBackground, v => w.DayShowBackground = v, w.DayOpacity, v => w.DayOpacity = v);
-                Toggle(Advanced, "Neon glow", w.DayGlow, v => w.DayGlow = v);
+                Toggle(fields, "Neon glow", w.DayGlow, v => w.DayGlow = v);
                 break;
             case K.SystemMonitor:
                 Surface(w.SysMonShowBackground, v => w.SysMonShowBackground = v, w.SysMonOpacity, v => w.SysMonOpacity = v);
-                Toggle(Advanced, "Neon glow", w.SysMonGlow, v => w.SysMonGlow = v);
+                Toggle(fields, "Neon glow", w.SysMonGlow, v => w.SysMonGlow = v);
                 break;
             case K.Media:
                 Surface(w.MediaShowBackground, v => w.MediaShowBackground = v, w.VisualizerOpacity, v => w.VisualizerOpacity = v);
-                Toggle(Advanced, "Neon glow", w.VisualizerGlow, v => w.VisualizerGlow = v);
+                Toggle(fields, "Neon glow", w.VisualizerGlow, v => w.VisualizerGlow = v);
                 break;
             case K.Calendar:
                 Surface(w.CalendarShowBackground, v => w.CalendarShowBackground = v, w.CalendarOpacity, v => w.CalendarOpacity = v);
@@ -210,10 +216,10 @@ public partial class WidgetsPage
 
     private void CardStyle(WidgetDesign d, bool visible, Action<bool> setVisible)
     {
-        Heading(Advanced, "Background");
-        var toggle = Toggle(Advanced, "Show background", visible, setVisible);
+        var fields = Section(Advanced, "Background");
+        var toggle = Toggle(fields, "Show background", visible, setVisible);
         var panel = new StackPanel { Visibility = visible ? Visibility.Visible : Visibility.Collapsed };
-        Advanced.Children.Add(panel);
+        fields.Children.Add(panel);
         toggle.Click += (_, _) => panel.Visibility = toggle.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
 
         var swatches = new WrapPanel();
@@ -223,7 +229,7 @@ public partial class WidgetsPage
         Field(panel, "Custom color (#RRGGBB)", first);
         Field(panel, "Gradient end (optional)", last);
         var hint = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 2, 0, 6) };
-        hint.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+        hint.SetResourceReference(TextBlock.ForegroundProperty, "MxSecondaryBrush");
         panel.Children.Add(hint);
         bool picking = false;
         void Apply()

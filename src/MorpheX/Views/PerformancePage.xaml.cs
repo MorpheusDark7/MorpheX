@@ -49,18 +49,12 @@ public partial class PerformancePage : Page
         Efficiency.IsChecked = Rules.Preset == PerformancePreset.MaximumEfficiency;
         Balanced.IsChecked = Rules.Preset == PerformancePreset.Balanced;
         Quality.IsChecked = Rules.Preset == PerformancePreset.MaximumQuality;
-        ModeStatus.Text = Rules.Preset switch
-        {
-            PerformancePreset.Balanced => "Recommended",
-            PerformancePreset.Custom => "Custom",
-            _ => ""
-        };
         Summary.Text = Rules.Preset switch
         {
             PerformancePreset.MaximumEfficiency => "Pauses while you work in any app, even in a small window.",
             PerformancePreset.Balanced => "Pauses behind fullscreen or maximized apps and on battery power.",
             PerformancePreset.MaximumQuality => "Keeps motion on battery and behind maximized windows. Pauses for fullscreen apps and energy saver.",
-            _ => "Your pause rules are active. Choose a mode to restore its defaults."
+            _ => "Custom pause rules are active. Choose a mode to restore its defaults."
         };
         WindowRule.SelectedIndex = (int)Rules.PauseRule;
         Battery.IsChecked = Rules.PauseOnBattery;

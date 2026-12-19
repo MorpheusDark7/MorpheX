@@ -39,7 +39,7 @@ public partial class MediaWidget : Window
 
     private double _time;
 
-    public MediaWidget(WidgetSettings settings)
+    public MediaWidget(WidgetSettings settings, bool preview = false)
     {
         InitializeComponent();
         _settings = settings;
@@ -78,14 +78,20 @@ public partial class MediaWidget : Window
         };
         _mediaTimer.Tick += async (_, _) => await RefreshMediaInfoAsync();
 
+        if (preview)
+        {
+            BuildBars();
+            TrackTitleText.Text = "Violet Hour";
+            TrackArtistText.Text = "Sample track";
+            return;
+        }
         Loaded += OnLoaded;
         Closing += OnClosing;
         SizeChanged += OnSizeChanged;
     }
 
-    private async void OnLoaded(object sender, RoutedEventArgs e)
+    private void BuildBars()
     {
-        // Build equalizer bar elements
         BarsGrid.Children.Clear();
         var brush = GetVisualizerBrush();
         for (int i = 0; i < BarCount; i++)
@@ -102,9 +108,22 @@ public partial class MediaWidget : Window
             _bars[i] = bar;
             BarsGrid.Children.Add(bar);
         }
+    }
 
+    internal void RenderSample()
+    {
+        for (int i = 0; i < BarCount; i++)
+        {
+            var peak = 15 + 7 * Math.Sin(i * .58) + 5 * Math.Sin(i * 1.46);
+            _currentHeights[i] = Math.Clamp(peak * _settings.VisualizerSensitivity, MinBarHeight, 60);
+        }
         RefreshVisualizerStyle();
+    }
 
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        BuildBars();
+        RefreshVisualizerStyle();
         StartAnimation();
         if (!_settings.MediaShowTrackDetails) return;
         _mediaTimer.Start();
