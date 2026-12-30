@@ -171,14 +171,16 @@
 
             <StackPanel x:Name="Editor" Visibility="Collapsed"
                         TextElement.Foreground="{DynamicResource TextFillColorPrimaryBrush}">
-                <Border x:Name="Backdrop" Height="180" CornerRadius="10" Margin="0,16,0,10" Padding="16">
+                <!-- The preview and its controls stay on screen while the options scroll. -->
+                <StackPanel x:Name="Pinned" Panel.ZIndex="1" Margin="0,8,0,0">
+                <StackPanel.RenderTransform><TranslateTransform x:Name="QuickOffset"/></StackPanel.RenderTransform>
+                <Border x:Name="Backdrop" Height="180" CornerRadius="10" Margin="0,8,0,8" Padding="16">
                     <Viewbox Stretch="Uniform" StretchDirection="DownOnly">
                         <ContentControl x:Name="Preview" IsHitTestVisible="False" Focusable="False" KeyboardNavigation.TabNavigation="None" KeyboardNavigation.DirectionalNavigation="None" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
                     </Viewbox>
                 </Border>
-                <Border x:Name="QuickControls" Panel.ZIndex="1" Style="{StaticResource SectionSurface}"
+                <Border x:Name="QuickControls" Style="{StaticResource SectionSurface}" Margin="0,0,0,8"
                         Background="{DynamicResource MxToolbarBrush}" Padding="12,10">
-                    <Border.RenderTransform><TranslateTransform x:Name="QuickOffset"/></Border.RenderTransform>
                     <StackPanel>
                         <WrapPanel Margin="0,0,0,2">
                             <ui:Button x:Name="VisibilityButton" Click="Visibility_Click" Appearance="Primary" Background="{DynamicResource MxActionBrush}" Foreground="White" Margin="0,0,6,6"/>
@@ -202,12 +204,8 @@
                         </UniformGrid>
                     </StackPanel>
                 </Border>
+                </StackPanel>
                 <StackPanel x:Name="EditorSections" GotKeyboardFocus="SectionFocused">
-                    <StackPanel x:Name="ClockStyles">
-                        <ContentControl x:Name="ClockHeader" HorizontalContentAlignment="Stretch"/>
-                        <UniformGrid x:Name="StyleChoices" Columns="4"/>
-                    </StackPanel>
-                    <StackPanel x:Name="ToolOptions"/>
                     <StackPanel x:Name="WeatherOptionsPanel" Visibility="Collapsed">
                         <ContentControl x:Name="WeatherHeader" HorizontalContentAlignment="Stretch"/>
                         <StackPanel x:Name="WeatherFields">
@@ -225,24 +223,33 @@
                             </WrapPanel>
                         </StackPanel>
                     </StackPanel>
-                    <StackPanel x:Name="Typography">
-                        <ContentControl x:Name="TypeHeader" HorizontalContentAlignment="Stretch"/>
-                        <StackPanel x:Name="TypeFields">
-                            <TextBlock x:Name="FontStatus" Margin="0,0,0,8" Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextWrapping="Wrap"
-                                       AutomationProperties.LiveSetting="Polite" Style="{StaticResource SettingDescriptionStyle}"/>
-                            <DockPanel>
-                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                    <ui:Button x:Name="ChooseFont" Content="Choose font" Click="ChooseFont_Click" Margin="8,0"/>
-                                    <ui:Button Content="Import font" Click="ImportFont_Click"/>
-                                </StackPanel>
-                                <TextBlock x:Name="FontSample" VerticalAlignment="Center" FontSize="23" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                                           TextTrimming="CharacterEllipsis"/>
-                            </DockPanel>
+                    <TextBlock Text="Style" Margin="0,14,0,8" Style="{StaticResource SettingLabelStyle}"/>
+                    <UniformGrid x:Name="StyleChoices" Columns="4"/>
+                    <StackPanel x:Name="StyleOptions"/>
+                    <DockPanel x:Name="Typography" Margin="0,6">
+                        <TextBlock Text="Font" Width="168" Margin="0,0,20,0" VerticalAlignment="Center" Style="{StaticResource SettingLabelStyle}"/>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <ui:Button x:Name="ChooseFont" Content="Choose font" Click="ChooseFont_Click" Margin="8,0"/>
+                            <ui:Button Content="Import font" Click="ImportFont_Click"/>
                         </StackPanel>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="FontSample" FontSize="23" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                       TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="FontStatus" Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextWrapping="Wrap"
+                                       AutomationProperties.LiveSetting="Polite" Style="{StaticResource SettingDescriptionStyle}"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <StackPanel x:Name="Basics"/>
+                    <DockPanel x:Name="MoreRow" Margin="0,14,0,0" LastChildFill="False">
+                        <ui:Button x:Name="MoreButton" Click="More_Click"/>
+                        <ui:Button x:Name="ResetBasics" DockPanel.Dock="Right" Content="Reset basic options"
+                                   Icon="{ui:SymbolIcon ArrowReset24}" Click="ResetBasics_Click"/>
+                    </DockPanel>
+                    <StackPanel x:Name="MoreOptions" Visibility="Collapsed">
+                        <StackPanel x:Name="Advanced"/>
+                        <ContentControl x:Name="PlacementHeader" HorizontalContentAlignment="Stretch"/>
+                        <StackPanel x:Name="Placement"/>
                     </StackPanel>
-                    <StackPanel x:Name="Advanced"/>
-                    <ContentControl x:Name="PlacementHeader" HorizontalContentAlignment="Stretch"/>
-                    <StackPanel x:Name="Placement"/>
                 </StackPanel>
             </StackPanel>
         </StackPanel>

@@ -18,6 +18,45 @@ public partial class WidgetsPage
     private readonly Dictionary<(K Kind, string Title), bool> _expanded = [];
     private readonly Dictionary<string, ToggleButton> _sections = [];
     internal ToggleButton SectionToggle(string title) => _sections[title];
+    private const string More = "More options";
+
+    // Each widget remembers its own state until the page closes.
+    internal void ShowMore(bool open)
+    {
+        _expanded[(_kind, More)] = open;
+        MoreOptions.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        MoreButton.Content = open ? "Fewer options" : More;
+        MoreButton.Icon = new SymbolIcon(open ? SymbolRegular.ChevronUp24 : SymbolRegular.ChevronDown24);
+        AutomationProperties.SetItemStatus(MoreButton, open ? "Expanded" : "Collapsed");
+    }
+
+    private void More_Click(object sender, RoutedEventArgs e)
+    {
+        bool open = !MoreOptions.IsVisible;
+        double offset = Scroll.VerticalOffset;
+        ShowMore(open);
+        if (!open) return;
+        // After the End key, WPF would otherwise follow the new end of the page.
+        Scroll.ScrollToVerticalOffset(offset);
+        // Bring the new sections on screen without hiding the button below the preview.
+        UpdateLayout();
+        var origin = new System.Windows.Point();
+        double below = MoreOptions.TranslatePoint(origin, Scroll).Y + MoreOptions.ActualHeight + 8 - Scroll.ViewportHeight;
+        double above = MoreRow.TranslatePoint(origin, Scroll).Y - Pinned.ActualHeight - 8;
+        if (Math.Min(below, above) is > 0 and var distance) Scroll.ScrollToVerticalOffset(Scroll.VerticalOffset + distance);
+    }
+
+    private void ResetBasics_Click(object sender, RoutedEventArgs e)
+    {
+        string size = Root.WidgetsLocked || Design.Locked || _kind is K.Media or K.Notes ? "style, color" : "style, color, size";
+        if (!ModernDialogWindow.Confirm("Widget settings", "Reset basic options?",
+            $"Restore the default {size} and switches for the selected widget. Your text, lists, dates and files will be kept.",
+            "Reset", "Cancel", owner: Window.GetWindow(this))) return;
+        ResetSection("Basics");
+        OpenEditor(_kind, _copy);
+        Changed();
+        ResetBasics.Focus();
+    }
 
     private StackPanel Section(Panel parent, string title)
     {
@@ -33,7 +72,9 @@ public partial class WidgetsPage
         var toggle = new ToggleButton
         {
             Content = title,
-            IsChecked = _expanded.GetValueOrDefault(key, title is "Style" or "Clock style" or "Typeface"),
+            // Weather needs a place before anything else is useful.
+            IsChecked = _expanded.GetValueOrDefault(key, title == "Location" && Selected is
+                { WeatherLocationName.Length: 0, WeatherLat: 0, WeatherLon: 0 }),
             Style = (Style)FindResource("SectionToggle")
         };
         AutomationProperties.SetName(toggle, title);
@@ -92,37 +133,24 @@ public partial class WidgetsPage
             if (toggle.IsChecked == true) continue;
             toggle.Tag = title switch
             {
-                "Clock style" => d.Layout.ToString(),
-                "Style" => _styleName,
                 "Location" => w.WeatherLocationName,
-                "Typeface" => FontStatus.Text,
-                "Lettering" => d.Weight == 0 ? "Default weight" : $"Weight {d.Weight}",
-                "Text color" => d.AutoContrast ? "Automatic contrast" : d.Ink.Length > 0 ? d.Ink : "Palette",
-                "Time and date" => (w.ClockIs24Hour ? "24-hour" : "12-hour") + (w.ClockShowDate ? " · Date" : ""),
-                "Minutes and date" => $"Opacity {d.MinuteOpacity:P0} · {d.DateOpacity:P0}",
-                "Weekday text" => w.DayUseCustomText ? "Custom text" : "Day name",
-                "Forecast" => (w.WeatherUseFahrenheit ? "°F" : "°C") + (d.Compact ? " · Compact" : ""),
-                "Readings" => w.SysMonOrientation switch { 1 => "Column", 2 => "Grid", _ => "Row" },
-                "Playback" => $"Sensitivity {w.VisualizerSensitivity:0.#}",
-                "Calendar" => w.CalendarStartOnMonday ? "Monday first" : "Sunday first",
-                "Quotes" => d.RotationMinutes > 0 ? $"Every {d.RotationMinutes} min" : "Rotation off",
-                "Content" => d.Title,
-                "Note text" => w.NotesFontSize switch { 0 => "Small", 2 => "Large", 3 => "Extra large", _ => "Normal" },
+                "Time and date" => d.TimeZone.Length > 0 ? d.TimeZone : "Local time",
+                "Forecast" => d.Compact ? "Compact" : "Detailed",
+                "Layout" => w.SysMonOrientation switch { 1 => "Column", 2 => "Grid", _ => "Row" },
+                "Visualizer" => $"Sensitivity {w.VisualizerSensitivity:0.#}",
+                "Rotation" => d.RotationMinutes > 0 ? $"Every {d.RotationMinutes} min" : "Off",
+                "Text" when _kind >= K.Focus => d.Title,
+                "Text" => d.Weight == 0 ? "Default weight" : $"Weight {d.Weight}",
+                "Colors" => d.AutoContrast ? "Match wallpaper" : d.Ink,
                 "Background" => !WidgetStyles.ShowPanel(w, _kind) ? "Off" :
                     (d.PanelColor.Length > 0 ? d.PanelColor : "Theme") + $" · {d.PanelOpacity:P0}",
                 "Size and position" when _kind == K.Notes => $"{w.NotesWidth:0} × {w.NotesHeight:0}",
-                "Size and position" when _kind == K.Media => $"{w.MediaWidth:0} × {w.MediaHeight:0}",
-                "Size and position" => $"{w.BaseSizePercent(_kind) * d.Scale:0}%",
-                "Effects" when _kind == K.Clock => $"Opacity {w.ClockOpacity:P0}",
-                "Effects" when _kind == K.Day => $"Opacity {w.DayOpacity:P0}",
-                "Effects" => $"Opacity {w.QuoteOpacity:P0}",
-                "Appearance" => d.Ink.Length > 0 ? d.Ink : "",
+                "Size and position" => $"{w.MediaWidth:0} × {w.MediaHeight:0}",
+                "Position" => $"{w.Position(_kind).X:0}, {w.Position(_kind).Y:0}",
                 _ => ""
             };
         }
     }
-
-    private string _styleName = "";
 
     // Explicit field groups keep resets local to one widget, including legacy
     // settings that several widget types share in the same profile object.
@@ -134,111 +162,57 @@ public partial class WidgetsPage
         var initial = new WidgetDesign();
         switch (title)
         {
-            case "Clock style": d.Layout = initial.Layout; break;
-            case "Style":
-                if (_kind == K.Media) w.VisualizerStyle = defaults.VisualizerStyle;
-                else d.StyleIndex = initial.StyleIndex;
-                break;
-            case "Typeface":
-                d.Font = "";
-                if (_kind == K.Clock) w.ClockFontMode = defaults.ClockFontMode;
-                else if (_kind == K.Day) w.DayFontMode = defaults.DayFontMode;
-                else w.QuoteFontMode = defaults.QuoteFontMode;
-                break;
-            case "Lettering":
+            case "Basics": ResetBasicOptions(w, d, defaults, initial); break;
+            case "Text":
                 d.Weight = 0; d.Tracking = null; d.LineGap = 0; d.Vertical = false;
-                if (_kind == K.Day) w.DaySpacingMode = defaults.DaySpacingMode;
-                break;
-            case "Text color":
-                d.AutoContrast = false;
-                d.Ink = d.Gradient = "";
-                if (_kind == K.Clock) w.ClockColorMode = defaults.ClockColorMode;
-                else if (_kind == K.Day) w.DayColorMode = defaults.DayColorMode;
-                else w.QuoteColorMode = defaults.QuoteColorMode;
+                d.MinuteFont = d.DateFont = d.Title = "";
+                d.MinuteOpacity = d.DateOpacity = 1;
+                if (_kind == K.Day) { w.DaySpacingMode = defaults.DaySpacingMode; w.DayCaseMode = defaults.DayCaseMode; }
                 break;
             case "Time and date":
                 w.ClockTextAlignment = defaults.ClockTextAlignment;
-                w.ClockIs24Hour = defaults.ClockIs24Hour;
-                w.ClockShowDate = defaults.ClockShowDate;
-                w.ClockShowSeconds = defaults.ClockShowSeconds;
                 d.TimeZone = d.DateFormat = "";
                 d.Separator = initial.Separator; d.PadHours = initial.PadHours;
                 break;
-            case "Minutes and date":
-                d.MinuteFont = d.DateFont = "";
-                d.MinuteOpacity = d.DateOpacity = 1;
-                break;
-            case "Weekday text":
-                w.DayUseCustomText = false; w.DayCustomText = defaults.DayCustomText; w.DayCaseMode = defaults.DayCaseMode;
-                break;
-            case "Readings":
+            case "Layout":
                 w.SysMonOrientation = defaults.SysMonOrientation;
-                w.SysMonShowCpu = defaults.SysMonShowCpu; w.SysMonShowRam = defaults.SysMonShowRam;
-                w.SysMonShowGpu = defaults.SysMonShowGpu; w.SysMonShowDisk = defaults.SysMonShowDisk;
                 w.SysMonShowLabels = defaults.SysMonShowLabels;
                 break;
             case "Forecast":
-                w.WeatherUseFahrenheit = defaults.WeatherUseFahrenheit;
                 w.WeatherShowHiLo = defaults.WeatherShowHiLo;
                 w.WeatherShowHumidity = defaults.WeatherShowHumidity;
                 w.WeatherShowWind = defaults.WeatherShowWind;
-                d.Compact = d.Forecast = false;
+                d.Compact = false;
                 break;
-            case "Playback":
-                w.MediaShowTrackDetails = defaults.MediaShowTrackDetails;
-                w.VisualizerSensitivity = defaults.VisualizerSensitivity;
-                break;
-            case "Calendar": w.CalendarStartOnMonday = defaults.CalendarStartOnMonday; d.Items = ""; break;
-            case "Quotes": d.CustomQuotes = ""; d.RotationMinutes = 0; break;
-            case "Note text": w.NotesFontSize = defaults.NotesFontSize; break;
-            case "Content":
-                d.Title = d.Items = "";
-                if (_kind == K.Countdown) d.Target = null;
-                d.Minutes = initial.Minutes; d.PhotoSeconds = initial.PhotoSeconds;
-                break;
-            case "Effects":
-                if (_kind == K.Clock)
-                {
-                    w.ClockGlow = defaults.ClockGlow; w.ClockOpacity = defaults.ClockOpacity;
-                    d.Outline = d.Shadow = 0;
-                }
-                else if (_kind == K.Day) { w.DayGlow = defaults.DayGlow; w.DayOpacity = defaults.DayOpacity; }
-                else w.QuoteOpacity = defaults.QuoteOpacity;
-                break;
-            case "Appearance":
-                d.Ink = "";
+            case "Visualizer": w.VisualizerSensitivity = defaults.VisualizerSensitivity; break;
+            case "Events": d.Items = ""; break;
+            case "Rotation": d.RotationMinutes = 0; break;
+            case "Colors":
+                d.AutoContrast = false;
+                d.Ink = d.Gradient = "";
                 switch (_kind)
                 {
-                    case K.Weather: w.WeatherColorMode = defaults.WeatherColorMode; w.WeatherOpacity = defaults.WeatherOpacity; break;
-                    case K.Calendar: w.CalendarColorMode = defaults.CalendarColorMode; w.CalendarOpacity = defaults.CalendarOpacity; break;
-                    case K.Notes: w.NotesColorMode = defaults.NotesColorMode; w.NotesOpacity = defaults.NotesOpacity; break;
-                    case K.Media:
-                        w.VisualizerColorMode = defaults.VisualizerColorMode; w.VisualizerGlow = defaults.VisualizerGlow;
-                        w.VisualizerOpacity = defaults.VisualizerOpacity; break;
-                    case K.SystemMonitor:
-                        w.SysMonColorMode = defaults.SysMonColorMode; w.SysMonGlow = defaults.SysMonGlow;
-                        w.SysMonOpacity = defaults.SysMonOpacity; break;
+                    case K.Clock:
+                        w.ClockGlow = defaults.ClockGlow; w.ClockOpacity = defaults.ClockOpacity;
+                        d.Outline = d.Shadow = 0; break;
+                    case K.Day: w.DayGlow = defaults.DayGlow; w.DayOpacity = defaults.DayOpacity; break;
+                    case K.Quote: w.QuoteOpacity = defaults.QuoteOpacity; break;
+                    case K.Weather: w.WeatherOpacity = defaults.WeatherOpacity; break;
+                    case K.Calendar: w.CalendarOpacity = defaults.CalendarOpacity; break;
+                    case K.Notes: w.NotesOpacity = defaults.NotesOpacity; break;
+                    case K.Media: w.VisualizerGlow = defaults.VisualizerGlow; w.VisualizerOpacity = defaults.VisualizerOpacity; break;
+                    case K.SystemMonitor: w.SysMonGlow = defaults.SysMonGlow; w.SysMonOpacity = defaults.SysMonOpacity; break;
                 }
                 break;
             case "Background":
                 d.PanelColor = d.PanelEnd = "";
                 d.Radius = initial.Radius; d.PanelOpacity = initial.PanelOpacity;
-                d.PanelBorder = initial.PanelBorder; d.HidePanel = initial.HidePanel;
-                switch (_kind)
-                {
-                    case K.Clock: w.ClockShowBackground = defaults.ClockShowBackground; break;
-                    case K.Day: w.DayShowBackground = defaults.DayShowBackground; break;
-                    case K.Quote: w.QuoteShowBackground = defaults.QuoteShowBackground; break;
-                    case K.Weather: w.WeatherShowBackground = defaults.WeatherShowBackground; break;
-                    case K.Notes: w.NotesShowBackground = defaults.NotesShowBackground; break;
-                    case K.Calendar: w.CalendarShowBackground = defaults.CalendarShowBackground; break;
-                    case K.Media: w.MediaShowBackground = defaults.MediaShowBackground; break;
-                    case K.SystemMonitor: w.SysMonShowBackground = defaults.SysMonShowBackground; break;
-                }
+                d.PanelBorder = initial.PanelBorder;
                 break;
+            case "Position":
             case "Size and position":
                 if (Root.WidgetsLocked || d.Locked) return;
-                d.Scale = defaults.BaseSizePercent(_kind) / w.BaseSizePercent(_kind);
+                if (_kind is K.Media or K.Notes) d.Scale = defaults.BaseSizePercent(_kind) / w.BaseSizePercent(_kind);
                 d.Group = d.Monitor = "";
                 if (_kind == K.Notes) { w.NotesWidth = defaults.NotesWidth; w.NotesHeight = defaults.NotesHeight; }
                 if (_kind == K.Media) { w.MediaWidth = defaults.MediaWidth; w.MediaHeight = defaults.MediaHeight; }
@@ -251,6 +225,60 @@ public partial class WidgetsPage
                 w.Move(_kind, x, y);
                 if (Frame is { } target) { target.RestorePosition(); w.Move(_kind, target.Window.Left, target.Window.Top); }
                 break;
+        }
+    }
+
+    // Leaves typed content alone: it can be cleared in its own field.
+    private void ResetBasicOptions(WidgetSettings w, WidgetDesign d, WidgetSettings defaults, WidgetDesign initial)
+    {
+        d.StyleIndex = initial.StyleIndex;
+        d.AutoContrast = false;
+        d.Ink = "";
+        d.HidePanel = initial.HidePanel;
+        if (!Root.WidgetsLocked && !d.Locked && _kind is not (K.Media or K.Notes))
+            d.Scale = defaults.BaseSizePercent(_kind) / w.BaseSizePercent(_kind);
+        switch (_kind)
+        {
+            case K.Clock:
+                // Match choosing the default style, which also restores its date format.
+                Preset(w, initial.Layout);
+                d.Weight = initial.Weight; d.DateFormat = initial.DateFormat;
+                w.ClockFontMode = defaults.ClockFontMode; w.ClockTextAlignment = defaults.ClockTextAlignment;
+                w.ClockColorMode = defaults.ClockColorMode; w.ClockShowBackground = defaults.ClockShowBackground;
+                w.ClockIs24Hour = defaults.ClockIs24Hour; w.ClockShowDate = defaults.ClockShowDate;
+                w.ClockShowSeconds = defaults.ClockShowSeconds;
+                break;
+            case K.Day:
+                d.Font = ""; w.DayFontMode = defaults.DayFontMode; w.DayUseCustomText = false;
+                w.DayColorMode = defaults.DayColorMode; w.DayShowBackground = defaults.DayShowBackground;
+                break;
+            case K.Quote:
+                d.Font = ""; w.QuoteFontMode = defaults.QuoteFontMode;
+                w.QuoteColorMode = defaults.QuoteColorMode; w.QuoteShowBackground = defaults.QuoteShowBackground;
+                break;
+            case K.Media:
+                w.VisualizerStyle = defaults.VisualizerStyle; w.MediaShowTrackDetails = defaults.MediaShowTrackDetails;
+                w.VisualizerColorMode = defaults.VisualizerColorMode; w.MediaShowBackground = defaults.MediaShowBackground;
+                break;
+            case K.Calendar:
+                w.CalendarStartOnMonday = defaults.CalendarStartOnMonday;
+                w.CalendarColorMode = defaults.CalendarColorMode; w.CalendarShowBackground = defaults.CalendarShowBackground;
+                break;
+            case K.Notes:
+                w.NotesFontSize = defaults.NotesFontSize;
+                w.NotesColorMode = defaults.NotesColorMode; w.NotesShowBackground = defaults.NotesShowBackground;
+                break;
+            case K.Weather:
+                w.WeatherUseFahrenheit = defaults.WeatherUseFahrenheit; d.Forecast = false;
+                w.WeatherColorMode = defaults.WeatherColorMode; w.WeatherShowBackground = defaults.WeatherShowBackground;
+                break;
+            case K.SystemMonitor:
+                w.SysMonShowCpu = defaults.SysMonShowCpu; w.SysMonShowRam = defaults.SysMonShowRam;
+                w.SysMonShowGpu = defaults.SysMonShowGpu; w.SysMonShowDisk = defaults.SysMonShowDisk;
+                w.SysMonColorMode = defaults.SysMonColorMode; w.SysMonShowBackground = defaults.SysMonShowBackground;
+                break;
+            case K.Focus: d.Minutes = initial.Minutes; break;
+            case K.Photos: d.PhotoSeconds = initial.PhotoSeconds; break;
         }
     }
 }

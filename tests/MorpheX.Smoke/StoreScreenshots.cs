@@ -63,7 +63,7 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
             var page = (WidgetsPage)window.CurrentPage!;
             var list = (ListBox)page.FindName("FontList");
             var status = (TextBlock)page.FindName("FontStatus");
-            var typography = (StackPanel)page.FindName("Typography");
+            var typography = (FrameworkElement)page.FindName("Typography");
             using var playback = app.PlaybackService = new PlaybackService(wallpapers, app.MonitorService, app.SettingsService);
             using var playlist = app.PlaylistService = new PlaylistService(wallpapers, app.LibraryService, app.MonitorService, app.SettingsService, playback);
             using var tray = new TrayMenu(app);
@@ -75,14 +75,15 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
                 Pump();
                 if (name.EndsWith("-colors"))
                 {
+                    page.ShowMore(true);
                     var background = page.SectionToggle("Background");
                     if (background.IsChecked != true) ((System.Windows.Automation.Provider.IToggleProvider)new System.Windows.Automation.Peers.ToggleButtonAutomationPeer(background)).Toggle();
                     window.UpdateLayout();
-                    scroll.ScrollToVerticalOffset(scroll.VerticalOffset + background.TranslatePoint(new Point(), scroll).Y - page.QuickControls.ActualHeight - 10);
+                    scroll.ScrollToVerticalOffset(scroll.VerticalOffset + background.TranslatePoint(new Point(), scroll).Y - page.Pinned.ActualHeight - 10);
                 }
                 else if (name.EndsWith("-stats") || name.EndsWith("-weather")) scroll.ScrollToTop();
                 else if (scroll.IsVisible)
-                    scroll.ScrollToVerticalOffset(scroll.VerticalOffset + typography.TranslatePoint(new Point(), scroll).Y - page.QuickControls.ActualHeight - 10);
+                    scroll.ScrollToVerticalOffset(scroll.VerticalOffset + typography.TranslatePoint(new Point(), scroll).Y - page.Pinned.ActualHeight - 10);
                 for (int i = 0; i < 24; i++) { Pump(); Thread.Sleep(18); }
                 window.UpdateLayout();
                 var image = new RenderTargetBitmap((int)window.ActualWidth, (int)window.ActualHeight, 96, 96, PixelFormats.Pbgra32);
@@ -152,7 +153,7 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
                     page.OpenEditor(kind);
                     window.UpdateLayout();
                     if (kind == WidgetKind.Clock) continue;
-                    var options = page.ToolOptions.Children.OfType<StackPanel>().First().Children.OfType<UniformGrid>().Single();
+                    var options = page.StyleOptions.Children.OfType<UniformGrid>().Single();
                     foreach (Button option in options.Children) option.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                     ((Button)options.Children[0]).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                 }
@@ -426,15 +427,17 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
             Save(window, "typefaces");
             page.OpenEditor(WidgetKind.Day);
             var editorScroll = (ScrollViewer)page.FindName("Scroll");
-            var typography = (FrameworkElement)page.FindName("Typography");
-            page.SectionToggle("Lettering").IsChecked = true;
+            page.ShowMore(true);
+            var lettering = page.SectionToggle("Text");
+            lettering.IsChecked = true;
             window.UpdateLayout();
-            editorScroll.ScrollToVerticalOffset(editorScroll.VerticalOffset + typography.TranslatePoint(new Point(), editorScroll).Y - page.QuickControls.ActualHeight - 8);
+            editorScroll.ScrollToVerticalOffset(editorScroll.VerticalOffset + lettering.TranslatePoint(new Point(), editorScroll).Y - page.Pinned.ActualHeight - 8);
             Save(window, "lettering");
             window.Width = 1280;
             window.Height = 720;
             page.OpenEditor(WidgetKind.Focus);
-            page.SectionToggle("Size and position").IsChecked = true;
+            page.ShowMore(true);
+            page.SectionToggle("Position").IsChecked = true;
             window.UpdateLayout();
             editorScroll.ScrollToEnd();
             Save(window, "placement");
@@ -453,8 +456,21 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
                 foreach (var kind in Enum.GetValues<WidgetKind>())
                 {
                     page.OpenEditor(kind);
+                    page.ShowMore(false);
                     window.UpdateLayout();
-                    var position = page.SectionToggle("Size and position");
+                    bool resizable = kind is WidgetKind.Media or WidgetKind.Notes;
+                    int basics = 1 + (page.Typography.IsVisible ? 1 : 0) + page.Basics.Children.Cast<UIElement>().Count(row => row.IsVisible);
+                    if (basics > 8 || page.MoreOptions.IsVisible || !page.MoreButton.IsVisible)
+                        throw new InvalidOperationException($"{kind} opens with {basics} options.");
+                    page.Scroll.ScrollToEnd();
+                    window.UpdateLayout();
+                    page.MoreButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                    window.UpdateLayout();
+                    Pump();
+                    double button = page.MoreButton.TranslatePoint(new Point(), page.Scroll).Y;
+                    if (!page.MoreOptions.IsVisible || button < page.Pinned.ActualHeight - 1 || button > page.Scroll.ViewportHeight)
+                        throw new InvalidOperationException($"More options moved out of view for {kind}: {button:0} of {page.Scroll.ViewportHeight:0}, preview {page.Pinned.ActualHeight:0}.");
+                    var position = page.SectionToggle(resizable ? "Size and position" : "Position");
                     position.IsChecked = false;
                     if (page.Placement.IsVisible) throw new InvalidOperationException("Position did not collapse.");
                     position.IsChecked = true;
@@ -464,14 +480,28 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
                     page.Scroll.ScrollToEnd();
                     window.UpdateLayout();
                     Pump();
-                    if (Math.Abs(page.QuickControls.TranslatePoint(new Point(), page.Scroll).Y) > 2)
-                        throw new InvalidOperationException($"Quick controls scrolled away for {kind}.");
+                    double top = page.Backdrop.TranslatePoint(new Point(), page.Scroll).Y;
+                    if (page.Scroll.VerticalOffset <= 0 || Math.Abs(page.Pinned.TranslatePoint(new Point(), page.Scroll).Y) > 2 ||
+                        top < 0 || top > 16 || page.Backdrop.ActualHeight < 100 || page.Preview.ActualHeight <= 0)
+                        throw new InvalidOperationException($"The preview scrolled away for {kind}.");
+                    if (page.Pinned.ActualHeight > page.Scroll.ViewportHeight * .62 ||
+                        page.Placement.Children[^1].TranslatePoint(new Point(), page.Scroll).Y < page.Pinned.ActualHeight)
+                        throw new InvalidOperationException($"The preview covers the options for {kind}.");
+                    // Shift+Tab can reach a control that is scrolled behind the preview.
+                    page.MoreButton.RaiseEvent(new System.Windows.Input.KeyboardFocusChangedEventArgs(
+                        System.Windows.Input.Keyboard.PrimaryDevice, 0, null, page.MoreButton)
+                        { RoutedEvent = System.Windows.Input.Keyboard.GotKeyboardFocusEvent });
+                    window.UpdateLayout();
+                    if (page.MoreButton.TranslatePoint(new Point(), page.Scroll).Y < page.Pinned.ActualHeight)
+                        throw new InvalidOperationException($"Keyboard focus is hidden behind the preview for {kind}.");
+                    page.Scroll.ScrollToEnd();
+                    window.UpdateLayout();
                     CheckEditorText(page, dark);
-                    var placement = (Panel)page.FindName("Placement");
-                    var dimensions = placement.Children.OfType<DockPanel>()
+                    var dimensions = (resizable ? page.Placement : page.Basics).Children.OfType<DockPanel>()
                         .SelectMany(row => row.Children.OfType<DockPanel>())
-                        .SelectMany(box => box.Children.OfType<Slider>()).ToArray();
-                    if (dimensions.Length != (kind is WidgetKind.Media or WidgetKind.Notes ? 2 : 1))
+                        .SelectMany(box => box.Children.OfType<Slider>())
+                        .Where(s => resizable || System.Windows.Automation.AutomationProperties.GetName(s) == "Widget size (%)").ToArray();
+                    if (dimensions.Length != (resizable ? 2 : 1))
                         throw new InvalidOperationException($"Unexpected size controls for {kind}.");
                     if (kind == WidgetKind.Clock)
                     {
@@ -503,6 +533,7 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
             if (copyDesign.Locked || !copyDesign.PassThrough || copyDesign.PanelColor.Length != 0 ||
                 !original.Locked || original.PassThrough || original.PanelColor != "#552211")
                 throw new InvalidOperationException("Quick controls or section reset leaked to the original.");
+            CheckBasicOptions(page, testCopy);
             widgets.Copies.Clear();
             ThemeService.ApplyTheme("Dark");
             window.Width = 1376;
@@ -587,6 +618,43 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
         finally { folder.Delete(recursive: true); }
     }
 
+    private static void CheckBasicOptions(WidgetsPage page, WidgetCopy copy)
+    {
+        ComboBox Colors() => page.Basics.Children.OfType<DockPanel>().SelectMany(row => row.Children.OfType<ComboBox>())
+            .Single(box => System.Windows.Automation.AutomationProperties.GetName(box) == "Color");
+        var options = copy.Options;
+        var design = options.Design(WidgetKind.Clock);
+        foreach (bool contrast in new[] { false, true })
+        {
+            design.Ink = "#123456";
+            design.AutoContrast = contrast;
+            page.OpenEditor(WidgetKind.Clock, copy);
+            var colors = Colors();
+            int last = colors.Items.Count - 1;
+            if (((WidgetSwatch)colors.SelectedItem).Label != (contrast ? "Match wallpaper" : "Custom") || colors.SelectedIndex != last)
+                throw new InvalidOperationException("The color list hides a custom color.");
+            colors.SelectedIndex = 2;
+            Pump();
+            if (design.Ink != "" || design.AutoContrast || options.ClockColorMode != 2 || colors.SelectedIndex != 2 || colors.Items.Count != last)
+                throw new InvalidOperationException("A palette color did not replace the custom color.");
+        }
+
+        design.Scale = 1.5;
+        design.Items = "Keep this";
+        design.Locked = true;
+        options.ClockShowSeconds = !new WidgetSettings().ClockShowSeconds;
+        page.ResetSection("Basics");
+        if (design.Scale != 1.5 || design.Items != "Keep this" || options.ClockColorMode != new WidgetSettings().ClockColorMode ||
+            options.ClockShowSeconds != new WidgetSettings().ClockShowSeconds)
+            throw new InvalidOperationException("Resetting basic options changed a locked size or typed content.");
+        page.OpenEditor(WidgetKind.Clock, copy);
+        var size = page.Basics.Children.OfType<DockPanel>().Single(row => row.Children.OfType<TextBlock>().First().Text == "Widget size (%)");
+        if (size.IsEnabled) throw new InvalidOperationException("A locked widget can still be resized in the editor.");
+        design.Locked = false;
+        page.ResetSection("Basics");
+        if (design.Scale == 1.5) throw new InvalidOperationException("Resetting basic options kept the size.");
+    }
+
     private static void CheckInactivePreviews(StoreScreenshots app, WidgetsPage page, WidgetSettings widgets)
     {
         var before = app.Windows.Count;
@@ -609,7 +677,7 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
         {
             page.OpenEditor(kind);
             var styles = kind == WidgetKind.Clock ? page.StyleChoices :
-                page.ToolOptions.Children.OfType<StackPanel>().First().Children.OfType<UniformGrid>().Single();
+                page.StyleOptions.Children.OfType<UniformGrid>().Single();
             ((Button)styles.Children[0]).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             var initial = Pixels();
             ((Button)styles.Children[1]).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
@@ -638,7 +706,7 @@ internal sealed class StoreScreenshots(string folder) : App(folder)
             }
         }
 
-        var labels = new[] { "ToolOptions", "Advanced", "Placement" }
+        var labels = new[] { "EditorSections", "Basics", "Advanced", "Placement" }
             .SelectMany(name => Labels((Panel)page.FindName(name))).ToArray();
         if (!page.PositionLock.IsVisible || !page.ClickThrough.IsVisible || !labels.Any(t => t.Text == "Move together by group"))
             throw new InvalidOperationException("Missing position controls.");

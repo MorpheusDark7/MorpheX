@@ -141,7 +141,17 @@ public partial class App : Application
             splash.Show();
         }
 
-        await settingsLoad;
+        try { await settingsLoad; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Error(ex, "Settings could not be read. Exiting without changing them");
+            splash?.Close();
+            System.Windows.MessageBox.Show(
+                "MorpheX could not open your settings. Another app may be using them. Your settings have not been changed. Wait a moment, then open MorpheX again.",
+                "MorpheX Live", MessageBoxButton.OK, MessageBoxImage.Warning);
+            ExitApplication();
+            return;
+        }
         ThemeService.Initialize();
         ProfileService = new ProfileService(SettingsService);
 

@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
 using MorpheX.Widgets;
@@ -28,7 +29,7 @@ public partial class WidgetsPage
 
     // Palette indices are stored in profiles. In particular, the weekday and clock
     // have a different order for the last four colors.
-    private void AddPalette(Panel fields, WidgetSettings w)
+    private void AddPalette(Panel fields, WidgetSettings w, WidgetDesign d)
     {
         (int, Action<int>, string[]) palette = _kind switch
         {
@@ -43,7 +44,7 @@ public partial class WidgetsPage
             _ => throw new InvalidOperationException("Widget has no palette.")
         };
         var (index, set, names) = palette;
-        var colors = names.Prepend("Follow theme").Select(name => new WidgetSwatch
+        var colors = new ObservableCollection<WidgetSwatch>(names.Prepend("Follow theme").Select(name => new WidgetSwatch
         {
             Label = name,
             Color = (SolidColorBrush)new System.Windows.Media.BrushConverter().ConvertFromString(name switch
@@ -52,16 +53,48 @@ public partial class WidgetsPage
                 "Lavender" => "#A78BFA", "Rose" => "#FB7185", "Slate" => "#94A3B8", "Gold" => "#FBBF24",
                 "Sky" => "#89B4FA", "Red" => "#F43F5E", "Yellow" => "#FEF08A", _ => "#FFFFFF"
             })!
-        }).ToList();
-        var picker = new ComboBox { ItemsSource = colors, SelectedIndex = index < colors.Count ? index : 0 };
+        }));
+        int count = colors.Count;
+        string shown = "";
+        var picker = new ComboBox { ItemsSource = colors, SelectedIndex = index < count ? index : 0 };
         picker.SelectionChanged += (_, _) =>
         {
-            if (_building || picker.SelectedIndex < 0) return;
-            set(picker.SelectedIndex);
+            if (_building || picker.SelectedIndex < 0 || picker.SelectedIndex >= count) return;
+            index = picker.SelectedIndex;
+            set(index);
+            // A custom color would otherwise keep hiding the color chosen here.
+            d.Ink = "";
+            d.AutoContrast = false;
+            _building = true;
+            try { _syncCustomColor?.Invoke(); }
+            finally { _building = false; }
             Changed();
         };
-        Field(fields, _kind == K.Weather ? "Temperature color" : "Palette", picker);
+        // List a custom color only while one is in use.
+        _syncPalette = () =>
+        {
+            string label = d.AutoContrast ? "Match wallpaper" : WidgetStyles.ParseColor(d.Ink, out var ink) ? "Custom" : "";
+            if (shown == label + d.Ink) return;
+            shown = label + d.Ink;
+            bool building = _building;
+            _building = true;
+            if (label.Length == 0) picker.SelectedIndex = index < count ? index : 0;
+            else
+            {
+                var swatch = new WidgetSwatch { Label = label,
+                    Color = d.AutoContrast ? System.Windows.Media.Brushes.Transparent : new SolidColorBrush(ink) };
+                if (colors.Count > count) colors[count] = swatch; else colors.Add(swatch);
+                picker.SelectedIndex = count;
+            }
+            if (label.Length == 0 && colors.Count > count) colors.RemoveAt(count);
+            _building = building;
+        };
+        Field(fields, _kind == K.Weather ? "Temperature color" : "Color", picker);
     }
+
+    private Action? _syncPalette;
+    private Action? _syncCustomColor;
+    private Action? _syncBackground;
 
     private void AddWidgetStyles(WidgetDesign d, WidgetSettings w)
     {
@@ -85,13 +118,11 @@ public partial class WidgetsPage
             _ => []
         };
         if (choices.Length == 0) return;
-        var style = Section(ToolOptions, "Style");
-        var row = new System.Windows.Controls.Primitives.UniformGrid { Columns = choices.Length, Margin = new Thickness(0, 6, 0, 12) };
-        style.Children.Add(row);
+        var row = new System.Windows.Controls.Primitives.UniformGrid { Columns = choices.Length, Margin = new Thickness(0, 0, 0, 6) };
+        StyleOptions.Children.Add(row);
         int selected = _kind == K.Media ? w.VisualizerStyle : d.StyleIndex;
         void Highlight()
         {
-            _styleName = choices[Math.Clamp(selected, 0, choices.Length - 1)].Name;
             for (int n = 0; n < row.Children.Count; n++)
             {
                 var button = (Button)row.Children[n];
@@ -153,74 +184,88 @@ public partial class WidgetsPage
         Highlight();
     }
 
-    private void AddAppearance(WidgetSettings w, WidgetDesign d)
+    private void AddColors(WidgetSettings w, WidgetDesign d)
     {
-        if (_kind is K.Tasks or K.Launcher or K.Photos)
-        {
-            CardStyle(d, !d.HidePanel, v => d.HidePanel = !v);
-            return;
-        }
-        var fields = Section(Advanced, _kind is K.Clock or K.Day or K.Quote ? "Effects" : "Appearance");
+        _syncCustomColor = null;
+        if (_kind is K.Tasks or K.Launcher or K.Photos) return;
+        var fields = Section(Advanced, "Colors");
         if (_kind >= K.Focus)
         {
-            if (_kind is K.Focus or K.Countdown or K.Network or K.Battery)
-                Input(fields, "Value color (#RRGGBB)", d.Ink, v => d.Ink = v.Trim());
-            CardStyle(d, !d.HidePanel, v => d.HidePanel = !v);
+            Input(fields, "Value color (#RRGGBB)", d.Ink, v => d.Ink = v.Trim());
             return;
         }
-        if (_kind is not (K.Clock or K.Day or K.Quote)) AddPalette(fields, w);
-        if (_kind is K.SystemMonitor or K.Weather or K.Notes)
-            Input(fields, "Custom color (#RRGGBB)", d.Ink, v => d.Ink = v.Trim(), limit: 7);
-        Action<bool>? changePanel = null;
-        void Surface(bool background, Action<bool> setBackground, double opacity, Action<double> setOpacity)
+        if (_kind is not (K.Media or K.Calendar))
         {
-            changePanel = setBackground;
-            Range(fields, "Widget opacity (%)", 100 * opacity, 20, 100, 1, v => setOpacity(v / 100));
+            bool text = _kind is K.Clock or K.Day or K.Quote;
+            var contrast = text ? Toggle(fields, "Match wallpaper contrast", d.AutoContrast, v => d.AutoContrast = v) : null;
+            var ink = Input(fields, "Custom color (#RRGGBB)", d.Ink, v => d.Ink = v.Trim(), limit: 7);
+            if (text) Input(fields, "Gradient end", d.Gradient, v => d.Gradient = v.Trim());
+            _syncCustomColor = () =>
+            {
+                ink.Text = d.Ink;
+                if (contrast != null) contrast.IsChecked = d.AutoContrast;
+            };
         }
+        void Opacity(double value, Action<double> apply) =>
+            Range(fields, "Widget opacity (%)", 100 * value, 20, 100, 1, v => apply(v / 100));
         switch (_kind)
         {
             case K.Clock:
-                Surface(w.ClockShowBackground, v => w.ClockShowBackground = v, w.ClockOpacity, v => w.ClockOpacity = v);
-
+                Opacity(w.ClockOpacity, v => w.ClockOpacity = v);
                 Toggle(fields, "Neon glow", w.ClockGlow, v => w.ClockGlow = v);
                 Range(fields, "Outline", d.Outline, 0, 4, .25, v => d.Outline = v);
                 Range(fields, "Shadow", d.Shadow, 0, 25, 1, v => d.Shadow = v);
                 break;
             case K.Day:
-                Surface(w.DayShowBackground, v => w.DayShowBackground = v, w.DayOpacity, v => w.DayOpacity = v);
+                Opacity(w.DayOpacity, v => w.DayOpacity = v);
                 Toggle(fields, "Neon glow", w.DayGlow, v => w.DayGlow = v);
                 break;
             case K.SystemMonitor:
-                Surface(w.SysMonShowBackground, v => w.SysMonShowBackground = v, w.SysMonOpacity, v => w.SysMonOpacity = v);
+                Opacity(w.SysMonOpacity, v => w.SysMonOpacity = v);
                 Toggle(fields, "Neon glow", w.SysMonGlow, v => w.SysMonGlow = v);
                 break;
             case K.Media:
-                Surface(w.MediaShowBackground, v => w.MediaShowBackground = v, w.VisualizerOpacity, v => w.VisualizerOpacity = v);
+                Opacity(w.VisualizerOpacity, v => w.VisualizerOpacity = v);
                 Toggle(fields, "Neon glow", w.VisualizerGlow, v => w.VisualizerGlow = v);
                 break;
-            case K.Calendar:
-                Surface(w.CalendarShowBackground, v => w.CalendarShowBackground = v, w.CalendarOpacity, v => w.CalendarOpacity = v);
-                break;
-            case K.Notes:
-                Surface(w.NotesShowBackground, v => w.NotesShowBackground = v, w.NotesOpacity, v => w.NotesOpacity = v);
-                break;
-            case K.Quote:
-                Surface(w.QuoteShowBackground, v => w.QuoteShowBackground = v, w.QuoteOpacity, v => w.QuoteOpacity = v);
-                break;
-            case K.Weather:
-                Surface(w.WeatherShowBackground, v => w.WeatherShowBackground = v, w.WeatherOpacity, v => w.WeatherOpacity = v);
-                break;
+            case K.Calendar: Opacity(w.CalendarOpacity, v => w.CalendarOpacity = v); break;
+            case K.Notes: Opacity(w.NotesOpacity, v => w.NotesOpacity = v); break;
+            case K.Quote: Opacity(w.QuoteOpacity, v => w.QuoteOpacity = v); break;
+            case K.Weather: Opacity(w.WeatherOpacity, v => w.WeatherOpacity = v); break;
         }
-        if (changePanel != null) CardStyle(d, WidgetStyles.ShowPanel(w, _kind), changePanel);
     }
 
-    private void CardStyle(WidgetDesign d, bool visible, Action<bool> setVisible)
+    private void SetBackground(WidgetSettings w, WidgetDesign d, bool show)
+    {
+        switch (_kind)
+        {
+            case K.Clock: w.ClockShowBackground = show; break;
+            case K.Day: w.DayShowBackground = show; break;
+            case K.Quote: w.QuoteShowBackground = show; break;
+            case K.Weather: w.WeatherShowBackground = show; break;
+            case K.Notes: w.NotesShowBackground = show; break;
+            case K.Calendar: w.CalendarShowBackground = show; break;
+            case K.Media: w.MediaShowBackground = show; break;
+            case K.SystemMonitor: w.SysMonShowBackground = show; break;
+            default: d.HidePanel = !show; break;
+        }
+    }
+
+    private void AddBackground(WidgetSettings w, WidgetDesign d)
     {
         var fields = Section(Advanced, "Background");
-        var toggle = Toggle(fields, "Show background", visible, setVisible);
-        var panel = new StackPanel { Visibility = visible ? Visibility.Visible : Visibility.Collapsed };
+        var off = new TextBlock { Text = "Turn on Show background to change these options.", TextWrapping = TextWrapping.Wrap };
+        off.SetResourceReference(StyleProperty, "SettingDescriptionStyle");
+        fields.Children.Add(off);
+        var panel = new StackPanel();
         fields.Children.Add(panel);
-        toggle.Click += (_, _) => panel.Visibility = toggle.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        _syncBackground = () =>
+        {
+            bool visible = WidgetStyles.ShowPanel(w, _kind);
+            panel.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            off.Visibility = visible ? Visibility.Collapsed : Visibility.Visible;
+        };
+        _syncBackground();
 
         var swatches = new WrapPanel();
         Field(panel, "Color", swatches);

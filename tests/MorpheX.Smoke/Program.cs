@@ -63,6 +63,9 @@ internal static class Program
         ResetChecks.RunAsync().GetAwaiter().GetResult();
         CheckLibraryAsync().GetAwaiter().GetResult();
         CheckProfilesAsync().GetAwaiter().GetResult();
+        CheckLockedSettingsAsync().GetAwaiter().GetResult();
+        CheckRandomShortcutAsync().GetAwaiter().GetResult();
+        CheckVisualizerRate();
         if (PlaylistService.StepIndex(0, 3, true) != 2 || PlaylistService.StepIndex(1, 3, true) != 0 ||
             PlaylistService.StepIndex(2, 3, false) != 0 || PlaylistService.StepIndex(-1, 3, false) != 0)
             throw new InvalidOperationException("Wallpaper step direction or wraparound failed.");
@@ -71,6 +74,113 @@ internal static class Program
         CheckWallpaperHost();
         CheckTrayClocks();
         Console.WriteLine("MorpheX smoke checks passed.");
+    }
+
+    private static void CheckVisualizerRate()
+    {
+        foreach (double refresh in new[] { 30, 59.94, 60, 75, 100, 120, 144, 165, 240 })
+        {
+            // Offset the start and vary each frame by up to 1 ms, as display timestamps do.
+            var next = TimeSpan.Zero;
+            int updates = 0, frames = (int)(refresh * 20);
+            for (int i = 0; i < frames; i++)
+                if (Widgets.MediaWidget.FrameDue(TimeSpan.FromMilliseconds(5000 + i * 1000 / refresh + i * 7 % 5 / 4d), ref next)) updates++;
+            if (updates is < 580 or > 620)
+                throw new InvalidOperationException($"Visualizer runs at {updates / 20d} updates a second on a {refresh} Hz display.");
+        }
+    }
+
+    private static async Task CheckLockedSettingsAsync()
+    {
+        var folder = Directory.CreateTempSubdirectory("MorpheX-Locked-");
+        try
+        {
+            var file = Path.Combine(folder.FullName, "settings.json");
+            var saved = new SettingsService(folder.FullName);
+            saved.Settings.Widgets.NotesText = "keep me";
+            await saved.SaveAsync();
+            var original = await File.ReadAllTextAsync(file);
+
+            var brief = new SettingsService(folder.FullName);
+            Task load;
+            using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                load = brief.LoadAsync();
+                await Task.Delay(300);
+            }
+            await load;
+            if (brief.Settings.Widgets.NotesText != "keep me" || await File.ReadAllTextAsync(file) != original)
+                throw new InvalidOperationException("A brief lock reset the saved settings.");
+
+            // A leftover .tmp file would mean the app still tried to save defaults.
+            bool stopped = false;
+            using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Delete))
+            {
+                try { await new SettingsService(folder.FullName).LoadAsync(); }
+                catch (IOException) { stopped = true; }
+            }
+            if (!stopped || await File.ReadAllTextAsync(file) != original || File.Exists(file + ".tmp"))
+                throw new InvalidOperationException("Unreadable settings were replaced with defaults.");
+        }
+        finally { folder.Delete(recursive: true); }
+    }
+
+    // Only the calls used by wallpaper rotation need an answer.
+    public class RotationTarget : System.Reflection.DispatchProxy
+    {
+        public WallpaperInfo? Active;
+
+        protected override object? Invoke(System.Reflection.MethodInfo? method, object?[]? args)
+        {
+            switch (method!.Name)
+            {
+                case nameof(IWallpaperService.SetWallpaperOnAllMonitorsAsync):
+                    Active = (WallpaperInfo)args![0]!;
+                    return Task.CompletedTask;
+                case nameof(IWallpaperService.GetAllActiveWallpapers):
+                    return Active == null ? Array.Empty<WallpaperInfo>() : new[] { Active };
+                case "get_" + nameof(IMonitorService.Monitors):
+                    return Array.Empty<MonitorInfo>();
+                default:
+                    return null;
+            }
+        }
+    }
+
+    private static async Task CheckRandomShortcutAsync()
+    {
+        var folder = Directory.CreateTempSubdirectory("MorpheX-Random-");
+        try
+        {
+            var settings = new SettingsService(folder.FullName);
+            var library = new LibraryService(folder.FullName);
+            await library.LoadAsync();
+            var wallpapers = System.Reflection.DispatchProxy.Create<IWallpaperService, RotationTarget>();
+            var target = (RotationTarget)(object)wallpapers;
+            var playback = System.Reflection.DispatchProxy.Create<IPlaybackService, RotationTarget>();
+            var monitors = System.Reflection.DispatchProxy.Create<IMonitorService, RotationTarget>();
+            using var playlist = new PlaylistService(wallpapers, library, monitors, settings, playback);
+            using var hotkeys = new HotkeyService(settings, playback, wallpapers, playlist);
+
+            // A single favorite must not limit a shortcut that promises the whole library.
+            settings.Settings.Playlist.Source = PlaylistSource.FavoritesOnly;
+            var favorite = target.Active = library.Wallpapers[0];
+            favorite.IsFavorite = true;
+            for (int i = 0; i < 20; i++)
+            {
+                var before = target.Active;
+                hotkeys.HandleHotkey(HotkeyService.HOTKEY_ID_RANDOM_WALLPAPER);
+                if (target.Active == before)
+                    throw new InvalidOperationException("Random Wallpaper shortcut did not change the wallpaper.");
+            }
+            playlist.ResetForProfileChange();
+            target.Active = favorite;
+            await playlist.TriggerRandomWallpaperAsync();
+            await playlist.TriggerPreviousWallpaperAsync();
+            if (target.Active != favorite)
+                throw new InvalidOperationException("Previous did not undo a random wallpaper.");
+        }
+        finally { folder.Delete(recursive: true); }
     }
 
     private static void CheckAudioRule()

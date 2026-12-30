@@ -11,6 +11,7 @@ public interface IPlaylistService : IDisposable
     void UpdateSettings();
     Task TriggerNextWallpaperAsync();
     Task TriggerPreviousWallpaperAsync();
+    Task TriggerRandomWallpaperAsync();
 }
 
 public sealed class PlaylistService : IPlaylistService
@@ -138,11 +139,13 @@ public sealed class PlaylistService : IPlaylistService
 
     public Task TriggerNextWallpaperAsync() => RotateAsync(false);
     public Task TriggerPreviousWallpaperAsync() => RotateAsync(true);
+    // The shortcut draws from the whole library, regardless of the rotation source.
+    public Task TriggerRandomWallpaperAsync() => RotateAsync(false, random: true);
 
     internal static int StepIndex(int index, int count, bool previous) =>
         previous ? (index <= 0 ? count - 1 : index - 1) : (index + 1) % count;
 
-    private async Task RotateAsync(bool previous)
+    private async Task RotateAsync(bool previous, bool random = false)
     {
         // A slow provider load must not allow timer ticks or hotkeys to start a
         // second rotation concurrently and overwrite the first assignment.
@@ -164,7 +167,7 @@ public sealed class PlaylistService : IPlaylistService
             }
 
             List<WallpaperInfo> candidates;
-            if (config.Source == PlaylistSource.Collection)
+            if (!random && config.Source == PlaylistSource.Collection)
             {
                 var collection = !string.IsNullOrWhiteSpace(config.CollectionId)
                     ? _libraryService.GetCollectionById(config.CollectionId)
@@ -180,7 +183,7 @@ public sealed class PlaylistService : IPlaylistService
                     return;
                 }
             }
-            else if (config.Source == PlaylistSource.FavoritesOnly)
+            else if (!random && config.Source == PlaylistSource.FavoritesOnly)
             {
                 candidates = allWallpapers.Where(w => w.IsFavorite).ToList();
                 if (candidates.Count == 0)
@@ -213,7 +216,7 @@ public sealed class PlaylistService : IPlaylistService
             }
             else
             {
-                if (config.Order == PlaylistOrder.Shuffle && candidates.Count > 1)
+                if ((random || config.Order == PlaylistOrder.Shuffle) && candidates.Count > 1)
                 {
                     var eligible = candidates.Where(w => w.Id != active?.Id).ToArray();
                     if (eligible.Length > 0) nextWallpaper = eligible[_random.Next(eligible.Length)];
@@ -225,7 +228,7 @@ public sealed class PlaylistService : IPlaylistService
                 }
             }
             Log.Information("PlaylistService: Rotating to wallpaper '{Name}' (Order={Order})",
-                nextWallpaper.Name, config.Order);
+                nextWallpaper.Name, random ? PlaylistOrder.Shuffle : config.Order);
 
             await _wallpaperService.SetWallpaperOnAllMonitorsAsync(nextWallpaper);
             _playbackService.PollNow();

@@ -24,6 +24,7 @@ public partial class MediaWidget : Window
     private readonly DispatcherTimer _mediaTimer;
     private readonly System.Diagnostics.Stopwatch _animStopwatch = new();
     private TimeSpan _lastRenderTime;
+    private TimeSpan _nextFrame;
     private float _smoothedPeak;
     private bool _isRenderingHooked;
     private readonly DispatcherTimer _idleTimer = new() { Interval = TimeSpan.FromMilliseconds(80) };
@@ -276,7 +277,7 @@ public partial class MediaWidget : Window
         {
             _isRenderingHooked = true;
             _animStopwatch.Restart();
-            _lastRenderTime = TimeSpan.Zero;
+            _lastRenderTime = _nextFrame = TimeSpan.Zero;
             CompositionTarget.Rendering += OnCompositionRendering;
         }
     }
@@ -291,11 +292,22 @@ public partial class MediaWidget : Window
         }
     }
 
+    // Thirty updates a second look smooth on small bars and cost far less than the display rate.
+    // Follow a schedule instead of the last frame so every refresh rate averages the same.
+    internal static bool FrameDue(TimeSpan now, ref TimeSpan next)
+    {
+        var step = TimeSpan.FromSeconds(1.0 / 30);
+        if (now < next - TimeSpan.FromMilliseconds(4)) return false;
+        next = next == TimeSpan.Zero || now - next > step ? now + step : next + step;
+        return true;
+    }
+
     private void OnCompositionRendering(object? sender, EventArgs e)
     {
         double dt;
         if (e is RenderingEventArgs renderingArgs)
         {
+            if (!FrameDue(renderingArgs.RenderingTime, ref _nextFrame)) return;
             if (_lastRenderTime == TimeSpan.Zero)
             {
                 dt = 0.016;
@@ -303,7 +315,6 @@ public partial class MediaWidget : Window
             else
             {
                 dt = (renderingArgs.RenderingTime - _lastRenderTime).TotalSeconds;
-                if (dt < 0.015) return;
             }
             _lastRenderTime = renderingArgs.RenderingTime;
         }

@@ -21,7 +21,7 @@ public sealed class HotkeyService : IHotkeyService
     private const int HOTKEY_ID_PAUSE_RESUME = 9001;
     private const int HOTKEY_ID_MUTE_UNMUTE = 9002;
     private const int HOTKEY_ID_NEXT_WALLPAPER = 9003;
-    private const int HOTKEY_ID_RANDOM_WALLPAPER = 9004;
+    internal const int HOTKEY_ID_RANDOM_WALLPAPER = 9004;
     private const int HOTKEY_ID_PREV_WALLPAPER = 9005;
     private const int HOTKEY_ID_TOGGLE_APP = 9006;
     private const int HOTKEY_ID_TOGGLE_WIDGETS = 9007;
@@ -147,7 +147,7 @@ public sealed class HotkeyService : IHotkeyService
         _registeredIds.Clear();
     }
 
-    private void HandleHotkey(int id)
+    internal void HandleHotkey(int id)
     {
         try
         {
@@ -173,6 +173,11 @@ public sealed class HotkeyService : IHotkeyService
                 case HOTKEY_ID_NEXT_WALLPAPER:
                     Log.Information("Global Hotkey: Next Wallpaper");
                     _ = _playlistService.TriggerNextWallpaperAsync();
+                    break;
+
+                case HOTKEY_ID_RANDOM_WALLPAPER:
+                    Log.Information("Global Hotkey: Random Wallpaper");
+                    _ = _playlistService.TriggerRandomWallpaperAsync();
                     break;
 
                 case HOTKEY_ID_PREV_WALLPAPER:

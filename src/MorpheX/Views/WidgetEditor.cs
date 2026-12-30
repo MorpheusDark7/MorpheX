@@ -39,7 +39,7 @@ public partial class WidgetsPage
         Backdrop.Background = BackgroundFor("violet-hour");
         WeatherLocationInput.Clear();
         PopulateControlsFromSettings(Selected);
-        ClockStyles.Visibility = kind == K.Clock ? Visibility.Visible : Visibility.Collapsed;
+        StyleChoices.Visibility = kind == K.Clock ? Visibility.Visible : Visibility.Collapsed;
         Typography.Visibility = kind is K.Clock or K.Day or K.Quote ? Visibility.Visible : Visibility.Collapsed;
         if (kind == K.Clock && _styleButtons.Count == 0) BuildStyleChoices();
         if (Typography.Visibility == Visibility.Visible)
@@ -50,12 +50,13 @@ public partial class WidgetsPage
             ReloadFonts();
         }
         Advanced.Children.Clear();
-        ToolOptions.Children.Clear();
+        StyleOptions.Children.Clear();
+        Basics.Children.Clear();
         Placement.Children.Clear();
-        if (kind == K.Clock) ClockHeader.Content = SectionHeader("Clock style", StyleChoices);
         if (kind == K.Weather) WeatherHeader.Content = SectionHeader("Location", WeatherFields);
-        if (Typography.Visibility == Visibility.Visible) TypeHeader.Content = SectionHeader("Typeface", TypeFields);
         BuildControls();
+        ShowMore(_expanded.GetValueOrDefault((kind, More)));
+        FitBackdrop();
         RenderPreview();
         Scroll.ScrollToVerticalOffset(offset);
         _building = false;
@@ -72,6 +73,7 @@ public partial class WidgetsPage
     {
         UpdateBadges();
         SyncQuickControls();
+        _syncPalette?.Invoke();
         if (_kind == K.Clock)
         {
             for (int i = 0; i < _styleButtons.Count; i++)

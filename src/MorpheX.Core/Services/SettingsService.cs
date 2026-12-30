@@ -42,7 +42,7 @@ public sealed class SettingsService : ISettingsService
             {
                 try
                 {
-                    var json = await File.ReadAllTextAsync(_settingsPath, ct);
+                    var json = await ReadSettingsFileAsync(ct);
                     var loaded = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions);
                     if (loaded != null)
                     {
@@ -71,10 +71,6 @@ public sealed class SettingsService : ISettingsService
                     BackupInvalidSettingsFile();
                     Log.Warning(ex, "Failed to parse settings file; preserved a backup and using defaults");
                 }
-                catch (IOException ex)
-                {
-                    Log.Warning(ex, "Failed to read settings file, using defaults");
-                }
             }
 
             Settings = new AppSettings();
@@ -84,6 +80,24 @@ public sealed class SettingsService : ISettingsService
         finally
         {
             _lock.Release();
+        }
+    }
+
+    // Backup and antivirus tools can hold the file briefly. If it stays unreadable,
+    // let the caller stop: saving defaults here would replace the user's profiles.
+    private async Task<string> ReadSettingsFileAsync(CancellationToken ct)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await File.ReadAllTextAsync(_settingsPath, ct);
+            }
+            catch (Exception ex) when (attempt < 10 && ex is IOException or UnauthorizedAccessException)
+            {
+                if (attempt == 1) Log.Warning(ex, "Settings file is not readable yet, retrying");
+                await Task.Delay(200, ct);
+            }
         }
     }
 

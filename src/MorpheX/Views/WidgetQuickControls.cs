@@ -8,26 +8,30 @@ namespace MorpheX;
 
 public partial class WidgetsPage
 {
-    // Translate the existing toolbar only once it reaches the top of the viewport.
+    // Translate the preview and toolbar only once they reach the top of the viewport.
     // This keeps a single scroll area and a single set of keyboard focus targets.
     private void EditorScrolled(object sender, ScrollChangedEventArgs e)
     {
         if (e.OriginalSource != Scroll || Editor?.IsVisible != true) return;
-        double top = QuickControls.TranslatePoint(new System.Windows.Point(), Scroll).Y - QuickOffset.Y;
+        if (e.ViewportHeightChange != 0) FitBackdrop();
+        double top = Pinned.TranslatePoint(new System.Windows.Point(), Scroll).Y - QuickOffset.Y;
         QuickOffset.Y = Math.Max(0, -top);
         // Clip the scrolled content at the toolbar, including its rounded corners.
-        double hidden = QuickControls.ActualHeight - EditorSections.TranslatePoint(new System.Windows.Point(), Scroll).Y;
+        double hidden = Pinned.ActualHeight - EditorSections.TranslatePoint(new System.Windows.Point(), Scroll).Y;
         EditorSections.Clip = hidden > 0
             ? new System.Windows.Media.RectangleGeometry(new Rect(0, hidden, EditorSections.ActualWidth, EditorSections.ActualHeight))
             : null;
     }
 
+    // Leave most of a small window to the options.
+    private void FitBackdrop() => Backdrop.Height = Math.Clamp(Math.Round(Scroll.ViewportHeight * .24), 100, 180);
+
     private void SectionFocused(object sender, System.Windows.Input.KeyboardFocusChangedEventArgs e)
     {
         if (e.NewFocus is not FrameworkElement element || QuickOffset.Y <= 0) return;
         double top = element.TranslatePoint(new System.Windows.Point(), Scroll).Y;
-        if (top < QuickControls.ActualHeight)
-            Scroll.ScrollToVerticalOffset(Scroll.VerticalOffset + top - QuickControls.ActualHeight - 8);
+        if (top < Pinned.ActualHeight)
+            Scroll.ScrollToVerticalOffset(Scroll.VerticalOffset + top - Pinned.ActualHeight - 8);
     }
 
     private void SyncQuickControls()
@@ -47,6 +51,10 @@ public partial class WidgetsPage
         PlacementHeader.IsEnabled = !locked;
         PlacementHeader.ToolTip = locked ? "Turn off Lock position to change size or position." : null;
         ToolTipService.SetShowOnDisabled(PlacementHeader, true);
+        if (_sizeRow == null) return;
+        _sizeRow.IsEnabled = !locked;
+        _sizeRow.ToolTip = locked ? "Turn off Lock position to change the size." : null;
+        ToolTipService.SetShowOnDisabled(_sizeRow, true);
     }
 
     private void PositionLock_Click(object sender, RoutedEventArgs e)
